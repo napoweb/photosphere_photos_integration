@@ -563,7 +563,6 @@ function ensureOpenBadge() {
     const limit=(n,min,max)=>Math.max(min,Math.min(max,n));
     let firstFrameSent=false;
     let raf=0;
-    let diagDraws=0;
     let resized=false;
     const resizeObserver = typeof ResizeObserver === 'function'
       ? new ResizeObserver(() => requestDraw()) : null;
@@ -633,7 +632,6 @@ function ensureOpenBadge() {
     function draw() {
       raf=0;
       if (dead || !imageReady || !canvas.isConnected) return;
-      diagDraws++;
       const scale=Math.min(window.devicePixelRatio || 1,2);
       const w=Math.max(1,Math.floor(canvas.clientWidth*scale));
       const h=Math.max(1,Math.floor(canvas.clientHeight*scale));
@@ -679,113 +677,6 @@ function ensureOpenBadge() {
     );
 
 
-
-    // PPI_AUTOROTATION_ANDROID_DIAG_0465
-    // Nur Beobachtung. Keine Änderung der Autorotation.
-
-    let diagTicks=0;
-    let diagSchedules=0;
-    let diagTimer=0;
-    let diagBox=null;
-    let diagInitialYaw=null;
-    let diagInitialDraws=0;
-
-    const diagMobile=
-      (navigator.maxTouchPoints || 0)>0 ||
-      window.matchMedia('(pointer: coarse)').matches ||
-      window.matchMedia('(max-width: 700px)').matches;
-
-    function diagRender(){
-      if(!diagBox || dead)return;
-
-      // Sichtbar auch bei aktiviertem Browser-Vollbild.
-      // Diagnose bleibt innerhalb des aktiven Panorama-Overlays.
-      const parent=container;
-      if(parent && diagBox.parentNode!==parent)
-        parent.appendChild(diagBox);
-
-      if(diagInitialYaw===null){
-        diagInitialYaw=yaw;
-        diagInitialDraws=diagDraws;
-      }
-
-      const blockers=[];
-
-      if(!autoReady)blockers.push('STARTSIGNAL');
-      if(dead)blockers.push('ZERSTOERT');
-      if(!imageReady)blockers.push('BILD NICHT FERTIG');
-      if(!canvas.isConnected)blockers.push('CANVAS GETRENNT');
-      if(document.hidden)blockers.push('TAB VERSTECKT');
-      if(autoReducedMotion.matches)blockers.push('REDUCED MOTION');
-      if(motionEnabled)blockers.push('GYROSKOP');
-      if(autoPointers.size)blockers.push('TOUCH-POINTER');
-      if(autoKeys.size)blockers.push('TASTEN');
-
-      const degrees=angle=>angle*180/Math.PI;
-      const yawDelta=degrees(yaw-diagInitialYaw);
-
-      const lines=[
-        'PHOTO SPHERE 0.4.65',
-        'ANDROID AUTOROTATION DIAG',
-        '--------------------------',
-        'Freigabe: '+(blockers.length?'NEIN':'JA'),
-        'Blocker: '+(blockers.join(', ')||'KEINE'),
-        'Bild fertig: '+imageReady,
-        'Startsignal: '+autoReady,
-        'Canvas aktiv: '+canvas.isConnected,
-        'Tab sichtbar: '+(!document.hidden),
-        'Reduced Motion: '+autoReducedMotion.matches,
-        'Gyroskop: '+motionEnabled,
-        'Touch-Pointer: '+autoPointers.size,
-        'Tasten: '+autoKeys.size,
-        '--------------------------',
-        'Startversuche: '+diagSchedules,
-        'Starttimer: '+Boolean(autoTimer),
-        'Animationsframe: '+Boolean(autoFrame),
-        'Auto-Ticks: '+diagTicks,
-        'WebGL-Draws: '+diagDraws,
-        'Draws seit Start: '+(diagDraws-diagInitialDraws),
-        'Yaw: '+degrees(yaw).toFixed(3)+'°',
-        'Yaw-Differenz: '+yawDelta.toFixed(3)+'°'
-      ];
-
-      diagBox.textContent=lines.join('\n');
-    }
-
-    if(diagMobile){
-      diagBox=document.createElement('pre');
-      diagBox.id='ppi-autorotation-android-diag';
-
-      Object.assign(diagBox.style,{
-        position:'fixed',
-        top:'calc(env(safe-area-inset-top, 0px) + 8px)',
-        left:'8px',
-        zIndex:'2147483647',
-        boxSizing:'border-box',
-        width:'min(300px, calc(100vw - 16px))',
-        maxHeight:'65dvh',
-        overflow:'hidden',
-        padding:'10px',
-        margin:'0',
-        border:'1px solid #61d6ff',
-        borderRadius:'8px',
-        background:'rgba(5, 15, 25, 0.94)',
-        color:'#ffffff',
-        font:'11px/1.35 monospace',
-        whiteSpace:'pre-wrap',
-        pointerEvents:'none',
-        userSelect:'none'
-      });
-
-      // Wichtig: Nicht im Panorama-Canvas-Container
-      // einfügen, sondern auf Dokumentebene.
-      container.appendChild(diagBox);
-
-      // Erst nach vollständiger Initialisierung ausführen.
-      diagTimer=setInterval(diagRender,500);
-      queueMicrotask(diagRender);
-    }
-
     function autoAllowed(){
       return autoReady &&
         !dead &&
@@ -810,7 +701,6 @@ function ensureOpenBadge() {
 
     function autoRotationTick(time){
       autoFrame=0;
-      diagTicks++;
 
       if(!autoAllowed())return;
 
@@ -846,7 +736,6 @@ function ensureOpenBadge() {
 
     function scheduleAutoRotation(){
       stopAutoRotation();
-      diagSchedules++;
 
       if(!autoAllowed())return;
 
@@ -1470,8 +1359,6 @@ function ensureOpenBadge() {
       zoomIn(){setFov(hfov-8);},
       zoomOut(){setFov(hfov+8);},
       destroy(){
-        if(diagTimer)clearInterval(diagTimer);
-        diagBox?.remove();
         dead=true;
         stopAutoRotation();
         autoAbort.abort();
