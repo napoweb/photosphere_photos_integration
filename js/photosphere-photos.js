@@ -1142,6 +1142,133 @@ function ensureOpenBadge() {
         console.warn('[Photo Sphere] Gyroskop:',error);
       }
     });
+
+    // PPI_MOBILE_FULLSCREEN_0465
+    // Mobiler Files-/Photos-Einzelbild-Viewer.
+    // Unabhängig von der Gyroskop-Verfügbarkeit.
+
+    let mobileFullscreenOwned=false;
+
+    if(mobileTouch &&
+       typeof document.documentElement.requestFullscreen === 'function'){
+
+      const fullscreenButton=document.createElement('button');
+      fullscreenButton.type='button';
+      fullscreenButton.className='ppi-mobile-fullscreen';
+      fullscreenButton.setAttribute('aria-label','Vollbild einschalten');
+      fullscreenButton.setAttribute('aria-pressed','false');
+      fullscreenButton.title='Vollbild einschalten';
+
+      const expandIcon=
+        '<path d="M8 3H5a2 2 0 0 0-2 2v3"/>'
+        +'<path d="M16 3h3a2 2 0 0 1 2 2v3"/>'
+        +'<path d="M3 16v3a2 2 0 0 0 2 2h3"/>'
+        +'<path d="M21 16v3a2 2 0 0 1-2 2h-3"/>';
+
+      const shrinkIcon=
+        '<path d="M8 3v5H3"/>'
+        +'<path d="M16 3v5h5"/>'
+        +'<path d="M3 16h5v5"/>'
+        +'<path d="M21 16h-5v5"/>';
+
+      function setFullscreenIcon(active){
+        fullscreenButton.innerHTML=
+          '<svg xmlns="http://www.w3.org/2000/svg" '
+          +'width="22" height="22" viewBox="0 0 24 24" '
+          +'fill="none" stroke="currentColor" stroke-width="2" '
+          +'stroke-linecap="round" stroke-linejoin="round" '
+          +'aria-hidden="true">'
+          +(active?shrinkIcon:expandIcon)
+          +'</svg>';
+      }
+
+      Object.assign(fullscreenButton.style,{
+        position:'absolute',
+        right:'8px',
+        top:'calc(76% - 74px)',
+        transform:'translateY(-50%)',
+        width:'44px',
+        height:'44px',
+        display:'flex',
+        alignItems:'center',
+        justifyContent:'center',
+        padding:'0',
+        boxSizing:'border-box',
+        background:'rgba(8,18,28,.65)',
+        border:'1px solid rgba(255,255,255,.35)',
+        borderRadius:'12px',
+        color:'#fff',
+        boxShadow:'0 4px 14px rgba(0,0,0,.24)',
+        backdropFilter:'blur(8px)',
+        WebkitBackdropFilter:'blur(8px)',
+        zIndex:'6',
+        cursor:'pointer',
+        touchAction:'manipulation',
+        WebkitTapHighlightColor:'transparent'
+      });
+
+      const syncFullscreen=()=>{
+        if(dead)return;
+
+        const active=
+          document.fullscreenElement===document.documentElement;
+
+        fullscreenButton.title=active
+          ?'Vollbild beenden'
+          :'Vollbild einschalten';
+
+        fullscreenButton.setAttribute(
+          'aria-label',fullscreenButton.title
+        );
+        fullscreenButton.setAttribute(
+          'aria-pressed',String(active)
+        );
+
+        fullscreenButton.style.background=active
+          ?'rgba(36,83,115,.88)'
+          :'rgba(8,18,28,.65)';
+
+        setFullscreenIcon(active);
+
+        if(!active)mobileFullscreenOwned=false;
+      };
+
+      fullscreenButton.addEventListener('click',async event=>{
+        event.preventDefault();
+        event.stopPropagation();
+
+        if(dead)return;
+
+        try{
+          if(document.fullscreenElement===document.documentElement){
+            await document.exitFullscreen();
+            mobileFullscreenOwned=false;
+          }else if(!document.fullscreenElement){
+            // Das gesamte Dokument: Der Schließen-Button
+            // liegt außerhalb des Panorama-Overlays.
+            await document.documentElement.requestFullscreen();
+            mobileFullscreenOwned=true;
+          }
+        }catch(error){
+          console.warn(
+            '[Photo Sphere] Vollbild nicht verfügbar:',
+            error
+          );
+        }
+
+        syncFullscreen();
+      },{signal:autoAbort.signal});
+
+      document.addEventListener(
+        'fullscreenchange',
+        syncFullscreen,
+        {signal:autoAbort.signal}
+      );
+
+      container.appendChild(fullscreenButton);
+      syncFullscreen();
+    }
+
     const crop=cropValue();
     // Touch swipes move the view directly with the finger rather than following
     // it via an easing target. This avoids perceptible lag on phones.
@@ -1359,6 +1486,10 @@ function ensureOpenBadge() {
       zoomIn(){setFov(hfov-8);},
       zoomOut(){setFov(hfov+8);},
       destroy(){
+        if(mobileFullscreenOwned &&
+           document.fullscreenElement===document.documentElement){
+          void document.exitFullscreen().catch(()=>{});
+        }
         dead=true;
         stopAutoRotation();
         autoAbort.abort();
