@@ -957,6 +957,7 @@ function ensureOpenBadge() {
         border:'1px solid rgba(255,255,255,.88)',borderRadius:'999px',
         padding:'8px 10px',font:'600 12px system-ui,sans-serif',
         cursor:'pointer',touchAction:'manipulation',whiteSpace:'nowrap',maxWidth:'100%',
+        width:'100%',minHeight:'35px',boxSizing:'border-box',
         textShadow:'0 1px 3px rgba(0,0,0,.6)'
       });
       gyroPanel.append(heading,gyroSwitch);
@@ -991,7 +992,8 @@ function ensureOpenBadge() {
       // The entire sliding surface acts as the open/close touch target.
       // Only the dedicated gyro switch has its own independent action.
       gyroShell.addEventListener('click', event => {
-        if (event.target === gyroSwitch || gyroSwitch.contains(event.target)) return;
+        if (event.target === gyroSwitch || gyroSwitch.contains(event.target)
+            || event.target.closest?.('.ppi-mobile-fullscreen')) return;
         setGyroPanelOpen(!gyroOpen);
       });
       gyroSwitch.addEventListener('click', event => {
@@ -1144,66 +1146,51 @@ function ensureOpenBadge() {
     });
 
     // PPI_MOBILE_FULLSCREEN_0465
-    // Mobiler Files-/Photos-Einzelbild-Viewer.
-    // Unabhängig von der Gyroskop-Verfügbarkeit.
+    // Design des mobilen Tour-Bedienfelds uebernommen.
+    // Vollbild oberhalb des Gyroskops im gleichen Panel.
+    // Ohne Gyroskop bleibt eine separate Schaltflaeche sichtbar.
 
     let mobileFullscreenOwned=false;
 
     if(mobileTouch &&
-       typeof document.documentElement.requestFullscreen === 'function'){
+       typeof document.documentElement.requestFullscreen==='function'){
 
       const fullscreenButton=document.createElement('button');
       fullscreenButton.type='button';
       fullscreenButton.className='ppi-mobile-fullscreen';
-      fullscreenButton.setAttribute('aria-label','Vollbild einschalten');
-      fullscreenButton.setAttribute('aria-pressed','false');
+      fullscreenButton.textContent='⛶ Vollbild';
       fullscreenButton.title='Vollbild einschalten';
 
-      const expandIcon=
-        '<path d="M8 3H5a2 2 0 0 0-2 2v3"/>'
-        +'<path d="M16 3h3a2 2 0 0 1 2 2v3"/>'
-        +'<path d="M3 16v3a2 2 0 0 0 2 2h3"/>'
-        +'<path d="M21 16v3a2 2 0 0 1-2 2h-3"/>';
+      fullscreenButton.setAttribute(
+        'aria-label','Vollbild einschalten'
+      );
+      fullscreenButton.setAttribute(
+        'aria-pressed','false'
+      );
 
-      const shrinkIcon=
-        '<path d="M8 3v5H3"/>'
-        +'<path d="M16 3v5h5"/>'
-        +'<path d="M3 16h5v5"/>'
-        +'<path d="M21 16h-5v5"/>';
-
-      function setFullscreenIcon(active){
-        fullscreenButton.innerHTML=
-          '<svg xmlns="http://www.w3.org/2000/svg" '
-          +'width="22" height="22" viewBox="0 0 24 24" '
-          +'fill="none" stroke="currentColor" stroke-width="2" '
-          +'stroke-linecap="round" stroke-linejoin="round" '
-          +'aria-hidden="true">'
-          +(active?shrinkIcon:expandIcon)
-          +'</svg>';
-      }
+      // Exakt die wesentlichen Schaltflaechen-Werte
+      // aus templates/tour-public.php:
+      // Weisse Kontur, dunkler transparenter Hintergrund,
+      // Pill-Form, Schrift, Textschatten und Bediengroesse.
 
       Object.assign(fullscreenButton.style,{
-        position:'absolute',
-        right:'8px',
-        top:'calc(76% - 74px)',
-        transform:'translateY(-50%)',
-        width:'44px',
-        height:'44px',
+        border:'1px solid rgba(255,255,255,.88)',
+        background:'rgba(8,18,28,.20)',
+        borderRadius:'999px',
+        color:'#fff',
+        padding:'8px 10px',
+        cursor:'pointer',
+        font:'600 12px system-ui,sans-serif',
+        touchAction:'manipulation',
+        whiteSpace:'nowrap',
+        textShadow:'0 1px 3px rgba(0,0,0,.6)',
+        width:'100%',
+        minHeight:'35px',
+        boxSizing:'border-box',
         display:'flex',
         alignItems:'center',
         justifyContent:'center',
-        padding:'0',
-        boxSizing:'border-box',
-        background:'rgba(8,18,28,.65)',
-        border:'1px solid rgba(255,255,255,.35)',
-        borderRadius:'12px',
-        color:'#fff',
-        boxShadow:'0 4px 14px rgba(0,0,0,.24)',
-        backdropFilter:'blur(8px)',
-        WebkitBackdropFilter:'blur(8px)',
-        zIndex:'6',
-        cursor:'pointer',
-        touchAction:'manipulation',
+        textAlign:'center',
         WebkitTapHighlightColor:'transparent'
       });
 
@@ -1220,15 +1207,13 @@ function ensureOpenBadge() {
         fullscreenButton.setAttribute(
           'aria-label',fullscreenButton.title
         );
+
         fullscreenButton.setAttribute(
           'aria-pressed',String(active)
         );
 
-        fullscreenButton.style.background=active
-          ?'rgba(36,83,115,.88)'
-          :'rgba(8,18,28,.65)';
-
-        setFullscreenIcon(active);
+        // Die Schaltflaechenfarbe bleibt wie im Tour-Modus.
+        // Der aktive Zustand wird ueber aria-pressed gemeldet.
 
         if(!active)mobileFullscreenOwned=false;
       };
@@ -1239,19 +1224,26 @@ function ensureOpenBadge() {
 
         if(dead)return;
 
+        // Wie im Tour-Viewer:
+        // Das ausklappbare Bedienfeld beim Aktivieren
+        // der Vollbildfunktion wieder schliessen.
+        if(motionAvailable && gyroOpen && gyroShell.isConnected){
+          gyroShell.click();
+        }
+
         try{
           if(document.fullscreenElement===document.documentElement){
             await document.exitFullscreen();
             mobileFullscreenOwned=false;
           }else if(!document.fullscreenElement){
-            // Das gesamte Dokument: Der Schließen-Button
-            // liegt außerhalb des Panorama-Overlays.
+            // Das gesamte Dokument verwenden, damit die
+            // externe Schliessen-Schaltflaeche sichtbar bleibt.
             await document.documentElement.requestFullscreen();
             mobileFullscreenOwned=true;
           }
         }catch(error){
           console.warn(
-            '[Photo Sphere] Vollbild nicht verfügbar:',
+            '[Photo Sphere] Vollbild nicht verfuegbar:',
             error
           );
         }
@@ -1265,7 +1257,33 @@ function ensureOpenBadge() {
         {signal:autoAbort.signal}
       );
 
-      container.appendChild(fullscreenButton);
+      if(motionAvailable){
+        // Oberhalb des vorhandenen Gyroskop-Buttons.
+        // Das Panel liefert Schatten, Rahmen,
+        // Hintergrund und Ein-/Ausklappanimation.
+        gyroPanel.insertBefore(fullscreenButton,gyroSwitch);
+
+        // Gleichmaessiger Abstand wie in der Tour.
+        gyroPanel.style.gap='6px';
+
+      }else{
+        // HTTP-Testsystem oder fehlender Bewegungssensor:
+        // Vollbild bleibt trotzdem verfuegbar.
+        Object.assign(fullscreenButton.style,{
+          position:'absolute',
+          right:'8px',
+          top:'calc(76% - 74px)',
+          transform:'translateY(-50%)',
+          width:'min(168px, calc(100vw - 24px))',
+          zIndex:'6',
+          boxShadow:'0 10px 28px rgba(0,0,0,.14)',
+          backdropFilter:'blur(2px)',
+          WebkitBackdropFilter:'blur(2px)'
+        });
+
+        container.appendChild(fullscreenButton);
+      }
+
       syncFullscreen();
     }
 
