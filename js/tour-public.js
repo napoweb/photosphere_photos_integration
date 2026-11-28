@@ -93,6 +93,104 @@
   let gyroEnabled=false,gyroAnchor=null,gyroLastHeading=null,gyroUnwrap=0,gyroAngle=null;
   let gyroTarget=null,gyroFrame=0,gyroLastTime=0;
   const cap=(v,a,b)=>Math.max(a,Math.min(b,v));
+
+  // 0.4.65: gentle tour autorotation, independent of the WebGL renderer.
+  // Wait 2 seconds, accelerate smoothly over 4 seconds to 2 degrees/second.
+  const autoButton=byId('ppi-public-autorotate');
+  const autoMobileButton=byId('ppi-public-mobile-autorotate');
+  const autoSpeed=2*Math.PI/180;
+  const autoDelay=2000;
+  const autoRampDuration=4000;
+  const manualPointers=new Set();
+
+  let autoEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let autoReady=false;
+  let autoTimer=0,autoFrame=0,autoPreviousTime=0,autoRampStart=0;
+
+  function updateAutoButtons(){
+    const label=autoEnabled?'Autorotation ausschalten':'Autorotation einschalten';
+    autoButton.setAttribute('aria-pressed',String(autoEnabled));
+    autoButton.setAttribute('aria-label',label);
+    autoButton.title=label;
+    autoMobileButton.setAttribute('aria-pressed',String(autoEnabled));
+    autoMobileButton.textContent=autoEnabled?'Autorotation: Ein':'Autorotation: Aus';
+  }
+
+  function stopAutoRotation(){
+    if(autoTimer)clearTimeout(autoTimer);
+    if(autoFrame)cancelAnimationFrame(autoFrame);
+    autoTimer=0;
+    autoFrame=0;
+    autoPreviousTime=0;
+    autoRampStart=0;
+  }
+
+  function autoRotationTick(time){
+    autoFrame=0;
+
+    if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+       document.hidden||manualPointers.size||
+       pressed.size||zoomPressed.size)return;
+
+    const dt=autoPreviousTime?
+      Math.min(.05,Math.max(0,(time-autoPreviousTime)/1000)):0;
+
+    autoPreviousTime=time;
+
+    const progress=Math.min(1,Math.max(0,(time-autoRampStart)/autoRampDuration));
+    const acceleration=progress*progress*(3-2*progress);
+
+    const view=sphere.getView();
+
+    // Horizontal rotation with a very gentle acceleration.
+    const deltaYaw=autoSpeed*acceleration*dt;
+
+    // Gradually return to the panorama horizon (pitch=0).
+    const pitchFactor=(1-Math.exp(-dt/2.5))*acceleration;
+    const deltaPitch=-view.pitch*pitchFactor;
+
+    sphere.adjustView(deltaYaw,deltaPitch);
+
+    autoFrame=requestAnimationFrame(autoRotationTick);
+  }
+
+  function scheduleAutoRotation(){
+    stopAutoRotation();
+
+    if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+       document.hidden||manualPointers.size||
+       pressed.size||zoomPressed.size)return;
+
+    autoTimer=setTimeout(()=>{
+      autoTimer=0;
+
+      if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+         document.hidden||manualPointers.size||
+         pressed.size||zoomPressed.size)return;
+
+      autoRampStart=performance.now();
+      autoPreviousTime=0;
+      autoFrame=requestAnimationFrame(autoRotationTick);
+    },autoDelay);
+  }
+
+  function setAutoRotation(enabled){
+    autoEnabled=Boolean(enabled);
+    updateAutoButtons();
+    scheduleAutoRotation();
+  }
+
+  autoButton.addEventListener('click',()=>{
+    setAutoRotation(!autoEnabled);
+  });
+
+  autoMobileButton.addEventListener('click',()=>{
+    setAutoRotation(!autoEnabled);
+    setGyroPanelOpen(false);
+  });
+
+  updateAutoButtons();
+
   const angleDiff=v=>Math.atan2(Math.sin(v),Math.cos(v));
   const radiansPerDegree=Math.PI/180;
   function quatMultiply(a,b){return {x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
@@ -175,12 +273,13 @@
     gyroSwitch.addEventListener('click',async event=>{
       event.stopPropagation();
       setGyroPanelOpen(false);
-      if(gyroEnabled){stopGyro();return;}
+      if(gyroEnabled){stopGyro();scheduleAutoRotation();return;}
       try{
         if(typeof DeviceOrientationEvent.requestPermission==='function'){
           const permission=await DeviceOrientationEvent.requestPermission();
           if(permission!=='granted')throw new Error('Sensorzugriff nicht erlaubt');
         }
+        stopAutoRotation();
         gyroEnabled=true;gyroAnchor=null;gyroLastTime=0;
         window.addEventListener('deviceorientation',onOrientation);
         gyroSwitch.textContent='Gyroskop: Ein';gyroFrame=requestAnimationFrame(gyroTick);
@@ -230,17 +329,46 @@
   const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   function onKeyDown(e){
     if(!keys.has(e.key)||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
+    stopAutoRotation();
     if(e.ctrlKey && (e.key==='ArrowUp'||e.key==='ArrowDown'))zoomPressed.add(e.key);
     else pressed.add(e.key);
     e.preventDefault();e.stopPropagation();
     if(!movementFrame)movementFrame=requestAnimationFrame(tick);
   }
-  function onKeyUp(e){if(!keys.has(e.key))return;pressed.delete(e.key);zoomPressed.delete(e.key);}
+  function onKeyUp(e){
+    if(!keys.has(e.key))return;
+    pressed.delete(e.key);
+    zoomPressed.delete(e.key);
+    if(!pressed.size&&!zoomPressed.size)scheduleAutoRotation();
+  }
   function clearKeys(){pressed.clear();zoomPressed.clear();}
   window.addEventListener('keydown',onKeyDown,true);
   window.addEventListener('keyup',onKeyUp,true);
   window.addEventListener('blur',clearKeys);
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys();});
+  // Capture manual input before it reaches the WebGL canvas.
+  surface.addEventListener('pointerdown',event=>{
+    manualPointers.add(event.pointerId);
+    stopAutoRotation();
+  },true);
+
+  const finishAutoPointer=event=>{
+    manualPointers.delete(event.pointerId);
+    if(!manualPointers.size)scheduleAutoRotation();
+  };
+
+  surface.addEventListener('pointerup',finishAutoPointer,true);
+  surface.addEventListener('pointercancel',finishAutoPointer,true);
+
+  surface.addEventListener('wheel',()=>{
+    scheduleAutoRotation();
+  },{capture:true,passive:true});
+
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)stopAutoRotation();
+    else scheduleAutoRotation();
+  });
+
   const navToggle=byId('ppi-public-nav-toggle');
   navToggle.addEventListener('click',()=>{toggleNavigation();});
   byId('ppi-public-help').addEventListener('click',()=>{const panel=byId('ppi-public-guide');panel.hidden=!panel.hidden;});
@@ -544,6 +672,7 @@
       if(entry.status==='ready')entry.image.src='';
       neighbourCache.delete(cachedId);
     }
+    autoReady=false;stopAutoRotation();
     stopGyro();stopGyroHint();
     if(mobile()){shell.style.visibility='hidden';shell.style.pointerEvents='none';setGyroPanelOpen(false);}
     surface.hidden=false;
@@ -590,7 +719,7 @@
         () => tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
-          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));}
+          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;scheduleAutoRotation();}
           else if(/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)){
             preloadDebug('Panorama-Fehler',String(id));veil?.remove();
             if(requestedProfile==='desktop' && downgradePanorama('8192er-Panorama konnte nicht dargestellt werden')){
@@ -749,6 +878,7 @@
   // already fills the visual viewport, including mobile screens.
   document.addEventListener('fullscreenchange',()=>{sphere?.refreshMarkers();});
   window.addEventListener('pagehide',()=>{
+    autoReady=false;stopAutoRotation();
     stopGyro();stopGyroHint();sphere?.destroy();clearTimeout(messageTimer);clearTimeout(preloadTimer);
     for(const entry of neighbourCache.values())disposePrepared(entry);neighbourCache.clear();
     for(const entry of neighbourCache.values()){

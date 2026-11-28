@@ -42,6 +42,10 @@
       <div class="ppi-public-toolbar">
         <button type="button" id="ppi-public-nav-toggle" title="Panorama-Übersicht" aria-label="Panorama-Übersicht ein- und ausblenden" aria-pressed="false">▦</button>
         <button type="button" id="ppi-public-help" title="Bedienung" aria-label="Bedienhinweise anzeigen">?</button>
+        <button type="button" id="ppi-public-autorotate"
+          title="Autorotation ausschalten"
+          aria-label="Autorotation ausschalten"
+          aria-pressed="true">⟳</button>
         <button type="button" id="ppi-public-fullscreen" title="Vollbild" aria-label="Vollbild umschalten">⛶</button>
       </div>
     </div>
@@ -55,6 +59,8 @@
       <div class="ppi-public-gyro-panel">
         <strong>Tour-Steuerung</strong>
         <button type="button" id="ppi-public-gyro-switch">Gyroskop: Aus</button>
+        <button type="button" id="ppi-public-mobile-autorotate"
+          aria-pressed="true">Autorotation: Ein</button>
         <button type="button" id="ppi-public-mobile-nav" aria-pressed="false">Menü anzeigen</button>
         <button type="button" id="ppi-public-mobile-fullscreen">⛶ Vollbild</button>
       </div>
@@ -86,6 +92,18 @@
   #ppi-public-tour .ppi-tour-icon{font-size:24px;line-height:16px}
   #ppi-public-tour .ppi-public-toolbar{display:flex;gap:7px;padding:5px;border:1px solid #ffffff3b;background:rgba(7,20,31,.47);border-radius:13px;backdrop-filter:blur(9px)}
   #ppi-public-tour .ppi-public-toolbar button{background:transparent!important;border:0!important;color:#fff!important;width:38px;height:38px;border-radius:9px;font-size:22px;cursor:pointer}
+  /* Autorotation: sichtbarer Aktivzustand */
+  #ppi-public-tour #ppi-public-autorotate[aria-pressed="true"]{
+    color:#b9e8ff!important;
+    background:rgba(51,144,205,.28)!important;
+  }
+  #ppi-public-tour #ppi-public-autorotate[aria-pressed="false"]{
+    opacity:.66;
+  }
+  #ppi-public-tour #ppi-public-mobile-autorotate[aria-pressed="true"]{
+    border-color:#b9e8ff!important;
+    color:#b9e8ff!important;
+  }
   /* 0.4.62.48: keep every toolbar glyph geometrically centred on hover.
      Nextcloud's generic button styles must not move/resize these buttons. */
   #ppi-public-tour .ppi-public-toolbar button{
@@ -140,7 +158,7 @@
   #ppi-public-gyro .ppi-public-gyro-panel strong{display:block;width:100%;box-sizing:border-box;min-width:0;
     font:600 12px/1.35 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #0009;
     padding:0 2px 2px;text-align:left;white-space:nowrap}
-  #ppi-public-gyro-switch,#ppi-public-mobile-nav,#ppi-public-mobile-fullscreen{border:1px solid rgba(255,255,255,.88)!important;background:rgba(8,18,28,.20)!important;
+  #ppi-public-gyro-switch,#ppi-public-mobile-autorotate,#ppi-public-mobile-nav,#ppi-public-mobile-fullscreen{border:1px solid rgba(255,255,255,.88)!important;background:rgba(8,18,28,.20)!important;
     border-radius:999px;color:#fff!important;padding:8px 10px;cursor:pointer;font:600 12px system-ui,sans-serif;
     touch-action:manipulation;white-space:nowrap;text-shadow:0 1px 3px #0009;
     width:100%;min-height:35px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center}
