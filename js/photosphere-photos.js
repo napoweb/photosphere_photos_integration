@@ -699,7 +699,8 @@ function ensureOpenBadge() {
       if(!diagBox || dead)return;
 
       // Sichtbar auch bei aktiviertem Browser-Vollbild.
-      const parent=document.fullscreenElement || document.body;
+      // Diagnose bleibt innerhalb des aktiven Panorama-Overlays.
+      const parent=container;
       if(parent && diagBox.parentNode!==parent)
         parent.appendChild(diagBox);
 
@@ -778,10 +779,11 @@ function ensureOpenBadge() {
 
       // Wichtig: Nicht im Panorama-Canvas-Container
       // einfügen, sondern auf Dokumentebene.
-      document.body.appendChild(diagBox);
+      container.appendChild(diagBox);
 
+      // Erst nach vollständiger Initialisierung ausführen.
       diagTimer=setInterval(diagRender,500);
-      diagRender();
+      queueMicrotask(diagRender);
     }
 
     function autoAllowed(){
