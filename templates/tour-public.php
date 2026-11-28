@@ -823,4 +823,60 @@
     }
   }
 
+
+  /* PPI_CINEMA_VISUAL_POLISH_0465
+     Transparente Menues, dezente Schatten,
+     sanftere Ausblendanimation. */
+
+  #ppi-public-tour .ppi-public-tourname,
+  #ppi-public-tour .ppi-public-toolbar {
+    background: rgba(7,20,31,.35);
+    box-shadow: 0 4px 14px rgba(0,0,0,.24);
+  }
+
+  #ppi-public-tour #ppi-public-cinema-toggle {
+    background: rgba(7,20,31,.35);
+    box-shadow: 0 4px 14px rgba(0,0,0,.24);
+  }
+
+  #ppi-public-tour #ppi-public-nav {
+    background: rgba(7,20,31,.30);
+    border-color: rgba(255,255,255,.25);
+    box-shadow: 0 5px 18px rgba(0,0,0,.25);
+  }
+
+  #ppi-public-tour .ppi-public-toolbar > button:hover,
+  #ppi-public-tour .ppi-public-toolbar > button:focus-visible {
+    box-shadow: 0 2px 6px rgba(0,0,0,.19);
+  }
+
+  #ppi-public-tour #ppi-public-topbar > .ppi-public-tourname,
+  #ppi-public-tour #ppi-public-topbar > .ppi-public-toolbar {
+    transition:
+      opacity .60s ease-in-out,
+      transform .60s ease-in-out,
+      visibility 0s;
+  }
+
+  #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+    > .ppi-public-tourname,
+  #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+    > .ppi-public-toolbar {
+    transition:
+      opacity .60s ease-in-out,
+      transform .60s ease-in-out,
+      visibility 0s linear .60s;
+  }
+
+  @media(prefers-reduced-motion:reduce) {
+    #ppi-public-tour #ppi-public-topbar > .ppi-public-tourname,
+    #ppi-public-tour #ppi-public-topbar > .ppi-public-toolbar,
+    #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+      > .ppi-public-tourname,
+    #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+      > .ppi-public-toolbar {
+      transition: none !important;
+    }
+  }
+
 </style>
