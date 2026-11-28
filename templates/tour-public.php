@@ -40,13 +40,13 @@
     <div class="ppi-public-overlay ppi-public-top" id="ppi-public-topbar">
       <div class="ppi-public-tourname"><span class="ppi-tour-icon" aria-hidden="true">◎</span><span id="ppi-public-title">360°-Tour</span></div>
       <div class="ppi-public-toolbar">
-        <button type="button" id="ppi-public-nav-toggle" title="Panorama-Übersicht" aria-label="Panorama-Übersicht ein- und ausblenden" aria-pressed="false">▦</button>
-        <button type="button" id="ppi-public-help" title="Bedienung" aria-label="Bedienhinweise anzeigen">?</button>
+        <button type="button" id="ppi-public-nav-toggle" title="Panorama-Übersicht" aria-label="Panorama-Übersicht ein- und ausblenden" aria-pressed="false"><span class="ppi-toolbar-glyph" aria-hidden="true">▦</span></button>
+        <button type="button" id="ppi-public-help" title="Bedienung" aria-label="Bedienhinweise anzeigen"><span class="ppi-toolbar-glyph" aria-hidden="true">?</span></button>
         <button type="button" id="ppi-public-autorotate"
           title="Autorotation ausschalten"
           aria-label="Autorotation ausschalten"
-          aria-pressed="true">⟳</button>
-        <button type="button" id="ppi-public-fullscreen" title="Vollbild" aria-label="Vollbild umschalten">⛶</button>
+          aria-pressed="true"><span class="ppi-toolbar-glyph" aria-hidden="true">⟳</span></button>
+        <button type="button" id="ppi-public-fullscreen" title="Vollbild" aria-label="Vollbild umschalten"><span class="ppi-toolbar-glyph" aria-hidden="true">⛶</span></button>
       </div>
     </div>
     <div id="ppi-public-message" role="status">Tour wird geladen …</div>
@@ -591,76 +591,65 @@
 }
 
 
-  /* PPI_TOUR_TOOLBAR_ALIGNMENT_0465
-     Einheitliche optische Zentrierung der Tour-Werkzeugleiste.
-     Keine Änderung der Viewer-Bedienfunktionen. */
 
-  /* Rechtes Bedienfeld: gemeinsame vertikale Mittelachse */
-  #ppi-public-tour .ppi-public-toolbar {
-    display: flex;
-    flex-direction: row;
+  /* PPI_TOUR_TOOLBAR_ALIGNMENT_0465_V2
+     Optische Zentrierung der vorhandenen Symbole.
+     Originale Toolbar-Abmessungen bleiben erhalten. */
+
+  #ppi-public-tour .ppi-public-top {
     align-items: center;
-    justify-content: center;
   }
 
-  /* Alle vier Symbole innerhalb der Hover-Flächen zentrieren */
   #ppi-public-tour .ppi-public-toolbar > button {
-    display: inline-flex !important;
+    display: flex !important;
     align-items: center !important;
     justify-content: center !important;
-    flex-direction: row !important;
-    vertical-align: middle;
-    text-align: center;
     padding: 0 !important;
-    margin-top: 0 !important;
-    margin-bottom: 0 !important;
     line-height: 1 !important;
-    box-sizing: border-box;
-    color: #fff !important;
-    text-shadow: 0 1px 3px rgba(0,0,0,.45);
   }
 
-  /* Versteckte Schaltflächen müssen versteckt bleiben */
-  #ppi-public-tour .ppi-public-toolbar > button[hidden] {
-    display: none !important;
-  }
-
-  /* Gleiche Farbe für Listen-, Hilfe-, Rotieren-
-     und Vollbildsymbol, ohne deren Funktionen zu ändern */
-  #ppi-public-tour #ppi-public-nav-toggle,
-  #ppi-public-tour #ppi-public-help,
-  #ppi-public-tour #ppi-public-autorotate,
-  #ppi-public-tour #ppi-public-fullscreen {
-    color: #fff !important;
-    font-variant-emoji: text;
-  }
-
-  /* SVG-Icons, falls vorhanden */
-  #ppi-public-tour .ppi-public-toolbar > button svg {
+  #ppi-public-tour .ppi-toolbar-glyph {
     display: block;
-    flex: none;
+    font-family: system-ui, sans-serif;
+    font-size: inherit;
+    font-weight: 500;
+    line-height: 1;
     color: inherit;
-    vertical-align: middle;
+    transform: translateY(-1px);
+    pointer-events: none;
   }
 
-  /* Linker Titelbereich: Symbol und Schrift
-     auf derselben vertikalen Mittelachse */
-  #ppi-public-tour :is(div,header,h1,h2):has(> #ppi-public-title) {
-    display: flex;
+  /* Aktive Autorotation: weißes Symbol und
+     neutraler Hintergrund statt hellblauer Farbe. */
+  #ppi-public-tour #ppi-public-autorotate[aria-pressed="true"] {
+    color: #fff !important;
+    background: rgba(255,255,255,.13) !important;
+    opacity: 1;
+  }
+
+  #ppi-public-tour #ppi-public-autorotate[aria-pressed="true"]:hover,
+  #ppi-public-tour #ppi-public-autorotate[aria-pressed="true"]:focus-visible {
+    background: rgba(255,255,255,.20) !important;
+  }
+
+  /* Linkes Tour-Symbol und Schrift vertikal ausrichten */
+  #ppi-public-tour .ppi-public-tourname {
     align-items: center;
   }
 
-  #ppi-public-tour #ppi-public-title {
-    align-self: center;
-    line-height: 1.25;
-    vertical-align: middle;
+  #ppi-public-tour .ppi-public-tourname .ppi-tour-icon {
+    display: inline-flex;
+    width: 24px;
+    height: 24px;
+    flex: 0 0 24px;
+    align-items: center;
+    justify-content: center;
+    line-height: 1;
+    transform: translateY(-1px);
   }
 
-  /* Symbole unmittelbar neben dem Tour-Titel */
-  #ppi-public-tour :is(div,header,h1,h2):has(> #ppi-public-title) > :is(svg,img) {
-    display: block;
-    flex: 0 0 auto;
-    align-self: center;
+  #ppi-public-tour .ppi-public-tourname #ppi-public-title {
+    line-height: 1.2;
   }
 
 </style>
