@@ -49,6 +49,13 @@
         <button type="button" id="ppi-public-fullscreen" title="Vollbild" aria-label="Vollbild umschalten"><span class="ppi-toolbar-glyph" aria-hidden="true">⛶</span></button>
       </div>
     </div>
+    <!-- PPI_CINEMA_MODE_0465 -->
+    <button type="button"
+      id="ppi-public-cinema-toggle"
+      title="Menüs ausblenden"
+      aria-label="Menüs ausblenden"
+      aria-pressed="true"
+      hidden>☰</button>
     <div id="ppi-public-message" role="status">Tour wird geladen …</div>
     <div class="ppi-public-overlay ppi-public-bottom" id="ppi-public-bottom">
       <nav id="ppi-public-nav" aria-label="Panoramen dieser Tour" hidden></nav>
@@ -659,6 +666,88 @@
   #ppi-public-tour #ppi-public-autorotate .ppi-toolbar-glyph {
     transform: translateY(-3px) scale(1.08);
     transform-origin: center center;
+  }
+
+
+  /* PPI_CINEMA_MODE_0465
+     Automatische Ausblendung der oberen Leisten.
+     Tour-Navigation bleibt unverändert. */
+
+  #ppi-public-tour #ppi-public-topbar {
+    padding-right:
+      calc(54px + max(16px, env(safe-area-inset-right)));
+  }
+
+  #ppi-public-tour #ppi-public-topbar > .ppi-public-tourname,
+  #ppi-public-tour #ppi-public-topbar > .ppi-public-toolbar {
+    transition:
+      opacity .45s ease,
+      transform .45s ease,
+      visibility 0s;
+  }
+
+  #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+    > .ppi-public-tourname,
+  #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+    > .ppi-public-toolbar {
+    opacity: 0;
+    visibility: hidden;
+    transform: translateY(-12px);
+    pointer-events: none !important;
+    transition:
+      opacity .45s ease,
+      transform .45s ease,
+      visibility 0s linear .45s;
+  }
+
+  #ppi-public-tour #ppi-public-cinema-toggle {
+    position: absolute;
+    top: 21px;
+    right: max(16px, env(safe-area-inset-right));
+    z-index: 8;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 38px;
+    height: 38px;
+    min-width: 38px;
+    min-height: 38px;
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+    border: 1px solid rgba(255,255,255,.23);
+    border-radius: 10px;
+    background: rgba(7,20,31,.47);
+    color: #fff;
+    font: 22px/1 system-ui,sans-serif;
+    cursor: pointer;
+    backdrop-filter: blur(9px);
+    -webkit-backdrop-filter: blur(9px);
+    transition: background .2s ease;
+    touch-action: manipulation;
+  }
+
+  #ppi-public-tour #ppi-public-cinema-toggle:hover,
+  #ppi-public-tour #ppi-public-cinema-toggle:focus-visible {
+    background: rgba(255,255,255,.20);
+  }
+
+  #ppi-public-tour #ppi-public-cinema-toggle[hidden] {
+    display: none !important;
+  }
+
+  @media(max-width:650px) {
+    #ppi-public-tour #ppi-public-cinema-toggle {
+      top: 14px;
+      right: max(9px, env(safe-area-inset-right));
+    }
+  }
+
+  @media(prefers-reduced-motion:reduce) {
+    #ppi-public-tour #ppi-public-topbar > .ppi-public-tourname,
+    #ppi-public-tour #ppi-public-topbar > .ppi-public-toolbar {
+      transition: none !important;
+    }
   }
 
 </style>

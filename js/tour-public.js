@@ -648,11 +648,105 @@
       revealGyroGrip();
     }));
   }
+
+  // PPI_CINEMA_MODE_0465
+  // Nur obere Leisten ausblenden.
+  // Navigation, Hotspots und Gyro bleiben unverändert.
+
+  const cinemaTopbar=byId('ppi-public-topbar');
+  const cinemaToggle=byId('ppi-public-cinema-toggle');
+  const cinemaGuide=byId('ppi-public-guide');
+
+  let cinemaTimer=0;
+
+  function clearCinemaTimer(){
+    if(cinemaTimer)clearTimeout(cinemaTimer);
+    cinemaTimer=0;
+  }
+
+  function setCinemaVisible(visible){
+    cinemaTopbar.classList.toggle(
+      'ppi-cinema-hidden',!visible
+    );
+
+    cinemaToggle.title=visible
+      ?'Menüs ausblenden'
+      :'Menüs einblenden';
+
+    cinemaToggle.setAttribute(
+      'aria-label',cinemaToggle.title
+    );
+
+    cinemaToggle.setAttribute(
+      'aria-pressed',String(visible)
+    );
+  }
+
+  function scheduleCinemaMode(){
+    clearCinemaTimer();
+
+    if(cinemaToggle.hidden || document.hidden)return;
+
+    cinemaTimer=setTimeout(()=>{
+      cinemaTimer=0;
+
+      if(document.hidden)return;
+
+      // Hilfe während des Lesens nicht ausblenden.
+      if(cinemaGuide && !cinemaGuide.hidden){
+        scheduleCinemaMode();
+        return;
+      }
+
+      // Tastaturbedienung respektieren.
+      if(cinemaTopbar.contains(document.activeElement)
+          && document.activeElement.matches(':focus-visible')){
+        scheduleCinemaMode();
+        return;
+      }
+
+      setCinemaVisible(false);
+    },4000);
+  }
+
+  function resetCinemaMode(){
+    clearCinemaTimer();
+    setCinemaVisible(true);
+    cinemaToggle.hidden=true;
+  }
+
+  cinemaToggle.addEventListener('click',()=>{
+    const currentlyHidden=cinemaTopbar.classList.contains(
+      'ppi-cinema-hidden'
+    );
+
+    setCinemaVisible(currentlyHidden);
+
+    if(currentlyHidden)scheduleCinemaMode();
+    else clearCinemaTimer();
+  });
+
+  cinemaTopbar.addEventListener('click',()=>{
+    if(!cinemaTopbar.classList.contains('ppi-cinema-hidden')){
+      scheduleCinemaMode();
+    }
+  });
+
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden){
+      clearCinemaTimer();
+    }else if(!cinemaToggle.hidden &&
+             !cinemaTopbar.classList.contains('ppi-cinema-hidden')){
+      scheduleCinemaMode();
+    }
+  });
+
   async function showImage(id) {
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
     current = Number(id);
     const token=++loaderToken;
+    resetCinemaMode();
     clearTimeout(preloadTimer);
     // Keep the requested image's in-flight preload alive. Cancelling it here
     // used to trigger an expensive second full-resolution network request on
@@ -719,7 +813,9 @@
         () => tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
-          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;scheduleAutoRotation();}
+          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;scheduleAutoRotation();
+            cinemaToggle.hidden=false;
+            scheduleCinemaMode();}
           else if(/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)){
             preloadDebug('Panorama-Fehler',String(id));veil?.remove();
             if(requestedProfile==='desktop' && downgradePanorama('8192er-Panorama konnte nicht dargestellt werden')){
@@ -878,6 +974,7 @@
   // already fills the visual viewport, including mobile screens.
   document.addEventListener('fullscreenchange',()=>{sphere?.refreshMarkers();});
   window.addEventListener('pagehide',()=>{
+    clearCinemaTimer();
     autoReady=false;stopAutoRotation();
     stopGyro();stopGyroHint();sphere?.destroy();clearTimeout(messageTimer);clearTimeout(preloadTimer);
     for(const entry of neighbourCache.values())disposePrepared(entry);neighbourCache.clear();
