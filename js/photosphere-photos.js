@@ -679,9 +679,9 @@ function ensureOpenBadge() {
 
     // PPI_AUTOROTATION_MOBILE_DIAGNOSTIC
     // Nur aktiv bei ?ppiAutoDebug=1.
-    const autoDebug=new URLSearchParams(
-      window.location.search
-    ).get('ppiAutoDebug')==='1';
+    // Temporäre Entwicklungsdiagnose:
+    // bei jedem geöffneten 360°-Panorama sichtbar.
+    const autoDebug=true;
 
     const autoDebugBox=autoDebug
       ?document.createElement('pre')
@@ -707,7 +707,7 @@ function ensureOpenBadge() {
         pointerEvents:'none'
       });
 
-      container.appendChild(autoDebugBox);
+      document.body.appendChild(autoDebugBox);
 
       autoDebugInterval=setInterval(()=>{
         const yawDegrees=yaw*180/Math.PI;
