@@ -671,7 +671,6 @@ function ensureOpenBadge() {
     let autoFrame=0;
     let autoPreviousTime=0;
     let autoRampStart=0;
-    let autoFocused=document.hasFocus();
 
     const autoReducedMotion=window.matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -683,7 +682,6 @@ function ensureOpenBadge() {
         imageReady &&
         canvas.isConnected &&
         !document.hidden &&
-        autoFocused &&
         !autoReducedMotion.matches &&
         !motionEnabled &&
         autoPointers.size===0 &&
@@ -833,22 +831,11 @@ function ensureOpenBadge() {
     });
 
     // Hintergrundtab und Fensterwechsel.
-    window.addEventListener('blur',()=>{
-      autoFocused=false;
-      autoKeys.clear();
-      stopAutoRotation();
-    },{signal:autoAbort.signal});
-
-    window.addEventListener('focus',()=>{
-      autoFocused=true;
-      scheduleAutoRotation();
-    },{signal:autoAbort.signal});
-
     document.addEventListener('visibilitychange',()=>{
       if(document.hidden){
         stopAutoRotation();
       }else{
-        autoFocused=document.hasFocus();
+        autoKeys.clear();
         scheduleAutoRotation();
       }
     },{signal:autoAbort.signal});
