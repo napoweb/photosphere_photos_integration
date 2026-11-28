@@ -652,6 +652,215 @@ function ensureOpenBadge() {
       }
     }
     function requestDraw(){if(!raf&&!dead)raf=requestAnimationFrame(draw);}
+
+    // PPI_FILES_PHOTOS_AUTOROTATION_0465
+    // Gemeinsamer Files/Photos-Viewer.
+    // 2 s warten, 4 s beschleunigen, 2 Grad/s drehen.
+    // Kein Ein-/Ausschalter.
+
+    const autoSpeed=2*Math.PI/180;
+    const autoDelay=2000;
+    const autoRampDuration=4000;
+
+    const autoPointers=new Set();
+    const autoKeys=new Set();
+    const autoAbort=new AbortController();
+
+    let autoReady=false;
+    let autoTimer=0;
+    let autoFrame=0;
+    let autoPreviousTime=0;
+    let autoRampStart=0;
+    let autoFocused=document.hasFocus();
+
+    const autoReducedMotion=window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    );
+
+    function autoAllowed(){
+      return autoReady &&
+        !dead &&
+        imageReady &&
+        canvas.isConnected &&
+        !document.hidden &&
+        autoFocused &&
+        !autoReducedMotion.matches &&
+        !motionEnabled &&
+        autoPointers.size===0 &&
+        autoKeys.size===0;
+    }
+
+    function stopAutoRotation(){
+      if(autoTimer)clearTimeout(autoTimer);
+      if(autoFrame)cancelAnimationFrame(autoFrame);
+
+      autoTimer=0;
+      autoFrame=0;
+      autoPreviousTime=0;
+      autoRampStart=0;
+    }
+
+    function autoRotationTick(time){
+      autoFrame=0;
+
+      if(!autoAllowed())return;
+
+      const dt=autoPreviousTime
+        ?Math.min(.05,Math.max(0,
+          (time-autoPreviousTime)/1000))
+        :0;
+
+      autoPreviousTime=time;
+
+      const progress=Math.min(1,Math.max(0,
+        (time-autoRampStart)/autoRampDuration
+      ));
+
+      const acceleration=
+        progress*progress*(3-2*progress);
+
+      // Langsame horizontale Bewegung.
+      yaw+=autoSpeed*acceleration*dt;
+
+      // Sanfte Ausrichtung zum Horizont.
+      const factor=
+        (1-Math.exp(-dt/2.5))*acceleration;
+
+      pitch-=pitch*factor;
+
+      requestDraw();
+
+      autoFrame=requestAnimationFrame(
+        autoRotationTick
+      );
+    }
+
+    function scheduleAutoRotation(){
+      stopAutoRotation();
+
+      if(!autoAllowed())return;
+
+      autoTimer=setTimeout(()=>{
+        autoTimer=0;
+
+        if(!autoAllowed())return;
+
+        autoRampStart=performance.now();
+        autoPreviousTime=0;
+
+        autoFrame=requestAnimationFrame(
+          autoRotationTick
+        );
+      },autoDelay);
+    }
+
+    // Erst nach dem ersten erfolgreich gerenderten
+    // GPU-Bild die Startverzögerung beginnen.
+    container.addEventListener(
+      'ppi-image-ready',
+      ()=>{
+        autoReady=true;
+        scheduleAutoRotation();
+      },
+      {once:true,signal:autoAbort.signal}
+    );
+
+    // Maus- und Touchsteuerung.
+    canvas.addEventListener('pointerdown',event=>{
+      autoPointers.add(event.pointerId);
+      stopAutoRotation();
+    },{
+      capture:true,
+      signal:autoAbort.signal
+    });
+
+    const finishAutoPointer=event=>{
+      autoPointers.delete(event.pointerId);
+
+      if(autoPointers.size===0)
+        scheduleAutoRotation();
+    };
+
+    for(const name of [
+      'pointerup',
+      'pointercancel',
+      'lostpointercapture'
+    ]){
+      canvas.addEventListener(
+        name,
+        finishAutoPointer,
+        {capture:true,signal:autoAbort.signal}
+      );
+    }
+
+    // Mausrad-Zoom.
+    canvas.addEventListener('wheel',()=>{
+      scheduleAutoRotation();
+    },{
+      capture:true,
+      passive:true,
+      signal:autoAbort.signal
+    });
+
+    // Bestehende Pfeiltasten- und Zoomsteuerung
+    // wird nicht verändert.
+    const manualKeys=new Set([
+      'ArrowLeft','ArrowRight',
+      'ArrowUp','ArrowDown',
+      'Control'
+    ]);
+
+    window.addEventListener('keydown',event=>{
+      if(!manualKeys.has(event.key))return;
+
+      autoKeys.add(event.key);
+      stopAutoRotation();
+    },{
+      capture:true,
+      signal:autoAbort.signal
+    });
+
+    window.addEventListener('keyup',event=>{
+      if(!manualKeys.has(event.key))return;
+
+      autoKeys.delete(event.key);
+
+      if(autoKeys.size===0)
+        scheduleAutoRotation();
+    },{
+      capture:true,
+      signal:autoAbort.signal
+    });
+
+    // Hintergrundtab und Fensterwechsel.
+    window.addEventListener('blur',()=>{
+      autoFocused=false;
+      autoKeys.clear();
+      stopAutoRotation();
+    },{signal:autoAbort.signal});
+
+    window.addEventListener('focus',()=>{
+      autoFocused=true;
+      scheduleAutoRotation();
+    },{signal:autoAbort.signal});
+
+    document.addEventListener('visibilitychange',()=>{
+      if(document.hidden){
+        stopAutoRotation();
+      }else{
+        autoFocused=document.hasFocus();
+        scheduleAutoRotation();
+      }
+    },{signal:autoAbort.signal});
+
+    // Systemeinstellung für reduzierte Bewegung.
+    autoReducedMotion.addEventListener?.(
+      'change',
+      scheduleAutoRotation,
+      {signal:autoAbort.signal}
+    );
+
+
     function cropValue() {
       const cfg=xmp?.croppingConfig || xmp?.panoData || {};
       const value=(...keys)=>{
@@ -887,6 +1096,7 @@ function ensureOpenBadge() {
       if (motionFrame) cancelAnimationFrame(motionFrame);
       motionFrame=0;
       if (gyroSwitch.isConnected) gyroSwitch.textContent='Gyroskop: Aus';
+      scheduleAutoRotation();
     }
     if (motionAvailable) gyroSwitch.addEventListener('click',async () => {
       if (motionEnabled) {stopMotion();return;}
@@ -897,6 +1107,7 @@ function ensureOpenBadge() {
         }
         motionAnchor=null;sensorLastHeading=null;sensorScreenAngle=null;
         motionTargetYaw=yaw;motionTargetPitch=pitch;
+        stopAutoRotation();
         motionEnabled=true;
         gyroSwitch.textContent='Gyroskop: Ein';
         window.addEventListener('deviceorientation',orientationHandler);
@@ -1115,7 +1326,10 @@ function ensureOpenBadge() {
       zoomIn(){setFov(hfov-8);},
       zoomOut(){setFov(hfov+8);},
       destroy(){
-        dead=true;stopMotion();if (gyroHintTimer) clearTimeout(gyroHintTimer);if (gyroHintAnimation) gyroHintAnimation.cancel();gyroShell.remove();if(raf)cancelAnimationFrame(raf);
+        dead=true;
+        stopAutoRotation();
+        autoAbort.abort();
+        stopMotion();if (gyroHintTimer) clearTimeout(gyroHintTimer);if (gyroHintAnimation) gyroHintAnimation.cancel();gyroShell.remove();if(raf)cancelAnimationFrame(raf);
         downloadController.abort();
         resizeObserver?.disconnect();
         image.onload=null;image.onerror=null;image.src='';
