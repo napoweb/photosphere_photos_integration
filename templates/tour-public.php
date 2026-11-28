@@ -652,4 +652,13 @@
     line-height: 1.2;
   }
 
+
+  /* PPI_AUTOROTATE_GLYPH_ADJUST_0465
+     Nur das Rotationssymbol optisch korrigieren.
+     Hover-Flaeche und Button-Abmessungen bleiben unveraendert. */
+  #ppi-public-tour #ppi-public-autorotate .ppi-toolbar-glyph {
+    transform: translateY(-3px) scale(1.08);
+    transform-origin: center center;
+  }
+
 </style>
