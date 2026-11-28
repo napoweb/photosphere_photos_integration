@@ -920,7 +920,8 @@ function ensureOpenBadge() {
     const gyroTab=document.createElement('button');
     const gyroPanel=document.createElement('div');
     const gyroSwitch=document.createElement('button');
-    if (motionAvailable) {
+    let closeMobilePanel=()=>{};
+    if (mobileTouch) {
       const CLOSED_OFFSET='translateY(-50%) translateX(calc(100% - 14px))';
       const OPEN_OFFSET='translateY(-50%) translateX(0)';
       Object.assign(gyroShell.style,{
@@ -945,7 +946,7 @@ function ensureOpenBadge() {
         transition:'opacity .2s ease, visibility .2s ease'
       });
       const heading=document.createElement('div');
-      heading.textContent='Bewegungssteuerung';
+      heading.textContent='360°-Steuerung';
       Object.assign(heading.style,{
         font:'600 12px system-ui,sans-serif',marginBottom:'7px',
         textShadow:'0 1px 3px rgba(0,0,0,.6)'
@@ -960,6 +961,7 @@ function ensureOpenBadge() {
         width:'100%',minHeight:'35px',boxSizing:'border-box',
         textShadow:'0 1px 3px rgba(0,0,0,.6)'
       });
+      if (!motionAvailable) gyroSwitch.style.display='none';
       gyroPanel.append(heading,gyroSwitch);
       gyroTab.type='button';
       gyroTab.textContent='';
@@ -989,6 +991,14 @@ function ensureOpenBadge() {
         gyroTab.setAttribute('aria-label',gyroOpen
           ? 'Gyroskop-Steuerung schließen' : 'Gyroskop-Steuerung öffnen');
       }
+      closeMobilePanel=()=>setGyroPanelOpen(false);
+
+      container.addEventListener('pointerdown',event=>{
+        if(gyroOpen && !gyroShell.contains(event.target)){
+          closeMobilePanel();
+        }
+      },{signal:autoAbort.signal});
+
       // The entire sliding surface acts as the open/close touch target.
       // Only the dedicated gyro switch has its own independent action.
       gyroShell.addEventListener('click', event => {
@@ -1227,9 +1237,7 @@ function ensureOpenBadge() {
         // Wie im Tour-Viewer:
         // Das ausklappbare Bedienfeld beim Aktivieren
         // der Vollbildfunktion wieder schliessen.
-        if(motionAvailable && gyroOpen && gyroShell.isConnected){
-          gyroShell.click();
-        }
+        closeMobilePanel();
 
         try{
           if(document.fullscreenElement===document.documentElement){
@@ -1257,32 +1265,10 @@ function ensureOpenBadge() {
         {signal:autoAbort.signal}
       );
 
-      if(motionAvailable){
-        // Oberhalb des vorhandenen Gyroskop-Buttons.
-        // Das Panel liefert Schatten, Rahmen,
-        // Hintergrund und Ein-/Ausklappanimation.
-        gyroPanel.insertBefore(fullscreenButton,gyroSwitch);
-
-        // Gleichmaessiger Abstand wie in der Tour.
-        gyroPanel.style.gap='6px';
-
-      }else{
-        // HTTP-Testsystem oder fehlender Bewegungssensor:
-        // Vollbild bleibt trotzdem verfuegbar.
-        Object.assign(fullscreenButton.style,{
-          position:'absolute',
-          right:'8px',
-          top:'calc(76% - 74px)',
-          transform:'translateY(-50%)',
-          width:'min(168px, calc(100vw - 24px))',
-          zIndex:'6',
-          boxShadow:'0 10px 28px rgba(0,0,0,.14)',
-          backdropFilter:'blur(2px)',
-          WebkitBackdropFilter:'blur(2px)'
-        });
-
-        container.appendChild(fullscreenButton);
-      }
+      // Gleiche Schiebeflaeche und Animation wie beim Gyroskop.
+      // Vollbild steht immer oberhalb der Gyroskop-Funktion.
+      gyroPanel.insertBefore(fullscreenButton,gyroSwitch);
+      gyroPanel.style.gap='6px';
 
       syncFullscreen();
     }
