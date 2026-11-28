@@ -750,4 +750,71 @@
     }
   }
 
+
+  /* PPI_UNIFIED_HEADER_HEIGHT_0465
+     Referenz: linke Tour-Titelflaeche = 44px.
+     Nur obere Bedienelemente, keine Tour-Navigation. */
+
+  /* Gemeinsame Oberkante */
+  #ppi-public-tour #ppi-public-topbar {
+    align-items: flex-start;
+  }
+
+  /* Linke Titelflaeche: feste Aussenhoehe */
+  #ppi-public-tour .ppi-public-tourname {
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+    display: flex;
+    align-items: center;
+  }
+
+  /* Rechte Werkzeugleiste: ebenfalls 44px */
+  #ppi-public-tour .ppi-public-toolbar {
+    height: 44px;
+    min-height: 44px;
+    box-sizing: border-box;
+    padding: 0 5px;
+    align-items: center;
+  }
+
+  /* Innenflaechen: 42px innerhalb des 44px-Rahmens */
+  #ppi-public-tour .ppi-public-toolbar > button {
+    height: 42px !important;
+    min-height: 42px !important;
+    max-height: 42px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    box-sizing: border-box !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+  }
+
+  /* Der schwebende Kino-Modus-Schalter */
+  #ppi-public-tour #ppi-public-cinema-toggle {
+    top: 16px;
+    height: 44px;
+    min-height: 44px;
+    max-height: 44px;
+    width: 44px;
+    min-width: 44px;
+    max-width: 44px;
+    box-sizing: border-box;
+    border-radius: 13px;
+  }
+
+  /* Schmale Ansicht:
+     gleiche Hoehe, bestehende kompakte Breiten */
+  @media(max-width:650px) {
+    #ppi-public-tour .ppi-public-toolbar > button {
+      width: 33px;
+      flex-basis: 33px;
+    }
+
+    #ppi-public-tour #ppi-public-cinema-toggle {
+      top: 9px;
+    }
+  }
+
 </style>
