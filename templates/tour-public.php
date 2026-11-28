@@ -590,4 +590,77 @@
   }
 }
 
+
+  /* PPI_TOUR_TOOLBAR_ALIGNMENT_0465
+     Einheitliche optische Zentrierung der Tour-Werkzeugleiste.
+     Keine Änderung der Viewer-Bedienfunktionen. */
+
+  /* Rechtes Bedienfeld: gemeinsame vertikale Mittelachse */
+  #ppi-public-tour .ppi-public-toolbar {
+    display: flex;
+    flex-direction: row;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* Alle vier Symbole innerhalb der Hover-Flächen zentrieren */
+  #ppi-public-tour .ppi-public-toolbar > button {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    flex-direction: row !important;
+    vertical-align: middle;
+    text-align: center;
+    padding: 0 !important;
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    line-height: 1 !important;
+    box-sizing: border-box;
+    color: #fff !important;
+    text-shadow: 0 1px 3px rgba(0,0,0,.45);
+  }
+
+  /* Versteckte Schaltflächen müssen versteckt bleiben */
+  #ppi-public-tour .ppi-public-toolbar > button[hidden] {
+    display: none !important;
+  }
+
+  /* Gleiche Farbe für Listen-, Hilfe-, Rotieren-
+     und Vollbildsymbol, ohne deren Funktionen zu ändern */
+  #ppi-public-tour #ppi-public-nav-toggle,
+  #ppi-public-tour #ppi-public-help,
+  #ppi-public-tour #ppi-public-autorotate,
+  #ppi-public-tour #ppi-public-fullscreen {
+    color: #fff !important;
+    font-variant-emoji: text;
+  }
+
+  /* SVG-Icons, falls vorhanden */
+  #ppi-public-tour .ppi-public-toolbar > button svg {
+    display: block;
+    flex: none;
+    color: inherit;
+    vertical-align: middle;
+  }
+
+  /* Linker Titelbereich: Symbol und Schrift
+     auf derselben vertikalen Mittelachse */
+  #ppi-public-tour :is(div,header,h1,h2):has(> #ppi-public-title) {
+    display: flex;
+    align-items: center;
+  }
+
+  #ppi-public-tour #ppi-public-title {
+    align-self: center;
+    line-height: 1.25;
+    vertical-align: middle;
+  }
+
+  /* Symbole unmittelbar neben dem Tour-Titel */
+  #ppi-public-tour :is(div,header,h1,h2):has(> #ppi-public-title) > :is(svg,img) {
+    display: block;
+    flex: 0 0 auto;
+    align-self: center;
+  }
+
 </style>
