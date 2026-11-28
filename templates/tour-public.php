@@ -889,4 +889,94 @@
       0 2px 8px rgba(0,0,0,.12) !important;
   }
 
+
+  /* PPI_PREVIEW_CARDS_STYLE_0465
+     Einheitliches Design der Panorama-Vorschaubilder.
+     Zusammenfassung der freigegebenen Firefox-Tests. */
+
+  /* Grundzustand: keine sichtbaren weissen Rahmen */
+  #ppi-public-tour #ppi-public-nav .ppi-public-nav-card {
+    position: relative;
+    border: 1px solid transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Nicht aktive Karten bleiben auch bei Hover rahmenlos */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card:not([aria-current="true"]):hover,
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card:not([aria-current="true"]):focus {
+    border-color: transparent !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Aktives Panorama: dezenter, transparenter 1px-Rahmen */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card[aria-current="true"],
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card[aria-current="true"]:hover,
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card[aria-current="true"]:focus {
+    border: 1px solid rgba(255,255,255,.72) !important;
+    outline: none !important;
+    box-shadow: none !important;
+  }
+
+  /* Bilder leicht abdunkeln */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card img {
+    border-radius: 8px;
+    filter: brightness(.82) !important;
+    transition: filter .18s ease;
+  }
+
+  /* Bei Maus-Over wieder volle Helligkeit */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card:hover img,
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card:focus img {
+    filter: brightness(1) !important;
+  }
+
+  /* Aktives Bild bleibt immer vollstaendig hell */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card[aria-current="true"] img,
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card[aria-current="true"]:hover img,
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card[aria-current="true"]:focus img {
+    filter: brightness(1) !important;
+  }
+
+  /* Dezenter innerer Schatten nur ueber dem Bild */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card::after {
+    content: "";
+    position: absolute;
+    top: 5px;
+    left: 5px;
+    right: 5px;
+    height: 65px;
+    border-radius: 8px;
+    box-shadow: inset 0 0 12px rgba(0,0,0,.24);
+    pointer-events: none;
+    z-index: 1;
+  }
+
+  /* Tastaturnavigation weiterhin erkennbar halten */
+  #ppi-public-tour #ppi-public-nav
+    .ppi-public-nav-card:focus-visible {
+    outline: 2px solid rgba(90,180,255,.8) !important;
+    outline-offset: 2px;
+  }
+
+  @media(prefers-reduced-motion:reduce) {
+    #ppi-public-tour #ppi-public-nav
+      .ppi-public-nav-card img {
+      transition: none !important;
+    }
+  }
+
 </style>
