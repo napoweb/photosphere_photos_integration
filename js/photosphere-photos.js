@@ -677,81 +677,6 @@ function ensureOpenBadge() {
     );
 
 
-    // PPI_AUTOROTATION_MOBILE_DIAGNOSTIC
-    // Nur aktiv bei ?ppiAutoDebug=1.
-    // Temporäre Entwicklungsdiagnose:
-    // bei jedem geöffneten 360°-Panorama sichtbar.
-    const autoDebug=true;
-
-    const autoDebugBox=autoDebug
-      ?document.createElement('pre')
-      :null;
-
-    let autoDebugInterval=0;
-    let autoDebugPreviousYaw=null;
-
-    if(autoDebugBox){
-      Object.assign(autoDebugBox.style,{
-        position:'fixed',
-        left:'12px',
-        bottom:'16px',
-        zIndex:'2147483647',
-        maxWidth:'calc(100vw - 24px)',
-        padding:'12px',
-        margin:'0',
-        borderRadius:'8px',
-        background:'rgba(0,0,0,.88)',
-        color:'#fff',
-        font:'12px/1.5 monospace',
-        whiteSpace:'pre-wrap',
-        pointerEvents:'none'
-      });
-
-      document.body.appendChild(autoDebugBox);
-
-      autoDebugInterval=setInterval(()=>{
-        const yawDegrees=yaw*180/Math.PI;
-        const yawDelta=autoDebugPreviousYaw===null
-          ?0
-          :Math.atan2(
-            Math.sin(yaw-autoDebugPreviousYaw),
-            Math.cos(yaw-autoDebugPreviousYaw)
-          )*180/Math.PI;
-
-        autoDebugPreviousYaw=yaw;
-
-        const blockers=[];
-
-        if(!autoReady)blockers.push('STARTSIGNAL');
-        if(!imageReady)blockers.push('BILD');
-        if(!canvas.isConnected)blockers.push('CANVAS');
-        if(document.hidden)blockers.push('HINTERGRUND');
-        if(autoReducedMotion.matches)blockers.push('REDUCED MOTION');
-        if(motionEnabled)blockers.push('GYROSKOP');
-        if(autoPointers.size)blockers.push('TOUCH');
-        if(autoKeys.size)blockers.push('TASTATUR');
-
-        autoDebugBox.textContent=[
-          'PHOTO SPHERE 0.4.65 – DIAGNOSE',
-          '--------------------------------',
-          'Bild fertig: '+imageReady,
-          'Startsignal: '+autoReady,
-          'Canvas aktiv: '+canvas.isConnected,
-          'Tab sichtbar: '+!document.hidden,
-          'Reduced Motion: '+autoReducedMotion.matches,
-          'Gyroskop: '+motionEnabled,
-          'Touch-Pointer: '+autoPointers.size,
-          'Tasten: '+autoKeys.size,
-          'Starttimer: '+Boolean(autoTimer),
-          'Animationsframe: '+Boolean(autoFrame),
-          'Yaw: '+yawDegrees.toFixed(2)+'°',
-          'Delta/0,4s: '+yawDelta.toFixed(3)+'°',
-          'BLOCKIERT: '+(blockers.join(', ')||'NEIN')
-        ].join('\n');
-
-      },400);
-    }
-
     function autoAllowed(){
       return autoReady &&
         !dead &&
@@ -833,8 +758,10 @@ function ensureOpenBadge() {
     container.addEventListener(
       'ppi-image-ready',
       ()=>{
-        autoReady=true;
-        scheduleAutoRotation();
+        if(!autoReady){
+          autoReady=true;
+          scheduleAutoRotation();
+        }
       },
       {once:true,signal:autoAbort.signal}
     );
@@ -866,6 +793,40 @@ function ensureOpenBadge() {
         {capture:true,signal:autoAbort.signal}
       );
     }
+
+    // Mobile Fix: Pointer-Ende auch außerhalb
+    // des Panorama-Canvas erkennen.
+    window.addEventListener('pointerup',finishAutoPointer,{
+      capture:true,
+      signal:autoAbort.signal
+    });
+
+    window.addEventListener('pointercancel',finishAutoPointer,{
+      capture:true,
+      signal:autoAbort.signal
+    });
+
+    // Touch-Fallback für mobile Browser.
+    function finishAutoTouch(event){
+      if(event.touches.length!==0)return;
+
+      if(autoPointers.size){
+        autoPointers.clear();
+        scheduleAutoRotation();
+      }
+    }
+
+    window.addEventListener('touchend',finishAutoTouch,{
+      capture:true,
+      passive:true,
+      signal:autoAbort.signal
+    });
+
+    window.addEventListener('touchcancel',finishAutoTouch,{
+      capture:true,
+      passive:true,
+      signal:autoAbort.signal
+    });
 
     // Mausrad-Zoom.
     canvas.addEventListener('wheel',()=>{
@@ -912,6 +873,7 @@ function ensureOpenBadge() {
         stopAutoRotation();
       }else{
         autoKeys.clear();
+        autoPointers.clear();
         scheduleAutoRotation();
       }
     },{signal:autoAbort.signal});
@@ -1362,7 +1324,15 @@ function ensureOpenBadge() {
         gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
         const glError=gl.getError();
         if(glError!==gl.NO_ERROR)throw new Error('GPU-Bildfehler '+glError);
-        imageReady=true;requestDraw();
+        imageReady=true;
+        requestDraw();
+
+        // Mobile Fix: Autorotation nach erfolgreichem
+        // Textur-Upload freigeben.
+        if(!autoReady){
+          autoReady=true;
+          scheduleAutoRotation();
+        }
       }catch(error){ container.dispatchEvent(new CustomEvent('ppi-image-error',{detail:error.message})); }
     };
     image.onerror=()=>{
@@ -1392,8 +1362,6 @@ function ensureOpenBadge() {
         dead=true;
         stopAutoRotation();
         autoAbort.abort();
-        if(autoDebugInterval)clearInterval(autoDebugInterval);
-        autoDebugBox?.remove();
         stopMotion();if (gyroHintTimer) clearTimeout(gyroHintTimer);if (gyroHintAnimation) gyroHintAnimation.cancel();gyroShell.remove();if(raf)cancelAnimationFrame(raf);
         downloadController.abort();
         resizeObserver?.disconnect();
