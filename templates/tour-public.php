@@ -780,9 +780,13 @@
 
   /* Innenflaechen: 42px innerhalb des 44px-Rahmens */
   #ppi-public-tour .ppi-public-toolbar > button {
-    height: 42px !important;
-    min-height: 42px !important;
-    max-height: 42px !important;
+    width: 34px !important;
+    min-width: 34px !important;
+    max-width: 34px !important;
+    height: 34px !important;
+    min-height: 34px !important;
+    max-height: 34px !important;
+    flex: 0 0 34px !important;
     padding: 0 !important;
     margin: 0 !important;
     box-sizing: border-box !important;
@@ -808,8 +812,10 @@
      gleiche Hoehe, bestehende kompakte Breiten */
   @media(max-width:650px) {
     #ppi-public-tour .ppi-public-toolbar > button {
-      width: 33px;
-      flex-basis: 33px;
+      width: 33px !important;
+      min-width: 33px !important;
+      max-width: 33px !important;
+      flex-basis: 33px !important;
     }
 
     #ppi-public-tour #ppi-public-cinema-toggle {
