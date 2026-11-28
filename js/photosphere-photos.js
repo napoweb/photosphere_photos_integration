@@ -676,6 +676,82 @@ function ensureOpenBadge() {
       '(prefers-reduced-motion: reduce)'
     );
 
+
+    // PPI_AUTOROTATION_MOBILE_DIAGNOSTIC
+    // Nur aktiv bei ?ppiAutoDebug=1.
+    const autoDebug=new URLSearchParams(
+      window.location.search
+    ).get('ppiAutoDebug')==='1';
+
+    const autoDebugBox=autoDebug
+      ?document.createElement('pre')
+      :null;
+
+    let autoDebugInterval=0;
+    let autoDebugPreviousYaw=null;
+
+    if(autoDebugBox){
+      Object.assign(autoDebugBox.style,{
+        position:'fixed',
+        left:'12px',
+        bottom:'16px',
+        zIndex:'2147483647',
+        maxWidth:'calc(100vw - 24px)',
+        padding:'12px',
+        margin:'0',
+        borderRadius:'8px',
+        background:'rgba(0,0,0,.88)',
+        color:'#fff',
+        font:'12px/1.5 monospace',
+        whiteSpace:'pre-wrap',
+        pointerEvents:'none'
+      });
+
+      container.appendChild(autoDebugBox);
+
+      autoDebugInterval=setInterval(()=>{
+        const yawDegrees=yaw*180/Math.PI;
+        const yawDelta=autoDebugPreviousYaw===null
+          ?0
+          :Math.atan2(
+            Math.sin(yaw-autoDebugPreviousYaw),
+            Math.cos(yaw-autoDebugPreviousYaw)
+          )*180/Math.PI;
+
+        autoDebugPreviousYaw=yaw;
+
+        const blockers=[];
+
+        if(!autoReady)blockers.push('STARTSIGNAL');
+        if(!imageReady)blockers.push('BILD');
+        if(!canvas.isConnected)blockers.push('CANVAS');
+        if(document.hidden)blockers.push('HINTERGRUND');
+        if(autoReducedMotion.matches)blockers.push('REDUCED MOTION');
+        if(motionEnabled)blockers.push('GYROSKOP');
+        if(autoPointers.size)blockers.push('TOUCH');
+        if(autoKeys.size)blockers.push('TASTATUR');
+
+        autoDebugBox.textContent=[
+          'PHOTO SPHERE 0.4.65 – DIAGNOSE',
+          '--------------------------------',
+          'Bild fertig: '+imageReady,
+          'Startsignal: '+autoReady,
+          'Canvas aktiv: '+canvas.isConnected,
+          'Tab sichtbar: '+!document.hidden,
+          'Reduced Motion: '+autoReducedMotion.matches,
+          'Gyroskop: '+motionEnabled,
+          'Touch-Pointer: '+autoPointers.size,
+          'Tasten: '+autoKeys.size,
+          'Starttimer: '+Boolean(autoTimer),
+          'Animationsframe: '+Boolean(autoFrame),
+          'Yaw: '+yawDegrees.toFixed(2)+'°',
+          'Delta/0,4s: '+yawDelta.toFixed(3)+'°',
+          'BLOCKIERT: '+(blockers.join(', ')||'NEIN')
+        ].join('\n');
+
+      },400);
+    }
+
     function autoAllowed(){
       return autoReady &&
         !dead &&
@@ -1316,6 +1392,8 @@ function ensureOpenBadge() {
         dead=true;
         stopAutoRotation();
         autoAbort.abort();
+        if(autoDebugInterval)clearInterval(autoDebugInterval);
+        autoDebugBox?.remove();
         stopMotion();if (gyroHintTimer) clearTimeout(gyroHintTimer);if (gyroHintAnimation) gyroHintAnimation.cancel();gyroShell.remove();if(raf)cancelAnimationFrame(raf);
         downloadController.abort();
         resizeObserver?.disconnect();
