@@ -741,6 +741,144 @@
     }
   });
 
+
+  // PPI_FULLSCREEN_CURSOR_0465
+  // Mauszeiger nach 3 Sekunden ohne Bewegung im Vollbild
+  // ausblenden; bei Bewegung sofort wieder anzeigen.
+
+  const cursorTour = byId('ppi-public-tour');
+  let cursorHideTimer = 0;
+  let cursorPointerX = null;
+  let cursorPointerY = null;
+
+  function cursorIsTourFullscreen() {
+    const full = document.fullscreenElement;
+    return Boolean(
+      full &&
+      (full === cursorTour ||
+       cursorTour.contains(full) ||
+       full.contains(cursorTour))
+    );
+  }
+
+  function cursorShow() {
+    cursorTour.classList.remove('ppi-cursor-hidden');
+  }
+
+  function cursorClearTimer() {
+    if (cursorHideTimer) clearTimeout(cursorHideTimer);
+    cursorHideTimer = 0;
+  }
+
+  function cursorOverControl() {
+    if (cursorPointerX === null || cursorPointerY === null) {
+      return false;
+    }
+
+    const element = document.elementFromPoint(
+      cursorPointerX, cursorPointerY
+    );
+
+    return Boolean(
+      element &&
+      cursorTour.contains(element) &&
+      element.closest(
+        'button, a, input, select, textarea, ' +
+        '[role="button"], [role="link"]'
+      )
+    );
+  }
+
+  function cursorScheduleHide() {
+    cursorClearTimer();
+
+    if (!cursorIsTourFullscreen() || document.hidden) {
+      cursorShow();
+      return;
+    }
+
+    cursorHideTimer = setTimeout(() => {
+      cursorHideTimer = 0;
+
+      if (!cursorIsTourFullscreen() || document.hidden) {
+        cursorShow();
+        return;
+      }
+
+      // Bedienelemente sollen mit der Maus erreichbar bleiben.
+      if (cursorOverControl()) {
+        cursorShow();
+        return;
+      }
+
+      if (cursorTour.contains(document.activeElement) &&
+          document.activeElement.matches(':focus-visible')) {
+        cursorShow();
+        return;
+      }
+
+      cursorTour.classList.add('ppi-cursor-hidden');
+    }, 3000);
+  }
+
+  function cursorOnMove(event) {
+    if (event.pointerType &&
+        event.pointerType !== 'mouse' &&
+        event.pointerType !== 'pen') return;
+
+    cursorPointerX = event.clientX;
+    cursorPointerY = event.clientY;
+
+    cursorShow();
+    cursorScheduleHide();
+  }
+
+  function cursorOnFullscreenChange() {
+    cursorClearTimer();
+    cursorShow();
+    cursorPointerX = null;
+    cursorPointerY = null;
+
+    if (cursorIsTourFullscreen()) {
+      cursorScheduleHide();
+    }
+  }
+
+  function cursorOnVisibilityChange() {
+    cursorShow();
+    cursorScheduleHide();
+  }
+
+  window.addEventListener(
+    'pointermove', cursorOnMove, { passive: true }
+  );
+
+  document.addEventListener(
+    'fullscreenchange', cursorOnFullscreenChange
+  );
+
+  document.addEventListener(
+    'visibilitychange', cursorOnVisibilityChange
+  );
+
+  cursorTour.addEventListener('focusin', () => {
+    cursorShow();
+    cursorScheduleHide();
+  });
+
+  window.addEventListener('pagehide', () => {
+    cursorClearTimer();
+    cursorShow();
+
+    window.removeEventListener('pointermove', cursorOnMove);
+    document.removeEventListener(
+      'fullscreenchange', cursorOnFullscreenChange
+    );
+    document.removeEventListener(
+      'visibilitychange', cursorOnVisibilityChange
+    );
+  }, { once: true });
+
   async function showImage(id) {
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;

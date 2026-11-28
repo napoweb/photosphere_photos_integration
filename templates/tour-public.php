@@ -979,4 +979,12 @@
     }
   }
 
+
+  /* PPI_FULLSCREEN_CURSOR_0465
+     Mauszeiger nur bei Inaktivitaet im Vollbild verbergen. */
+  #ppi-public-tour.ppi-cursor-hidden,
+  #ppi-public-tour.ppi-cursor-hidden * {
+    cursor: none !important;
+  }
+
 </style>
