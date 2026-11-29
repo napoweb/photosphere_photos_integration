@@ -1377,4 +1377,300 @@ html:has(#ppi-public-startpage),body:has(#ppi-public-startpage) {overflow:hidden
   object-position:center!important;
 }
 
+
+
+/* PPI RESPONSIVE CARD DESIGN V6
+   Unified responsive tour cards.
+   Preserve mosaic geometry and visual effects.
+   No JavaScript sizing or fixed outer pixel heights.
+*/
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n) {
+    container-type:inline-size!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:minmax(0,1fr) auto!important;
+    align-content:stretch!important;
+    align-items:stretch!important;
+    min-width:0!important;
+    min-height:0!important;
+    overflow:hidden!important;
+}
+
+/* Explicit desktop layouts with automatic grid rows. */
+
+@media(min-width:901px) {
+    #ppi-public-startpage:is([data-cols="3"],[data-cols="4"])[data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n) {
+        aspect-ratio:1/1!important;
+        height:auto!important;
+    }
+}
+
+/* Thumbnail fills the remaining card height. */
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-image {
+    grid-row:1!important;
+    display:grid!important;
+    place-items:center!important;
+    position:relative!important;
+    width:100%!important;
+    height:100%!important;
+    min-height:0!important;
+    max-height:none!important;
+    aspect-ratio:auto!important;
+    overflow:hidden!important;
+}
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-image > img {
+    position:absolute!important;
+    inset:0!important;
+    width:100%!important;
+    height:100%!important;
+    max-width:none!important;
+    object-fit:cover!important;
+    object-position:center!important;
+}
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-image > span {
+    position:absolute!important;
+    inset:0!important;
+    display:grid!important;
+    place-items:center!important;
+    font-size:clamp(18px,15cqw,64px)!important;
+    line-height:1!important;
+}
+
+/* Equal card widths produce equal text and image heights. */
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-content {
+
+    --ppi-card-title:clamp(13px,5.5cqw,30px);
+    --ppi-card-description:clamp(10px,4cqw,14px);
+    --ppi-card-password:clamp(10px,3.5cqw,13px);
+
+    --ppi-card-title-row:calc(var(--ppi-card-title) * 1.2);
+    --ppi-card-desc-row:calc(var(--ppi-card-description) * 2.5);
+    --ppi-card-pass-row:calc(var(--ppi-card-password) * 1.2);
+
+    --ppi-card-gap:4px;
+    --ppi-card-top:6px;
+    --ppi-card-bottom:10px;
+
+    grid-row:2!important;
+    display:grid!important;
+    grid-template-columns:minmax(0,1fr)!important;
+    grid-template-rows:
+        var(--ppi-card-title-row)
+        var(--ppi-card-desc-row)
+        var(--ppi-card-pass-row)!important;
+
+    width:100%!important;
+    height:auto!important;
+    min-height:0!important;
+    max-height:none!important;
+
+    box-sizing:border-box!important;
+    padding:
+        var(--ppi-card-top)
+        6px
+        var(--ppi-card-bottom)!important;
+
+    gap:var(--ppi-card-gap)!important;
+    align-content:stretch!important;
+    align-items:start!important;
+    justify-items:center!important;
+    text-align:center!important;
+    overflow:hidden!important;
+}
+
+/* Tour title. */
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-content > strong {
+    grid-row:1!important;
+    display:block!important;
+    font-size:var(--ppi-card-title)!important;
+    font-weight:700!important;
+    line-height:1.2!important;
+    width:100%!important;
+    min-height:0!important;
+    max-height:none!important;
+    margin:0!important;
+    padding:0!important;
+    white-space:nowrap!important;
+    overflow:hidden!important;
+    text-overflow:ellipsis!important;
+    text-align:center!important;
+}
+
+/* Description. */
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-content
+> .ppi-public-start-card-description {
+    grid-row:2!important;
+    display:-webkit-box!important;
+    -webkit-box-orient:vertical!important;
+    -webkit-line-clamp:2!important;
+    font-size:var(--ppi-card-description)!important;
+    line-height:1.25!important;
+    width:100%!important;
+    min-height:0!important;
+    max-height:100%!important;
+    margin:0!important;
+    padding:0!important;
+    overflow:hidden!important;
+    white-space:normal!important;
+    text-align:center!important;
+}
+
+/* Password label always at the bottom. */
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+> .ppi-public-start-card-content
+> small.ppi-public-start-password-status {
+    grid-row:3!important;
+    display:block!important;
+    position:static!important;
+    align-self:end!important;
+    font-size:var(--ppi-card-password)!important;
+    line-height:1.2!important;
+    width:100%!important;
+    height:auto!important;
+    margin:0!important;
+    padding:0!important;
+    white-space:nowrap!important;
+    text-align:center!important;
+    overflow:hidden!important;
+    transform:none!important;
+}
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+.ppi-public-start-password-status::before {
+    content:none!important;
+}
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+.ppi-password-status-full {
+    display:inline!important;
+}
+
+#ppi-public-startpage[data-cols][data-cols]
+.ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+.ppi-password-status-short {
+    display:none!important;
+}
+
+/* Compact cards: larger image, reduced text spacing. */
+
+@container(max-width:219px) {
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content {
+        --ppi-card-title:13px;
+        --ppi-card-description:10px;
+        --ppi-card-password:10px;
+        --ppi-card-desc-row:12.5px;
+        --ppi-card-gap:2px;
+        --ppi-card-top:4px;
+        --ppi-card-bottom:6px;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > .ppi-public-start-card-description {
+        -webkit-line-clamp:1!important;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    .ppi-password-status-full {
+        display:none!important;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    .ppi-password-status-short {
+        display:inline!important;
+    }
+}
+
+/* Large feature cards. */
+
+@container(min-width:420px) {
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content {
+        --ppi-card-title:clamp(22px,4.5cqw,30px);
+        --ppi-card-description:14px;
+        --ppi-card-password:13px;
+    }
+}
+
+/* Mobile automatic-height layouts:
+   square cards instead of collapsed image rows. */
+
+@media(max-width:650px) {
+    #ppi-public-startpage:is(
+        [data-mobile-cols="2"],
+        [data-mobile-cols="3"]
+    )[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n) {
+        aspect-ratio:1/1!important;
+        height:auto!important;
+    }
+}
+
+/* Very narrow mobile tiles:
+   retain title and password rather than clipping text. */
+
+@container(max-width:130px) {
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content {
+        --ppi-card-title:10.5px;
+        --ppi-card-password:9px;
+        --ppi-card-desc-row:0px;
+        --ppi-card-gap:0px;
+        --ppi-card-top:3px;
+        --ppi-card-bottom:4px;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > .ppi-public-start-card-description {
+        display:none!important;
+    }
+}
+
+/* Automatic mobile layout: narrow-screen fallback. */
+
+@media(max-width:360px) {
+    #ppi-public-startpage[data-mobile-cols="auto"][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n) {
+        height:auto!important;
+        aspect-ratio:1/1!important;
+    }
+}
+
+
 </style>
