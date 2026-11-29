@@ -4649,9 +4649,11 @@ label > input[type="checkbox"] {
 
 /* PPI STARTPAGE TOUR QUICK ACTIONS V1 */
 
-/* PPI STARTPAGE TOUR TEXT SPACING 25PX */
+/* PPI STARTPAGE TOUR TEXT SPACING 25PX V2 */
 
-#ppi-tours-app .ppi-startpage-tour-option
+#ppi-tours-app
+#ppi-start-page-tours
+.ppi-startpage-tour-option
 > .ppi-startpage-tour-info {
     box-sizing:border-box!important;
     width:100%!important;
