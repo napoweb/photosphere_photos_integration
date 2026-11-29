@@ -284,11 +284,18 @@
   shell.addEventListener('keydown',cancelMobileIntro,true);
   shell.addEventListener('click',cancelMobileIntro,true);
 
+  // PPI MOBILE VERTICAL TOOLBAR V4
   function revealGyroGrip(){
     if(!mobile())return;
     stopGyroHint();
     shell.style.visibility='visible';
     shell.style.pointerEvents='auto';
+
+    // Only show the intro after the first panorama is ready.
+    // The existing one-time guard prevents repeated opening.
+    if(!viewer.hidden && !surface.hidden && tour && sphere){
+      showMobileIntro();
+    }
   }
   if(mobile()){
     shell.hidden=false;
@@ -1001,33 +1008,6 @@
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }
 
-
-  // PPI MOBILE INTRO OBSERVER
-  const mobileIntroObserver=new MutationObserver(()=>{
-    if(!mobile() || mobileIntroShown)return;
-
-    if(!viewer.hidden && !surface.hidden &&
-       root.dataset.invalid!=='1' && tour && sphere){
-
-      showMobileIntro();
-
-      if(mobileIntroShown){
-        mobileIntroObserver.disconnect();
-      }
-    }
-  });
-
-  if(mobile()){
-    mobileIntroObserver.observe(viewer,{
-      attributes:true,
-      attributeFilter:['hidden']
-    });
-
-    mobileIntroObserver.observe(surface,{
-      attributes:true,
-      attributeFilter:['hidden']
-    });
-  }
 
   async function start() {
     try {
