@@ -248,11 +248,42 @@
     gyroHintAnimation?.cancel();gyroHintAnimation=null;
   }
   function setGyroPanelOpen(open){
+    cancelMobileIntro();
     stopGyroHint();
     shell.dataset.open=String(Boolean(open));
     gyroGrip.setAttribute('aria-expanded',String(Boolean(open)));
     gyroGrip.setAttribute('aria-label',open?'Gyroskop-Steuerung schließen':'Gyroskop-Steuerung öffnen');
   }
+  // PPI MOBILE VERTICAL TOOLBAR V3
+  // Show the mobile toolbar and title once at tour start.
+  let mobileIntroShown=false;
+  let mobileIntroTimer=0;
+
+  function cancelMobileIntro(){
+    clearTimeout(mobileIntroTimer);
+    mobileIntroTimer=0;
+  }
+
+  function showMobileIntro(){
+    if(!mobile() || mobileIntroShown || shell.hidden)return;
+
+    mobileIntroShown=true;
+
+    setGyroPanelOpen(true);
+
+    mobileIntroTimer=setTimeout(()=>{
+      mobileIntroTimer=0;
+
+      if(shell.dataset.open==='true'){
+        setGyroPanelOpen(false);
+      }
+    },4000);
+  }
+
+  shell.addEventListener('pointerdown',cancelMobileIntro,true);
+  shell.addEventListener('keydown',cancelMobileIntro,true);
+  shell.addEventListener('click',cancelMobileIntro,true);
+
   function revealGyroGrip(){
     if(!mobile())return;
     stopGyroHint();
@@ -969,6 +1000,35 @@
     } catch(error) {preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }
+
+
+  // PPI MOBILE INTRO OBSERVER
+  const mobileIntroObserver=new MutationObserver(()=>{
+    if(!mobile() || mobileIntroShown)return;
+
+    if(!viewer.hidden && !surface.hidden &&
+       root.dataset.invalid!=='1' && tour && sphere){
+
+      showMobileIntro();
+
+      if(mobileIntroShown){
+        mobileIntroObserver.disconnect();
+      }
+    }
+  });
+
+  if(mobile()){
+    mobileIntroObserver.observe(viewer,{
+      attributes:true,
+      attributeFilter:['hidden']
+    });
+
+    mobileIntroObserver.observe(surface,{
+      attributes:true,
+      attributeFilter:['hidden']
+    });
+  }
+
   async function start() {
     try {
       const response=await fetch(api,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
