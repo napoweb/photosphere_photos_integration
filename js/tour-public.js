@@ -102,14 +102,14 @@
   // PPI DYNAMIC AUTOROTATION V1
   const autoDefaults=Object.freeze({
     mode:'dynamic',
-    speed:2,
-    up:10,
-    down:15,
-    pitchCycle:40,
+    speed:1.6,
+    up:5,
+    down:10,
+    pitchCycle:60,
     zoomEnabled:true,
     zoomIn:5,
-    zoomOut:5,
-    zoomCycle:60
+    zoomOut:10,
+    zoomCycle:45
   });
 
   const autoSettings={...autoDefaults};
@@ -331,7 +331,7 @@
     autoSettingsPanel=panel;
 
     const ranges=[
-      ['speed','Drehgeschwindigkeit',.5,5,.5,'°/s'],
+      ['speed','Drehgeschwindigkeit',.5,5,.1,'°/s'],
       ['up','Neigung nach oben',0,45,1,'°'],
       ['down','Neigung nach unten',0,45,1,'°'],
       ['pitchCycle','Bewegungszyklus',15,120,5,'s'],
