@@ -1739,7 +1739,12 @@ final class TourController extends Controller {
     private function globalOptions(string $uid): array {
         $raw = json_decode($this->config->getUserValue($uid, self::APP_ID, 'global_ui_options', '{}'), true);
         $raw = is_array($raw) ? $raw : [];
+        $appearance = $this->config->getUserValue(
+            $uid, self::APP_ID, 'ui_appearance', 'auto'
+        );
+
         return [
+            'appearance' => in_array($appearance, ['auto','light','dark'], true) ? $appearance : 'auto',
             'socialPreview' => in_array($raw['socialPreview'] ?? null, ['cover','neutral','off'], true) ? $raw['socialPreview'] : 'cover',
             'tileLayout' => in_array($raw['tileLayout'] ?? null, ['adaptive','compact'], true) ? $raw['tileLayout'] : 'adaptive',
             'tileSort' => in_array($raw['tileSort'] ?? null, ['original','name_asc','name_desc','newest','oldest'], true) ? $raw['tileSort'] : 'original',
@@ -1757,6 +1762,25 @@ final class TourController extends Controller {
     public function saveGlobalSettings(): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
+        // PPI APPEARANCE SETTINGS V1
+        if ($this->request->getParam('appearanceOnly', null) === '1') {
+            $appearance = $this->request->getParam('appearance', null);
+
+            if (!is_string($appearance) ||
+                !in_array($appearance, ['auto','light','dark'], true)) {
+                return $this->error('Ungültiges Erscheinungsbild');
+            }
+
+            $this->config->setUserValue(
+                $uid, self::APP_ID, 'ui_appearance', $appearance
+            );
+
+            return new JSONResponse([
+                'success' => true,
+                'settings' => $this->globalOptions($uid)
+            ]);
+        }
+
         $social = $this->request->getParam('socialPreview', null);
         $layout = $this->request->getParam('tileLayout', null);
         $sort = $this->request->getParam('tileSort', null);
@@ -1767,7 +1791,7 @@ final class TourController extends Controller {
         }
         $options = ['socialPreview'=>$social, 'tileLayout'=>$layout, 'tileSort'=>$sort];
         $this->config->setUserValue($uid, self::APP_ID, 'global_ui_options', json_encode($options));
-        return new JSONResponse(['success'=>true, 'settings'=>$options]);
+        return new JSONResponse(['success'=>true, 'settings'=>$this->globalOptions($uid)]);
     }
 
     /** Public visitor unlock: server-side session; no authorization in URLs or local storage. */

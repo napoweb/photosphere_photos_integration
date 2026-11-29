@@ -31,6 +31,159 @@
         <button id="ppi-global-settings-close" type="button" aria-label="Einstellungen schließen" title="Schließen">✕</button>
       </header>
       <p>Diese Einstellungen gelten für alle deine 360°-Touren und Startseiten.</p>
+
+      <!-- PPI APPEARANCE SETTINGS V1 -->
+
+      <fieldset class="ppi-global-appearance-fields">
+
+        <legend>Erscheinungsbild</legend>
+
+        <small>
+          Wähle das Farbschema der Photo-Sphere-Oberfläche.
+        </small>
+
+        <div class="ppi-appearance-choices">
+
+          <label class="ppi-appearance-choice">
+
+            <input type="radio"
+                   name="ppi-global-appearance"
+                   value="light">
+
+            <span class="ppi-appearance-card">
+
+              <span class="ppi-appearance-preview ppi-appearance-light"
+                    aria-hidden="true">
+
+                <i class="ppi-appearance-preview-header"></i>
+
+                <span class="ppi-appearance-preview-grid">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+
+              </span>
+
+              <span class="ppi-appearance-caption">
+
+                <svg viewBox="0 0 24 24"
+                     width="18" height="18"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     aria-hidden="true">
+
+                  <circle cx="12" cy="12" r="4"/>
+                  <path d="M12 2v3M12 19v3M2 12h3M19 12h3
+                           M4.9 4.9L7 7M17 17l2.1 2.1
+                           M4.9 19.1L7 17M17 7l2.1-2.1"/>
+
+                </svg>
+
+                <strong>Hell</strong>
+
+              </span>
+
+            </span>
+
+          </label>
+
+          <label class="ppi-appearance-choice">
+
+            <input type="radio"
+                   name="ppi-global-appearance"
+                   value="dark">
+
+            <span class="ppi-appearance-card">
+
+              <span class="ppi-appearance-preview ppi-appearance-dark"
+                    aria-hidden="true">
+
+                <i class="ppi-appearance-preview-header"></i>
+
+                <span class="ppi-appearance-preview-grid">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+
+              </span>
+
+              <span class="ppi-appearance-caption">
+
+                <svg viewBox="0 0 24 24"
+                     width="18" height="18"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                  <path d="M20.9 13.35A9 9 0 0 1
+                           10.65 3.1 9 9 0 1 0 20.9 13.35Z"/>
+
+                </svg>
+
+                <strong>Dunkel</strong>
+
+              </span>
+
+            </span>
+
+          </label>
+
+          <label class="ppi-appearance-choice">
+
+            <input type="radio"
+                   name="ppi-global-appearance"
+                   value="auto" checked>
+
+            <span class="ppi-appearance-card">
+
+              <span class="ppi-appearance-preview ppi-appearance-auto"
+                    aria-hidden="true">
+
+                <i class="ppi-appearance-preview-header"></i>
+
+                <span class="ppi-appearance-preview-grid">
+                  <i></i><i></i><i></i><i></i>
+                </span>
+
+              </span>
+
+              <span class="ppi-appearance-caption">
+
+                <svg viewBox="0 0 24 24"
+                     width="18" height="18"
+                     fill="none" stroke="currentColor"
+                     stroke-width="1.7"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true">
+
+                  <rect x="3" y="4" width="18"
+                        height="13" rx="2"/>
+                  <path d="M12 17v4M8 21h8"/>
+
+                </svg>
+
+                <strong>Automatisch</strong>
+
+              </span>
+
+            </span>
+
+          </label>
+
+        </div>
+
+        <small id="ppi-appearance-status"
+               role="status"
+               aria-live="polite">
+          Änderungen werden automatisch gespeichert.
+        </small>
+
+      </fieldset>
+
+      <!-- END PPI APPEARANCE SETTINGS V1 -->
+
       <fieldset class="ppi-global-social-fields"><legend>WhatsApp- und Social-Media-Linkvorschau</legend>
         <small>Passwortgeschützte Freigaben zeigen immer eine neutrale Vorschau. Messenger können frühere Vorschauen zwischenspeichern.</small>
         <label><input type="radio" name="ppi-global-social" value="cover" checked> <span>Bildvorschau: Startpanorama oder Startseiten-Hintergrundbild</span></label>
@@ -4830,5 +4983,365 @@ label > input[type="checkbox"] {
 }
 
 /* END PPI STARTPAGE TOUR QUICK ACTIONS V1 */
+
+
+
+/* PPI APPEARANCE SETTINGS V1 */
+
+/* Only override colors within Photo Sphere.
+   Never change html, body or the Nextcloud global theme. */
+
+#ppi-tours-app[data-ppi-appearance="light"],
+#ppi-global-settings-backdrop[data-ppi-appearance="light"] {
+
+    color-scheme:light;
+
+    --color-main-background:#ffffff;
+    --color-main-text:#222222;
+
+    --color-background-hover:#f2f2f2;
+    --color-background-dark:#eeeeee;
+    --color-background-darker:#e3e3e3;
+
+    --color-border:#dddddd;
+    --color-border-dark:#bdbdbd;
+
+    --color-text-maxcontrast:#666666;
+    --color-text-lighter:#555555;
+    --color-text-light:#444444;
+
+    --color-placeholder-light:#eeeeee;
+    --color-placeholder-dark:#d5d5d5;
+
+    --color-box-shadow:#00000024;
+
+    --color-primary-element:#0075b9;
+    --color-primary-element-hover:#00639c;
+    --color-primary-element-text:#ffffff;
+    --color-primary-element-light:#e4f2fa;
+    --color-primary-element-light-hover:#d6eaf6;
+    --color-primary-element-light-text:#005a91;
+
+    --color-error:#c62828;
+    --color-success:#2e7d32;
+    --color-warning:#9a6600;
+
+    color:var(--color-main-text);
+}
+
+#ppi-tours-app[data-ppi-appearance="dark"],
+#ppi-global-settings-backdrop[data-ppi-appearance="dark"] {
+
+    color-scheme:dark;
+
+    --color-main-background:#181818;
+    --color-main-text:#eeeeee;
+
+    --color-background-hover:#292929;
+    --color-background-dark:#242424;
+    --color-background-darker:#333333;
+
+    --color-border:#414141;
+    --color-border-dark:#626262;
+
+    --color-text-maxcontrast:#b5b5b5;
+    --color-text-lighter:#c6c6c6;
+    --color-text-light:#dddddd;
+
+    --color-placeholder-light:#353535;
+    --color-placeholder-dark:#4a4a4a;
+
+    --color-box-shadow:#00000066;
+
+    --color-primary-element:#86c5eb;
+    --color-primary-element-hover:#a1d5f4;
+    --color-primary-element-text:#102431;
+    --color-primary-element-light:#263f50;
+    --color-primary-element-light-hover:#345367;
+    --color-primary-element-light-text:#b7dff7;
+
+    --color-error:#ff8585;
+    --color-success:#81c784;
+    --color-warning:#ffcc80;
+
+    color:var(--color-main-text);
+}
+
+/* Scope background changes to the Photo Sphere app. */
+
+#ppi-tours-app[data-ppi-appearance] {
+    background-color:var(--color-main-background);
+    border-radius:12px;
+}
+
+/* Ensure the expanded settings dialog can scroll. */
+
+#ppi-global-settings-dialog {
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+}
+
+/* Appearance selection cards */
+
+#ppi-global-settings-dialog .ppi-global-appearance-fields {
+
+    display:grid;
+    gap:10px;
+
+    padding:11px 12px 12px;
+    flex-shrink:0;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-choices {
+
+    display:grid;
+    grid-template-columns:repeat(3,minmax(0,1fr));
+
+    gap:10px;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-choice {
+
+    position:relative;
+    display:block;
+
+    min-width:0;
+    margin:0;
+
+    cursor:pointer;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-choice>input {
+
+    position:absolute;
+    left:9px;
+    top:9px;
+
+    z-index:1;
+
+    width:15px;
+    height:15px;
+
+    margin:0;
+
+    accent-color:var(--color-primary-element,#0075b9);
+}
+
+#ppi-global-settings-dialog .ppi-appearance-card {
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+
+    min-width:0;
+
+    gap:9px;
+    padding:10px;
+
+    border:1px solid var(--color-border,#ddd);
+    border-radius:10px;
+
+    background:var(--color-main-background,#fff);
+
+    box-sizing:border-box;
+
+    transition:
+        border-color .2s ease,
+        background-color .2s ease,
+        box-shadow .2s ease;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-choice:hover
+.ppi-appearance-card {
+
+    background:var(--color-background-hover);
+    border-color:var(--color-border-dark);
+}
+
+#ppi-global-settings-dialog
+.ppi-appearance-choice>input:checked+.ppi-appearance-card {
+
+    border-color:var(--color-primary-element,#0075b9);
+
+    box-shadow:
+        inset 0 0 0 1px var(--color-primary-element,#0075b9);
+
+    background:var(--color-primary-element-light);
+}
+
+#ppi-global-settings-dialog
+.ppi-appearance-choice>input:focus-visible+.ppi-appearance-card {
+
+    outline:2px solid var(--color-primary-element,#0075b9);
+    outline-offset:3px;
+}
+
+#ppi-global-settings-dialog
+.ppi-appearance-choice>input:disabled+.ppi-appearance-card {
+    cursor:wait;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-preview {
+
+    display:flex;
+    flex-direction:column;
+
+    width:100%;
+    max-width:125px;
+
+    height:76px;
+
+    box-sizing:border-box;
+
+    padding:6px;
+    gap:5px;
+
+    border:1px solid #88888855;
+    border-radius:6px;
+
+    overflow:hidden;
+
+    box-shadow:0 2px 6px #00000018;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-light {
+    background:#f4f4f4;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-dark {
+    background:#202020;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-auto {
+
+    background:linear-gradient(
+        90deg,
+        #f4f4f4 50%,
+        #202020 50%
+    );
+}
+
+#ppi-global-settings-dialog .ppi-appearance-preview-header {
+
+    display:block;
+    height:8px;
+    flex:0 0 8px;
+
+    border-radius:3px;
+
+    background:#0082c9;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-preview-grid {
+
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    grid-template-rows:repeat(2,minmax(0,1fr));
+
+    flex:1;
+
+    gap:4px;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-preview-grid i {
+
+    display:block;
+
+    min-width:0;
+    border-radius:3px;
+
+    background:#d3d3d3;
+
+    box-shadow:0 1px 3px #00000015;
+}
+
+#ppi-global-settings-dialog
+.ppi-appearance-dark .ppi-appearance-preview-grid i,
+
+#ppi-global-settings-dialog
+.ppi-appearance-auto .ppi-appearance-preview-grid i:nth-child(even) {
+
+    background:#494949;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-preview-grid i::before {
+
+    content:"";
+
+    display:block;
+    height:55%;
+
+    margin:3px;
+
+    border-radius:2px;
+
+    background:linear-gradient(
+        145deg,
+        #87a7b6,
+        #577d79
+    );
+}
+
+#ppi-global-settings-dialog .ppi-appearance-caption {
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    gap:6px;
+
+    color:var(--color-main-text);
+    font-size:12px;
+}
+
+#ppi-global-settings-dialog .ppi-appearance-caption svg {
+    flex-shrink:0;
+}
+
+#ppi-appearance-status {
+    min-height:17px;
+    font-size:11px;
+}
+
+@media(max-width:550px){
+
+    #ppi-global-settings-dialog .ppi-appearance-choices {
+        gap:6px;
+    }
+
+    #ppi-global-settings-dialog .ppi-appearance-card {
+        padding:6px;
+        gap:6px;
+    }
+
+    #ppi-global-settings-dialog .ppi-appearance-preview {
+        height:55px;
+        padding:4px;
+        gap:3px;
+    }
+
+    #ppi-global-settings-dialog .ppi-appearance-caption {
+        flex-direction:column;
+        gap:4px;
+        font-size:11px;
+    }
+
+    #ppi-global-settings-dialog .ppi-appearance-choice>input {
+        top:5px;
+        left:5px;
+        width:13px;
+        height:13px;
+    }
+}
+
+@media(prefers-reduced-motion:reduce){
+
+    #ppi-global-settings-dialog .ppi-appearance-card {
+        transition:none;
+    }
+}
+
+/* END PPI APPEARANCE SETTINGS V1 */
 
 </style>

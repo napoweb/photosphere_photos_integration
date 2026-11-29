@@ -10,11 +10,11 @@
   if(!modal||!gear)return;
   // Render above every Nextcloud stacking context, preserving the underlying tab.
   document.body.append(modal);
-  const defaults={socialPreview:'cover',tileLayout:'adaptive',tileSort:'original'};
+  const defaults={socialPreview:'cover',tileLayout:'adaptive',tileSort:'original',appearance:'auto'};
   let settings={...defaults};let previousFocus=null;let busy=false;
   const readForm=()=>({socialPreview:modal.querySelector('input[name="ppi-global-social"]:checked')?.value||'cover',tileLayout:modal.querySelector('input[name="ppi-global-layout"]:checked')?.value||'adaptive',tileSort:by('ppi-global-sort').value});
   const fillForm=()=>{
-   for(const [name,value] of [['ppi-global-social',settings.socialPreview],['ppi-global-layout',settings.tileLayout]]){
+   for(const [name,value] of [['ppi-global-social',settings.socialPreview],['ppi-global-layout',settings.tileLayout],['ppi-global-appearance',settings.appearance]]){
     const radio=[...modal.querySelectorAll('input[type=radio]')].find(el=>el.name===name&&el.value===value);
     if(radio)radio.checked=true;
    }
@@ -36,7 +36,119 @@
    if(expected.every((el,i)=>el===tiles[i]))return;
    list.replaceChildren(...expected);
   }
+
+  // PPI APPEARANCE SETTINGS V1
+
+  const appearanceInputs=[...modal.querySelectorAll(
+    'input[name="ppi-global-appearance"]'
+  )];
+
+  const appearanceStatus=by('ppi-appearance-status');
+
+  let appearanceBusy=false;
+
+  function applyAppearance(){
+
+    const theme=['auto','light','dark'].includes(settings.appearance)
+      ? settings.appearance
+      : 'auto';
+
+    // Modal is attached to document.body, outside the app root.
+    // Apply the same app-specific theme to both containers.
+
+    for(const element of [root,modal]){
+
+      if(theme==='auto'){
+        element.removeAttribute('data-ppi-appearance');
+      }else{
+        element.setAttribute('data-ppi-appearance',theme);
+      }
+    }
+  }
+
+  function updateAppearanceSelection(){
+
+    for(const input of appearanceInputs){
+      input.checked=input.value===settings.appearance;
+    }
+  }
+
+  async function saveAppearance(theme){
+
+    if(busy || appearanceBusy){
+      updateAppearanceSelection();
+      return;
+    }
+
+    if(!['auto','light','dark'].includes(theme))return;
+
+    if(theme===settings.appearance)return;
+
+    const previous=settings.appearance;
+
+    appearanceBusy=true;
+
+    const saveButton=by('ppi-global-settings-save');
+
+    appearanceInputs.forEach(input=>input.disabled=true);
+
+    saveButton.disabled=true;
+
+    settings.appearance=theme;
+
+    // Apply immediately, then confirm persistence.
+    applyAppearance();
+    updateAppearanceSelection();
+
+    appearanceStatus.textContent='Speichere …';
+
+    try{
+
+      const result=await api('POST',{
+        appearanceOnly:'1',
+        appearance:theme
+      });
+
+      settings.appearance=result.appearance||'auto';
+
+      applyAppearance();
+      updateAppearanceSelection();
+
+      appearanceStatus.textContent=
+        'Erscheinungsbild gespeichert.';
+
+    }catch(error){
+
+      settings.appearance=previous;
+
+      applyAppearance();
+      updateAppearanceSelection();
+
+      appearanceStatus.textContent=
+        'Speichern fehlgeschlagen: '+error.message;
+
+    }finally{
+
+      appearanceBusy=false;
+
+      appearanceInputs.forEach(input=>input.disabled=false);
+
+      saveButton.disabled=false;
+    }
+  }
+
+  appearanceInputs.forEach(input=>{
+
+    input.addEventListener('change',()=>{
+
+      if(input.checked){
+        void saveAppearance(input.value);
+      }
+    });
+  });
+
   function apply(){
+   applyAppearance();
    root.classList.toggle('ppi-global-compact',settings.tileLayout==='compact');
    for(const id of ['ppi-tour-list','ppi-start-pages-list'])sortTiles(by(id));
   }
@@ -66,11 +178,11 @@
   const show=async()=>{
    previousFocus=document.activeElement;
    gear.disabled=true;
-   try{settings={...defaults,...await api()};fillForm();status.textContent='';modal.hidden=false;document.body.style.overflow='hidden';by('ppi-global-settings-close').focus();}
+   try{settings={...defaults,...await api()};applyAppearance();fillForm();appearanceStatus.textContent='Änderungen werden automatisch gespeichert.';status.textContent='';modal.hidden=false;document.body.style.overflow='hidden';by('ppi-global-settings-close').focus();}
    catch(e){status.textContent=e.message;alert('Globale Einstellungen: '+e.message);}
    finally{gear.disabled=false;}
   };
-  const close=()=>{if(busy)return;modal.hidden=true;document.body.style.removeProperty('overflow');previousFocus?.focus?.();};
+  const close=()=>{if(busy||appearanceBusy)return;modal.hidden=true;document.body.style.removeProperty('overflow');previousFocus?.focus?.();};
   gear.addEventListener('click',show);
   by('ppi-global-settings-close').addEventListener('click',close);
   modal.addEventListener('click',e=>{if(e.target===modal)close();});
@@ -83,7 +195,7 @@
    if(!e.shiftKey&&document.activeElement===items.at(-1)){e.preventDefault();items[0].focus();}
   });
   by('ppi-global-settings-save').addEventListener('click',async()=>{
-   if(busy)return;
+   if(busy||appearanceBusy)return;
    busy=true;const button=by('ppi-global-settings-save');button.disabled=true;status.textContent='Speichere …';
    try{settings={...defaults,...await api('POST',readForm())};apply();status.textContent='Gespeichert';setTimeout(()=>{busy=false;close();},400);}
    catch(e){status.textContent='Fehler: '+e.message;busy=false;}
@@ -101,7 +213,16 @@
    if(button)new MutationObserver(updateGear).observe(button,{attributes:true,attributeFilter:['hidden']});
   }
   updateGear();
-  api().then(data=>{settings={...defaults,...data};apply();}).catch(e=>console.warn('Photo Sphere: global settings unavailable',e));
+  gear.disabled=true;
+
+  api()
+    .then(data=>{
+      settings={...defaults,...data};
+      apply();
+      updateAppearanceSelection();
+    })
+    .catch(e=>console.warn('Photo Sphere: global settings unavailable',e))
+    .finally(()=>{gear.disabled=false;});
  };
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
 })();
