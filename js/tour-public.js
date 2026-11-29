@@ -90,6 +90,7 @@
   const mobile=()=>matchMedia('(pointer:coarse)').matches;
   const shell=byId('ppi-public-gyro');
   const gyroSwitch=byId('ppi-public-gyro-switch');
+  gyroSwitch.setAttribute('aria-pressed','false');
   let gyroEnabled=false,gyroAnchor=null,gyroLastHeading=null,gyroUnwrap=0,gyroAngle=null;
   let gyroTarget=null,gyroFrame=0,gyroLastTime=0;
   const cap=(v,a,b)=>Math.max(a,Math.min(b,v));
@@ -113,7 +114,8 @@
     autoButton.setAttribute('aria-label',label);
     autoButton.title=label;
     autoMobileButton.setAttribute('aria-pressed',String(autoEnabled));
-    autoMobileButton.textContent=autoEnabled?'Autorotation: Ein':'Autorotation: Aus';
+    autoMobileButton.setAttribute('aria-label',label);
+    autoMobileButton.title=label;
   }
 
   function stopAutoRotation(){
@@ -234,7 +236,9 @@
     gyroEnabled=false;gyroAnchor=null;gyroTarget=null;gyroLastHeading=null;gyroLastTime=0;
     window.removeEventListener('deviceorientation',onOrientation);
     if(gyroFrame)cancelAnimationFrame(gyroFrame);gyroFrame=0;
-    gyroSwitch.textContent='Gyroskop: Aus';
+    gyroSwitch.setAttribute('aria-pressed','false');
+    gyroSwitch.setAttribute('aria-label','Gyroskop einschalten');
+    gyroSwitch.title='Gyroskop einschalten';
   }
   const motionAvailable=window.isSecureContext && mobile() && typeof DeviceOrientationEvent!=='undefined';
   const gyroGrip=byId('ppi-public-gyro-grip');
@@ -252,19 +256,8 @@
   function revealGyroGrip(){
     if(!mobile())return;
     stopGyroHint();
-    shell.style.visibility='visible';shell.style.pointerEvents='auto';
-    gyroHintTimer=setTimeout(()=>{
-      gyroHintTimer=0;
-      if(!shell.isConnected || shell.dataset.open==='true' ||
-        matchMedia('(prefers-reduced-motion: reduce)').matches || typeof shell.animate!=='function')return;
-      gyroHintAnimation=shell.animate([
-        {transform:'translateY(-50%) translateX(calc(100% - 14px))',offset:0},
-        {transform:'translateY(-50%) translateX(calc(100% - 34px))',offset:.42},
-        {transform:'translateY(-50%) translateX(calc(100% - 34px))',offset:.58},
-        {transform:'translateY(-50%) translateX(calc(100% - 14px))',offset:1}
-      ],{duration:780,iterations:2,easing:'ease-in-out'});
-      gyroHintAnimation.addEventListener('finish',()=>{gyroHintAnimation=null;},{once:true});
-    },1500);
+    shell.style.visibility='visible';
+    shell.style.pointerEvents='auto';
   }
   if(mobile()){
     shell.hidden=false;
@@ -282,7 +275,9 @@
         stopAutoRotation();
         gyroEnabled=true;gyroAnchor=null;gyroLastTime=0;
         window.addEventListener('deviceorientation',onOrientation);
-        gyroSwitch.textContent='Gyroskop: Ein';gyroFrame=requestAnimationFrame(gyroTick);
+        gyroSwitch.setAttribute('aria-pressed','true');
+        gyroSwitch.setAttribute('aria-label','Gyroskop ausschalten');
+        gyroSwitch.title='Gyroskop ausschalten';gyroFrame=requestAnimationFrame(gyroTick);
         setGyroPanelOpen(false);
       }catch(e){stopGyro();setMessage('Gyroskop nicht verfügbar oder nicht erlaubt.');}
     });
@@ -380,7 +375,8 @@
     nav.hidden=!isOpen;
     navToggle.setAttribute('aria-pressed',String(isOpen));
     mobileNav.setAttribute('aria-pressed',String(isOpen));
-    mobileNav.textContent=isOpen?'Menü ausblenden':'Menü anzeigen';
+    mobileNav.title=isOpen?'Panorama-Übersicht ausblenden':'Panorama-Übersicht anzeigen';
+    mobileNav.setAttribute('aria-label',mobileNav.title);
   };
   const toggleNavigation=()=>{
     setNavigationOpen(nav.hidden);

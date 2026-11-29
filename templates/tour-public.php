@@ -83,16 +83,15 @@
     <div id="ppi-public-gyro" hidden>
       <button id="ppi-public-gyro-grip" type="button" aria-label="Gyroskop-Steuerung öffnen" aria-expanded="false"></button>
       <div class="ppi-public-gyro-panel">
-        <strong>Tour-Steuerung</strong>
-        <button type="button" id="ppi-public-gyro-switch">Gyroskop: Aus</button>
+
+        <button type="button" id="ppi-public-gyro-switch" title="Gyroskop einschalten" aria-label="Gyroskop einschalten"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-25 12 12)"/><path d="M3 8a9 9 0 0 0 2 10M21 16a9 9 0 0 0-2-10"/></svg></button>
         <button type="button" id="ppi-public-mobile-autorotate"
-          aria-pressed="true">Autorotation: Ein</button>
-        <button type="button" id="ppi-public-mobile-nav" aria-pressed="false">Menü anzeigen</button>
+          aria-pressed="true" title="Autorotation ausschalten" aria-label="Autorotation ausschalten"><span class="ppi-toolbar-glyph" aria-hidden="true">⟳</span></button>
+        <button type="button" id="ppi-public-mobile-nav" aria-pressed="false" title="Panorama-Uebersicht anzeigen" aria-label="Panorama-Uebersicht anzeigen"><span class="ppi-toolbar-glyph" aria-hidden="true">▦</span></button>
         <button type="button"
           id="ppi-public-mobile-cast"
           aria-controls="ppi-public-cast-panel"
-          aria-expanded="false">
-          <svg viewBox="0 0 24 24"
+          aria-expanded="false" title="Auf TV übertragen" aria-label="Auf TV übertragen"><svg viewBox="0 0 24 24"
     width="22" height="22"
     fill="none" stroke="currentColor"
     stroke-width="1.8"
@@ -103,10 +102,8 @@
     <path d="M3 11a8 8 0 0 1 8 8"/>
     <path d="M3 15a4 4 0 0 1 4 4"/>
     <circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/>
-</svg>
-          <span>TV verbinden</span>
-        </button>
-        <button type="button" id="ppi-public-mobile-fullscreen">⛶ Vollbild</button>
+</svg></button>
+        <button type="button" id="ppi-public-mobile-fullscreen" title="Vollbild umschalten" aria-label="Vollbild umschalten"><span class="ppi-toolbar-glyph" aria-hidden="true">⛶</span></button>
       </div>
     </div>
   </section>
@@ -1319,5 +1316,327 @@
 /* END PPI TV CAST DESIGN V2 */
 
 /* END PPI TV CAST ASSISTANT V1 */
+
+
+
+/* PPI MOBILE VERTICAL TOOLBAR V1 */
+
+@media(pointer:coarse) {
+
+    #ppi-public-tour #ppi-public-gyro {
+
+        --ppi-mobile-toolbar-width:44px;
+        --ppi-mobile-toolbar-button:34px;
+        --ppi-mobile-toolbar-top:16px;
+
+        position:absolute!important;
+
+        top:var(--ppi-mobile-toolbar-top)!important;
+        right:max(16px,env(safe-area-inset-right))!important;
+        bottom:auto!important;
+        left:auto!important;
+
+        display:flex!important;
+        flex-direction:column!important;
+        align-items:center!important;
+        justify-content:flex-start!important;
+
+        gap:7px!important;
+
+        width:var(--ppi-mobile-toolbar-width)!important;
+        min-width:var(--ppi-mobile-toolbar-width)!important;
+        max-width:var(--ppi-mobile-toolbar-width)!important;
+
+        height:auto!important;
+        min-height:0!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        background:transparent!important;
+        border:0!important;
+        border-radius:0!important;
+        box-shadow:none!important;
+        backdrop-filter:none!important;
+
+        overflow:visible!important;
+        transform:none!important;
+
+        z-index:12!important;
+
+        transition:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro[hidden] {
+        display:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro-grip {
+
+        position:relative!important;
+
+        display:flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+
+        flex:0 0 44px!important;
+
+        width:44px!important;
+        height:44px!important;
+        min-width:44px!important;
+        min-height:44px!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        border:1px solid #ffffff3b!important;
+        border-radius:13px!important;
+
+        background:rgba(7,20,31,.35)!important;
+        backdrop-filter:blur(9px);
+        -webkit-backdrop-filter:blur(9px);
+
+        box-shadow:0 4px 14px rgba(0,0,0,.24)!important;
+
+        color:#fff!important;
+        font-size:22px!important;
+        line-height:1!important;
+
+        cursor:pointer!important;
+        box-sizing:border-box!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro-grip::before {
+        content:"☰"!important;
+
+        position:static!important;
+
+        display:block!important;
+
+        width:auto!important;
+        height:auto!important;
+
+        background:none!important;
+        border:0!important;
+
+        color:inherit!important;
+
+        font-size:22px!important;
+
+        transform:none!important;
+        box-shadow:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro-grip::after {
+        content:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro[data-open="true"]
+    #ppi-public-gyro-grip::before {
+        content:"×"!important;
+    }
+
+    /* Menueflaeche: identisch zum Oeffnen-Button. */
+
+    #ppi-public-tour #ppi-public-gyro
+    > .ppi-public-gyro-panel {
+
+        position:relative!important;
+
+        display:flex!important;
+        flex-direction:column!important;
+        align-items:center!important;
+        justify-content:flex-start!important;
+
+        flex:0 0 auto!important;
+        gap:7px!important;
+
+        width:44px!important;
+        min-width:44px!important;
+        max-width:44px!important;
+
+        height:auto!important;
+        min-height:0!important;
+
+        max-height:calc(100dvh - var(--ppi-mobile-toolbar-top) - 70px);
+
+        overflow-x:hidden!important;
+        overflow-y:auto!important;
+
+        scrollbar-width:none;
+
+        margin:0!important;
+        padding:5px 0!important;
+
+        box-sizing:border-box!important;
+
+        background:rgba(7,20,31,.35)!important;
+        backdrop-filter:blur(9px);
+        -webkit-backdrop-filter:blur(9px);
+
+        border:1px solid #ffffff3b!important;
+        border-radius:13px!important;
+
+        box-shadow:0 4px 14px rgba(0,0,0,.24)!important;
+
+        opacity:0!important;
+        visibility:hidden!important;
+        pointer-events:none!important;
+
+        transform:translateY(-8px) scaleY(.94);
+        transform-origin:top center;
+
+        transition:
+            opacity .25s ease,
+            transform .25s ease,
+            visibility 0s linear .25s!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro[data-open="true"]
+    > .ppi-public-gyro-panel {
+
+        opacity:1!important;
+        visibility:visible!important;
+        pointer-events:auto!important;
+
+        transform:translateY(0) scaleY(1);
+
+        transition:
+            opacity .25s ease,
+            transform .25s ease,
+            visibility 0s!important;
+    }
+
+    /* Einzelne Symbole wie auf dem Desktop. */
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button {
+
+        display:flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+
+        flex:0 0 34px!important;
+
+        width:34px!important;
+        height:34px!important;
+
+        min-width:34px!important;
+        min-height:34px!important;
+
+        max-width:34px!important;
+        max-height:34px!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        background:transparent!important;
+        border:0!important;
+        border-radius:9px!important;
+
+        color:#fff!important;
+
+        font-family:system-ui,sans-serif!important;
+        font-size:22px!important;
+        font-weight:500!important;
+        line-height:1!important;
+
+        text-shadow:none!important;
+        box-shadow:none!important;
+
+        box-sizing:border-box!important;
+
+        transform:none!important;
+
+        cursor:pointer!important;
+        touch-action:manipulation;
+    }
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button[hidden] {
+        display:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button:hover,
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button:focus-visible {
+
+        background:#ffffff2c!important;
+        box-shadow:0 2px 6px rgba(0,0,0,.19)!important;
+
+        transform:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button[aria-pressed="true"],
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button[aria-expanded="true"] {
+
+        color:#fff!important;
+        background:rgba(255,255,255,.13)!important;
+        opacity:1!important;
+    }
+
+    #ppi-public-tour #ppi-public-gyro
+    .ppi-public-gyro-panel > button svg {
+
+        display:block!important;
+
+        width:22px!important;
+        height:22px!important;
+
+        margin:auto!important;
+
+        pointer-events:none;
+    }
+
+    #ppi-public-tour #ppi-public-mobile-autorotate
+    .ppi-toolbar-glyph {
+        transform:translateY(-3px) scale(1.08);
+        transform-origin:center center;
+    }
+
+    #ppi-public-tour #ppi-public-mobile-autorotate[aria-pressed="false"] {
+        opacity:.66;
+    }
+
+    /* Der bisherige mobile Menue-Button wird jetzt durch
+       die vertikale Tour-Steuerung ersetzt. */
+
+    #ppi-public-tour #ppi-public-cinema-toggle {
+        display:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-topbar {
+        padding-right:70px;
+    }
+}
+
+@media(pointer:coarse) and (max-width:650px) {
+
+    #ppi-public-tour #ppi-public-gyro {
+
+        --ppi-mobile-toolbar-top:9px;
+
+        right:max(9px,env(safe-area-inset-right))!important;
+    }
+}
+
+/* Bei reduzierter Bewegung ohne Animation. */
+
+@media(pointer:coarse) and (prefers-reduced-motion:reduce) {
+
+    #ppi-public-tour #ppi-public-gyro
+    > .ppi-public-gyro-panel {
+
+        transition:none!important;
+        transform:none!important;
+    }
+}
+
+/* END PPI MOBILE VERTICAL TOOLBAR V1 */
 
 </style>
