@@ -1,6 +1,6 @@
 # Photo Sphere – 360° Panorama
 
-**Version 0.4.64** · Entwickler: **Stefan Sührer** · Nextcloud 35
+**Version 0.4.65** · Entwickler: **Stefan Sührer** · Nextcloud 35
 
 Photo Sphere erweitert die Nextcloud **Fotos-App** und **Dateien-App** um eine interaktive 360°-Panoramaansicht. Geeignete Panoramabilder werden automatisch erkannt, **aber nicht automatisch geöffnet**. Die gewohnte Navigation und die normale Bildanzeige bleiben erhalten. Die 360°-Ansicht startet erst nach einer bewussten Benutzeraktion.
 
@@ -15,6 +15,8 @@ Photo Sphere erweitert die Nextcloud **Fotos-App** und **Dateien-App** um eine i
 - Zentrale Wasserzeichen-Verwaltung (PNG, Position und Größe)
 - Wasserzeichen pro Ordner mit Vererbung an Unterordner
 - Öffentliche Fotos-Alben und Dateifreigaben, einschließlich geschützter Freigaben
+- Automatische Panoramadrehung in Fotos und Dateien
+- Mobiler Vollbildmodus
 - Keine Veränderung der ursprünglichen JPEG-Dateien
 
 ## Verwaltung
@@ -29,6 +31,62 @@ Unter **Gespeicherte Wasserzeichen → Ordnerzuweisungen** lassen sich Ordner ü
 ## 360°-Touren und Hotspots
 
 Angemeldete Benutzer können eigene Touren aus ihren berechtigten Panorama-Dateien zusammenstellen, Bilder mit Hotspots verknüpfen und Touren verwalten. Öffentliche Tourfreigaben besitzen eigenständige Links und können je nach Freigabe mit Passwort, Ablaufdatum und Aktivierungsstatus verwaltet werden. Die bestehende Tourenübersicht kann optional über einen zusätzlichen Eintrag im Nextcloud-App-Menü geöffnet werden.
+
+## Dynamische Autorotation und Kinomodus
+
+Öffentliche 360°-Touren bieten drei Autorotationsmodi:
+
+- Horizontale Drehung mit Ausrichtung zur Bildmitte
+- Drehung mit freier Blickhöhe
+- Dynamischer Kameraschwenk mit optionalem automatischem Zoom
+
+Besucher können die Kamerafahrt direkt im Viewer anpassen.
+Auf Desktop-Geräten öffnet ein Rechtsklick auf das
+Autorotations-Symbol die Einstellungen. Auf Mobilgeräten
+werden sie durch längeres Antippen geöffnet.
+
+Die Standard-Drehgeschwindigkeit beträgt 2,0° pro Sekunde
+auf Desktop-Geräten und 3,3° pro Sekunde auf Mobilgeräten.
+
+Individuelle Einstellungen gelten für die aktuell geöffnete
+Tour und verändern keine dauerhaft gespeicherten Tour-Daten.
+
+Die mobile Werkzeugleiste und das Autorotations-Menü
+werden bei Inaktivität automatisch ausgeblendet.
+Im Vollbildmodus wird auch der unbenutzte Mauszeiger
+automatisch ausgeblendet.
+
+## TV-Verbindungsassistent
+
+Der integrierte Assistent unterstützt Besucher bei der
+Nutzung der Bildschirmübertragungsfunktionen ihres Geräts.
+Ein kompatibles Endgerät und ein geeigneter Empfänger
+sind erforderlich.
+
+Photo Sphere implementiert dabei keinen eigenen
+Chromecast-, Miracast- oder Streaming-Dienst.
+
+## Startseiten und globale Einstellungen
+
+Mehrere virtuelle 360°-Touren lassen sich auf individuell
+gestalteten öffentlichen Startseiten präsentieren.
+
+Responsive Kacheln, Designvorlagen und eine Live-Vorschau
+unterstützen die Gestaltung. Eingebundene Touren können
+direkt aus dem Startseiten-Editor bearbeitet oder als
+Vorschau geöffnet werden.
+
+Über das Zahnrad in der Touren- und Startseitenübersicht
+stehen die globalen Einstellungen zur Verfügung:
+
+- Erscheinungsbild: Hell, Dunkel oder Automatisch
+- Kachelansicht: Adaptiv oder Kompakt
+- Sortierung beider Übersichten
+- WhatsApp- und Social-Media-Linkvorschau
+
+Das Erscheinungsbild wird automatisch benutzerspezifisch
+gespeichert. Andere Nextcloud-Apps und öffentliche
+Freigabeansichten werden dadurch nicht umgestellt.
 
 ## Tour-Cache und Hintergrundjobs
 

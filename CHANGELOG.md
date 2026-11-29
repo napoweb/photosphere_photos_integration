@@ -1,3 +1,50 @@
+## 0.4.65
+
+### Neue Funktionen
+
+- **Dynamische Autorotation:** Automatische horizontale Drehung mit optionaler vertikaler Kamerabewegung und sanftem Ein- und Auszoomen in öffentlichen 360°-Touren.
+- **Individuelle Kamerafahrt:** Besucher können Drehgeschwindigkeit, Neigungswinkel, Bewegungszyklen und Zoomverhalten direkt im Tour-Viewer einstellen.
+- **Drei Rotationsmodi:** Horizontale Drehung mit Bildmitte, freie Blickhöhe und dynamischer Kameraschwenk.
+- **Autorotation in Fotos und Dateien:** Automatische Panoramadrehung auch im integrierten Nextcloud-Panorama-Viewer.
+- **TV-Verbindungsassistent:** Geräteabhängige Unterstützung bei der drahtlosen Bildschirmübertragung auf kompatible Fernseher und Empfänger.
+- **Kinomodus:** Bedienelemente können für eine ungestörte Panoramaansicht ausgeblendet werden.
+- **Mobiler Vollbildmodus:** Zusätzliche Vollbildsteuerung im Panorama-Viewer von Nextcloud Fotos und Dateien.
+- **Individuelles Erscheinungsbild:** Helles, dunkles oder automatisches Farbschema für die Photo-Sphere-Verwaltungsoberfläche.
+- **Benutzerspezifische Speicherung:** Das gewählte Erscheinungsbild wird automatisch im Nextcloud-Benutzerkonto gespeichert.
+- **Schnellzugriff:** Touren direkt aus dem Startseiten-Editor bearbeiten oder als Vorschau öffnen.
+
+### Verbesserungen
+
+- **Geräteabhängige Autorotation:** Standard-Drehgeschwindigkeit in öffentlichen Touren von 2,0° pro Sekunde auf Desktop und 3,3° pro Sekunde auf Mobilgeräten.
+- Sanfte Beschleunigung der automatischen Kamerafahrt.
+- Automatische Ausblendung der Autorotations-Einstellungen bei Inaktivität.
+- Neue vertikale Werkzeugleiste für mobile Touren.
+- Automatische Ausblendung der mobilen Werkzeugleiste und des Tourtitels.
+- Kurzzeitige Anzeige der mobilen Bedienelemente beim Tourstart.
+- Automatische Mauszeigerausblendung bei Inaktivität im Vollbildmodus.
+- Einheitliche Menütransparenz, weichere Schatten und verbesserte Übergangsanimationen.
+- Überarbeitete Panorama-Vorschaubilder mit dezenten Schatten, reduzierten Rahmen und Hervorhebung des aktiven Panoramas.
+- Verbesserte responsive Darstellung öffentlicher Startseiten und Tour-Kacheln.
+- Übersichtlicher strukturierte globale Einstellungen für Touren und Startseiten.
+
+### Fehlerbehebungen
+
+- Verbesserte Initialisierung der Autorotation auf Android-Geräten.
+- Korrektur der mobilen Steuerung im integrierten Dateien- und Fotos-Viewer.
+- Korrektur der erstmaligen Anzeige der mobilen Tour-Werkzeugleiste.
+- Wiederherstellung fehlender Kachelinhalte im automatischen Desktop-Startseitenlayout.
+- Korrektur der Symbolausrichtung und Abstände verschiedener Bedienelemente.
+- Entfernung temporärer Entwicklungs- und Diagnoseausgaben.
+
+### Technische Hinweise
+
+- Unterstützte Nextcloud-Hauptversion: 35.
+- Autorotations-Einstellungen von Besuchern gelten für den aktuell geöffneten Tour-Viewer und verändern nicht die gespeicherten Tour-Daten.
+- Der TV-Verbindungsassistent unterstützt vorhandene Bildschirmübertragungsfunktionen des jeweiligen Geräts; er ist kein eigener Streaming-Dienst.
+- Die ursprünglichen Panoramabilder bleiben unverändert.
+
+---
+
 ## 0.4.64
 
 ### Neue Funktionen
@@ -47,6 +94,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Server prüft bei jeder Viewer-, Manifest-, Vorschau-, Bild-, Cache- und Wasserzeichen-Anfrage erneut Startseiten-Passwortsitzung, freigegebene Tour-Zuordnung, Modus und gültige Tour-Freigabe.
 - Tour-Links und vorhandene Tour-Passwörter werden nicht verändert. Passwortänderungen und widerrufene Startseiten- bzw. Tour-Freigaben beenden die entsprechende Berechtigung.
 - Sicherheitshinweis: Die Version ist für Funktionstests auf einer separaten Docker-Testinstallation gedacht, noch kein unabhängiges Security-Audit.
+
 ## 0.4.62.138 (Testversion)
 - Gemeinsame, responsive Fehlerdarstellung für ungültige, abgelaufene und deaktivierte öffentliche Tour- und Startseiten-Links.
 - Statuscodes und öffentliche Zugriffsprüfungen unverändert; keine Änderung an Tour-Passwortfreigaben.
@@ -162,6 +210,12 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Record derivative-creation success and relevant failures in the Nextcloud log.
 - Keep existing cache filenames and data, private authorization checks, resolution profiles, original-image fallback, and tour viewer unchanged.
 - Existing per-file stale derivative cleanup remains; orphan cleanup and distributed multi-node locking are not yet implemented.
+
+## 0.4.62.80 – Isolated panorama derivative cache (experimental)
+- Cache 4096/8192 panorama JPEG derivatives in private appdata, independent of global Nextcloud preview limits.
+- Schedule background preparation for saved tours and upon opening existing authorized tours.
+- Detect Imagick dynamically, preserve server resource limits; retain normal Nextcloud preview/original fallback when unavailable.
+- Cache keyed by source identity and ETag; original files and public-share checks remain unchanged.
 
 ## 0.4.62.79 – Automatic device-aware 360° tour resolution
 
@@ -283,11 +337,6 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Password-protected tours expose only generic social metadata; image route denies access.
 - Social preview choices in Darstellung: cover, neutral, off.
 - All social image requests check active share token and original image read permissions.\n
-### 0.4.62.80 – Isolated panorama derivative cache (experimental)
-- Cache 4096/8192 panorama JPEG derivatives in private appdata, independent of global Nextcloud preview limits.
-- Schedule background preparation for saved tours and upon opening existing authorized tours.
-- Detect Imagick dynamically, preserve server resource limits; retain normal Nextcloud preview/original fallback when unavailable.
-- Cache keyed by source identity and ETag; original files and public-share checks remain unchanged.
 
 ## 0.4.62.15 – Öffentliche Touren mit Passwortschutz (Testversion)
 - Der Tour-Eigentümer kann für einen aktiven Freigabelink ein Passwort setzen, ändern oder entfernen (10–128 Zeichen).
@@ -333,6 +382,11 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Öffentliche 360°-Tour: Mausrad zoomt direkt wie im Datei-Panorama-Viewer.
 - Tour-Editor: Mausrad-Scrollen bleibt unverändert, um die Konfigurationsansicht nicht zu blockieren.
 - Touch/Gyro/Hotspot-Steuerung unverändert.
+
+## 0.4.60 – Tour navigation thumbnails and welcome description
+- Public navigation displays token-scoped cached small previews rather than filename-only controls.
+- Editable optional welcome text in the tour design tab, validated and stored with each tour.
+- Public landing displays welcome description as plain text.
 
 ## 0.4.59 – Öffentliche Tour-Startseite (Test)
 - Öffentliche Links beginnen mit einer Startseite mit großem Startpanorama, Tour-Titel und Startknopf.
@@ -419,7 +473,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Zielvorschaubild übernimmt bei gesetztem Wechselpunkt sofort die Verbindung in den Entwurf.
 - Originaldateien werden beim Entfernen aus einer Tour nicht gelöscht.
 
-# 0.4.43 – 2026-11-19
+## 0.4.43 – 2026-11-19
 
 - Tour-Hotspot-Editor: Zielpanorama über anklickbare Vorschaubilder auswählen statt nur über Dropdown.
 - Sichtbare Zielbildgalerie nach Setzen eines Wechselpunktes; vorhandene Verbindungen und Speicherung bleiben unverändert.
@@ -427,7 +481,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Mausrad-Weiterleitung auf die Panorama-Fläche begrenzt, damit die Bedienelemente natürlich scrollbar bleiben.
 - Basierend ausschließlich auf Version 0.4.42; Wasserzeichen, Bildauswahl und öffentliche Freigaben unverändert.
 
-# 0.4.42 – 2026-11-19
+## 0.4.42 – 2026-11-19
 
 - Tour-Editor und Panoramaansicht deutlich vergrößert (nahezu bildschirmfüllender Dialog).
 - Fester Dialogkopf und unabhängig scrollbarerer Einstellungsbereich, einschließlich Mausrad-Weiterleitung vom Panorama zum Dialog; Strg + Mausrad bleibt Zoom.
@@ -435,7 +489,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Öffentlicher Tour-Viewer ebenfalls größer.
 - Bisherige Panorama-/Wasserzeichenfunktionen und Tour-Freigabe unverändert.
 
-# 0.4.41 – Öffentliche Tour-Testfreigabe und Scrollkorrektur
+## 0.4.41 – Öffentliche Tour-Testfreigabe und Scrollkorrektur
 
 - Öffentliche, zufällig erzeugte Tour-Links mit explizitem Aktivieren und Widerrufen.
 - Gäste sehen ausschließlich Bilder und Navigation der freigegebenen Tour; Bild-Endpunkte prüfen Token, Tour-Zugehörigkeit und aktuelle Lesbarkeit.
@@ -450,7 +504,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Panoramaansicht in der Höhe angepasst, damit die Schaltflächen auf Desktop und Smartphones erreichbar bleiben.
 - Öffentliche Tour-Links noch nicht freigeschaltet; Datei- und Berechtigungsprüfung wird dafür separat umgesetzt.
 
-# 0.4.39 – Tour-Editor Test
+## 0.4.39 – Tour-Editor Test
 
 - Editieren von Navigationspunkten direkt im 360°-Panorama (Yaw/Pitch).
 - Anklickbare Wechselpunkte öffnen verlinkte Panoramen im Tour-Editor.
@@ -460,7 +514,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Originaldateien und normale Nextcloud Files/Photos-Einzelansichten bleiben unverändert.
 - Öffentliche Tour-Freigaben sind weiterhin deaktiviert.
 
-# 0.4.38 – Tour-Editor Test
+## 0.4.38 – Tour-Editor Test
 
 - Dateiauswahl erhält eine eigene scrollbare Fläche mit feststehender Auswahlleiste.
 - Pano-Vorschaubilder im Editor werden sofort geladen (nicht lazy).
@@ -486,7 +540,7 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Ordnerauswahl nutzt geprüfte Nextcloud-Ordner-IDs, analog zur Wasserzeichenverwaltung.
 - Bestehender Panorama-Viewer, Wasserzeichen, Tour-Erstellen und Tour-Löschen unverändert.
 
-# 0.4.34 – Tour-Verwaltung (erste Teststufe)
+## 0.4.34 – Tour-Verwaltung (erste Teststufe)
 
 - Eigene Nextcloud-App-Navigation „360° Touren“ für alle angemeldeten Benutzer.
 - Benutzerbezogene Tour-Entwürfe erstellen, benennen, bearbeiten und löschen.
@@ -779,8 +833,6 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 - Ladebild mit Weichzeichnung und animiertem Kreis bis zur ersten gerenderten Panoramaansicht.
 - Alle bisherigen Funktionen, Dateien- und Fotos-App sowie öffentliche Freigaben beibehalten.
 
-# Liste der Veränderungen
-
 ## 0.4.0 – 2026-11-09
 
 ### Neu
@@ -844,9 +896,3 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 
 ### Hinzugefügt
 - Unterstützung öffentlicher Nextcloud Fotos-Alben mit XMP-Erkennung aus freigegebenen JPEG-Dateien.
-
-### 0.4.60 – Tour navigation thumbnails and welcome description
-- Public navigation displays token-scoped cached small previews rather than filename-only controls.
-- Editable optional welcome text in the tour design tab, validated and stored with each tour.
-- Public landing displays welcome description as plain text.
-

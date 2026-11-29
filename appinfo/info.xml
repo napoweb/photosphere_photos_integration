@@ -20,6 +20,7 @@ Ob Urlaubserinnerungen, Immobilienrundgänge, Landschaftspanoramen oder virtuell
 - Optionale Bewegungssensor-Steuerung auf unterstützten Mobilgeräten
 - Individuell einstellbare Zoomgrenzen und Startansichten für Desktop und Mobilgeräte
 - Konfigurierbare Wasserzeichen mit Ordnerzuweisung und Vererbung auf Unterordner
+- Automatische Panoramadrehung und mobile Vollbildsteuerung
 - Originalbilder bleiben unverändert
 
 ### 🧭 Virtuelle 360°-Touren erstellen
@@ -34,6 +35,17 @@ Ob Urlaubserinnerungen, Immobilienrundgänge, Landschaftspanoramen oder virtuell
 - Automatische Speicherung während der Bearbeitung
 - Optionaler Zugriff über das Nextcloud-App-Menü
 
+### 🎬 Dynamische Autorotation und Kinomodus
+
+**Erlebe virtuelle Rundgänge mit einer sanften automatischen Kamerafahrt.**
+
+- Horizontale Drehung, freie Blickhöhe oder dynamischer Kameraschwenk
+- Individuell einstellbare Drehgeschwindigkeit und vertikale Kamerabewegung
+- Optionales automatisches Ein- und Auszoomen
+- Geräteabhängige Standardgeschwindigkeiten für Desktop und Mobilgeräte
+- Automatische Menüausblendung und Vollbildsteuerung
+- TV-Verbindungsassistent für kompatible Bildschirmübertragungsfunktionen
+
 ### 🏠 Individuelle Startseiten und Designvorlagen
 
 **Präsentiere mehrere virtuelle Touren auf einer gemeinsamen Startseite.**
@@ -44,6 +56,14 @@ Ob Urlaubserinnerungen, Immobilienrundgänge, Landschaftspanoramen oder virtuell
 - Integrierte Live-Vorschau für die Gestaltung
 - Reihenfolge und Zusammenstellung der angezeigten Touren festlegen
 - Startseiten unabhängig von den einzelnen Touren verwalten und teilen
+- Touren direkt aus dem Startseiten-Editor bearbeiten oder als Vorschau öffnen
+
+### 🎨 Persönliches Erscheinungsbild
+
+- Helles, dunkles oder automatisches Farbschema
+- Automatische benutzerspezifische Speicherung der Design-Auswahl
+- Adaptive oder kompakte Kachelansicht
+- Individuelle Sortierung der Touren- und Startseitenübersicht
 
 ### 🔗 Flexible öffentliche Freigaben
 
