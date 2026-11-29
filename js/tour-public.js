@@ -1152,8 +1152,10 @@
   // Keep the pre-existing gyro side tab as the only control on touch devices.
   const mobileNav=byId('ppi-public-mobile-nav');
   const mobileFullscreen=byId('ppi-public-mobile-fullscreen');
+  // PPI NAVIGATION FULLSCREEN FIX V1
+  const navigationAllowed=()=>display.showNavigation!==false;
   const setNavigationOpen=open=>{
-    const isOpen=Boolean(open);
+    const isOpen=navigationAllowed() && Boolean(open);
     nav.hidden=!isOpen;
     navToggle.setAttribute('aria-pressed',String(isOpen));
     mobileNav.setAttribute('aria-pressed',String(isOpen));
@@ -1161,6 +1163,10 @@
     mobileNav.setAttribute('aria-label',mobileNav.title);
   };
   const toggleNavigation=()=>{
+    if(!navigationAllowed()){
+      setNavigationOpen(false);
+      return;
+    }
     setNavigationOpen(nav.hidden);
     setGyroPanelOpen(false);
   };
@@ -1765,13 +1771,14 @@
       // Enabled in tour settings means available, not automatically expanded.
       setNavigationOpen(false);
       if(display.showTitle===false)byId('ppi-public-title').parentElement.hidden=true;
-      if(display.showNavigation===false){nav.hidden=true;navToggle.hidden=true;mobileNav.hidden=true;}
+      navToggle.hidden=!navigationAllowed();
+      mobileNav.hidden=!navigationAllowed();
+      if(!navigationAllowed())setNavigationOpen(false);
       root.dataset.hotspotSize=['xsmall','small','medium','large','xlarge'].includes(display.hotspotSize)?display.hotspotSize:'medium';
       surface.style.setProperty('--ppi-svg-pin-color',/^#[0-9a-fA-F]{6}$/.test(display.svgPinColor||'')?display.svgPinColor:'#1687bc');
       surface.dataset.hotspotStyle=display.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(display.hotspotStyle)?display.hotspotStyle:'classic');
       if(mobile())byId('ppi-public-guide').hidden=true;
-      byId('ppi-public-fullscreen').hidden=display.showFullscreen===false;
-      mobileFullscreen.hidden=display.showFullscreen===false;
+      // Fullscreen is independent of legacy tour settings.
       nav.replaceChildren();
       for(const img of tour.images){
         const button=document.createElement('button');button.type='button';button.className='ppi-public-nav-card';button.dataset.id=String(img.id);

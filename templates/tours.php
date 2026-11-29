@@ -558,7 +558,7 @@
         <div class="ppi-design-group" aria-label="Ansicht und Bedienung">
           <div class="ppi-design-field"><label for="ppi-design-yaw">Startblickrichtung (horizontal)</label><div class="ppi-design-range"><input type="range" id="ppi-design-yaw" min="-180" max="180" step="1" value="0"><output id="ppi-design-yaw-value">0°</output></div></div>
 
-          <div class="ppi-design-field ppi-design-options"><label><input type="checkbox" id="ppi-design-title" checked> Tour-Titel anzeigen</label><label><input type="checkbox" id="ppi-design-nav" checked> Panorama-Navigation anzeigen</label><label><input type="checkbox" id="ppi-design-fullscreen" checked> Vollbildschaltfläche anzeigen</label></div>
+          <div class="ppi-design-field ppi-design-options"><label><input type="checkbox" id="ppi-design-title" checked> Tour-Titel anzeigen</label><label><input type="checkbox" id="ppi-design-nav" checked> Panorama-Navigation anzeigen</label></div>
         </div>
         <div class="ppi-design-group" aria-label="Öffentliche Präsentation">
           <div class="ppi-design-field"><label for="ppi-design-size">Größe des Hotspot-Designs</label><div class="ppi-design-range"><input type="range" id="ppi-design-size" min="0" max="4" step="1" value="2" aria-describedby="ppi-design-size-label"><output id="ppi-design-size-label">Mittel</output></div></div>

@@ -399,7 +399,7 @@
       svgPinColor:byId('ppi-design-pin-color').value,
       showTitle:byId('ppi-design-title').checked,
       showNavigation:byId('ppi-design-nav').checked,
-      showFullscreen:byId('ppi-design-fullscreen').checked,
+      showFullscreen:true,
       watermarkEnabled:byId('ppi-design-watermark-enabled').checked,
       watermarkId:byId('ppi-design-watermark-id').value,
       introText: d.introText || ''};
@@ -924,7 +924,6 @@
     byId('ppi-design-style').value=d.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(d.hotspotStyle)?d.hotspotStyle:'classic');
     byId('ppi-design-title').checked=Boolean(d.showTitle);
     byId('ppi-design-nav').checked=Boolean(d.showNavigation);
-    byId('ppi-design-fullscreen').checked=Boolean(d.showFullscreen);
     const wm = byId('ppi-design-watermark-id'); wm.replaceChildren();
     wm.append(new Option('Wasserzeichen auswählen','none'));
     for (const entry of tourWatermarks) wm.append(new Option(entry.label,entry.id));
@@ -1096,7 +1095,7 @@
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
       const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(byId('ppi-design-yaw').value),
         introText:byId('ppi-design-intro').value.trim(),hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
-        showNavigation:byId('ppi-design-nav').checked,showFullscreen:byId('ppi-design-fullscreen').checked,
+        showNavigation:byId('ppi-design-nav').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
       const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
         name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links),display:JSON.stringify(display)});

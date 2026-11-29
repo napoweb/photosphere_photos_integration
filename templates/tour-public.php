@@ -2034,4 +2034,16 @@
     }
 }
 
+
+/* PPI NAVIGATION FULLSCREEN FIX V1 */
+
+/* Hidden controls must remain hidden even when
+   toolbar styles enforce display:flex!important. */
+
+#ppi-public-tour #ppi-public-nav-toggle[hidden],
+#ppi-public-tour #ppi-public-mobile-nav[hidden],
+#ppi-public-tour #ppi-public-nav[hidden] {
+    display: none !important;
+}
+
 </style>
