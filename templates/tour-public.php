@@ -2023,4 +2023,15 @@
 
 /* END PPI DYNAMIC AUTOROTATION V1 */
 
+
+/* PPI TOUR TOOLBAR POSITION FIX V1 */
+
+/* Keep desktop controls right-aligned even when
+   the tour title is disabled. */
+@media (pointer: fine) {
+    #ppi-public-topbar > .ppi-public-toolbar {
+        margin-left: auto !important;
+    }
+}
+
 </style>
