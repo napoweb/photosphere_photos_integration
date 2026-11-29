@@ -4645,4 +4645,171 @@ label > input[type="checkbox"] {
 }
 
 
+
+
+/* PPI STARTPAGE TOUR QUICK ACTIONS V1 */
+
+#ppi-tours-app .ppi-startpage-tour-option
+> .ppi-startpage-tour-info {
+    padding-right:34px!important;
+}
+
+/* Zahnrad unter dem Auswahlhaken. */
+
+#ppi-tours-app .ppi-startpage-tour-option
+> .ppi-startpage-tour-edit-button {
+
+    position:absolute!important;
+
+    top:42px!important;
+    right:9px!important;
+    left:auto!important;
+
+    display:grid!important;
+    place-items:center!important;
+
+    width:28px!important;
+    height:28px!important;
+    min-width:28px!important;
+    min-height:28px!important;
+
+    padding:0!important;
+    margin:0!important;
+
+    border:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+
+    color:#7D7D7D!important;
+    cursor:pointer!important;
+
+    z-index:11;
+}
+
+#ppi-tours-app .ppi-startpage-tour-edit-button svg {
+    display:block!important;
+    width:20px!important;
+    height:20px!important;
+    transition:transform .18s ease;
+}
+
+#ppi-tours-app .ppi-startpage-tour-edit-button:hover {
+    color:#222222!important;
+}
+
+#ppi-tours-app .ppi-startpage-tour-edit-button:hover svg {
+    transform:rotate(25deg);
+}
+
+/* Anklickbares Vorschaubild. */
+
+#ppi-tours-app .ppi-startpage-workspace.ppi-startpage-link-editor
+.ppi-startpage-tour-option > .ppi-startpage-tour-preview-button {
+
+    grid-column:2!important;
+    grid-row:1!important;
+
+    position:relative!important;
+    display:block!important;
+
+    width:100%!important;
+    height:76px!important;
+    min-width:0!important;
+    min-height:0!important;
+
+    margin:0!important;
+    padding:0!important;
+
+    border:0!important;
+    border-radius:8px!important;
+
+    overflow:hidden!important;
+    background:transparent!important;
+    box-shadow:none!important;
+
+    cursor:pointer!important;
+}
+
+#ppi-tours-app .ppi-startpage-tour-preview-button > img,
+#ppi-tours-app .ppi-startpage-tour-preview-button > .ppi-overview-placeholder {
+
+    display:block!important;
+    width:100%!important;
+    height:100%!important;
+    max-width:none!important;
+    min-width:0!important;
+
+    margin:0!important;
+
+    object-fit:cover!important;
+    border-radius:inherit!important;
+}
+
+#ppi-tours-app .ppi-startpage-tour-preview-button > .ppi-overview-placeholder {
+    display:grid!important;
+    place-items:center!important;
+}
+
+/* Dezentes Vorschau-Symbol nur bei Interaktion. */
+
+#ppi-tours-app .ppi-startpage-tour-preview-icon {
+
+    position:absolute!important;
+
+    top:50%!important;
+    left:50%!important;
+    transform:translate(-50%,-50%);
+
+    display:grid!important;
+    place-items:center!important;
+
+    width:34px!important;
+    height:34px!important;
+
+    border-radius:50%!important;
+
+    background:rgba(0,0,0,.60)!important;
+    color:#fff!important;
+
+    font-size:15px!important;
+    line-height:1!important;
+
+    opacity:0;
+    pointer-events:none;
+
+    transition:opacity .18s ease;
+}
+
+#ppi-tours-app .ppi-startpage-tour-preview-button:hover
+.ppi-startpage-tour-preview-icon,
+#ppi-tours-app .ppi-startpage-tour-preview-button:focus-visible
+.ppi-startpage-tour-preview-icon {
+    opacity:1;
+}
+
+#ppi-tours-app .ppi-startpage-tour-edit-button:focus-visible,
+#ppi-tours-app .ppi-startpage-tour-preview-button:focus-visible {
+    outline:2px solid var(--color-primary-element)!important;
+    outline-offset:2px!important;
+}
+
+@media(pointer:coarse) {
+    #ppi-tours-app .ppi-startpage-tour-option
+    > .ppi-startpage-tour-edit-button {
+        width:34px!important;
+        height:34px!important;
+        top:40px!important;
+        right:6px!important;
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-tours-app .ppi-startpage-tour-edit-button svg,
+    #ppi-tours-app .ppi-startpage-tour-preview-icon {
+        transition:none!important;
+    }
+}
+
+/* END PPI STARTPAGE TOUR QUICK ACTIONS V1 */
+
 </style>

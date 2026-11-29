@@ -3761,6 +3761,51 @@
     draggingStartPageTour=null;
   });
 
+
+  /* PPI STARTPAGE TOUR QUICK ACTIONS V1 */
+
+  function ppiStartPageOpenTourEditor(tour) {
+    const url = new URL(window.location.href);
+
+    url.searchParams.set('ppiEditTour', String(tour.id));
+    url.hash = '';
+
+    window.open(url.href, '_blank', 'noopener,noreferrer');
+  }
+
+  // Open the requested tour only from the authenticated user's tour list.
+  // Never grant access based on a URL parameter alone.
+  const ppiDirectEditId =
+    new URLSearchParams(location.search).get('ppiEditTour');
+
+  if (ppiDirectEditId) {
+    let attempts = 0;
+
+    const directEditTimer = setInterval(() => {
+      attempts++;
+
+      const tour = Array.isArray(tours)
+        ? tours.find(item => String(item.id) === ppiDirectEditId)
+        : null;
+
+      if (tour) {
+        clearInterval(directEditTimer);
+
+        const url = new URL(location.href);
+        url.searchParams.delete('ppiEditTour');
+        history.replaceState(history.state, '', url.href);
+
+        openTour(tour, 'edit').catch(error =>
+          notify(error.message, true)
+        );
+      } else if (attempts >= 100) {
+        clearInterval(directEditTimer);
+        notify('Tour konnte nicht geöffnet werden.', true);
+      }
+    }, 100);
+  }
+
+
   function showStartPageEditor(page) {
     activeStartPage = clone(page);
     refreshStartPageShareControls(page);
@@ -3806,6 +3851,23 @@
       checkbox.value = tour.id;
       checkbox.setAttribute('aria-label','Tour '+tour.name+' auf dieser Startseite anzeigen');
       checkbox.checked = (page.tourIds || []).includes(tour.id);
+
+      const previewButton = node(
+        'button', undefined, 'ppi-startpage-tour-preview-button'
+      );
+
+      previewButton.type = 'button';
+      previewButton.title = '360°-Tour ansehen';
+      previewButton.setAttribute('aria-label',
+        '360°-Tour ansehen: ' + tour.name);
+      previewButton.draggable = false;
+
+      const previewIcon = node(
+        'span', '▶', 'ppi-startpage-tour-preview-icon'
+      );
+
+      previewIcon.setAttribute('aria-hidden', 'true');
+
       if (tour.images?.length) {
         const cover = tourCoverImage(tour);
         if (cover?.id) {
@@ -3817,13 +3879,16 @@
               node('span','🌐','ppi-overview-placeholder')
             );
           }, {once:true});
-          row.append(picture);
+          previewButton.append(picture);
         } else {
-          row.append(node('span','🌐','ppi-overview-placeholder'));
+          previewButton.append(node('span','🌐','ppi-overview-placeholder'));
         }
       } else {
-        row.append(node('span','🌐','ppi-overview-placeholder'));
+        previewButton.append(node('span','🌐','ppi-overview-placeholder'));
       }
+      previewButton.append(previewIcon);
+      row.append(previewButton);
+
       const info = node('span',undefined,'ppi-startpage-tour-info');
       info.append(node('strong',tour.name));
       info.append(node('small',tourShortDescription(tour) || 'Keine Beschreibung hinterlegt'));
@@ -3842,6 +3907,46 @@
       mover.append(grip,up,down);
       row.prepend(mover);
       row.append(info,checkbox);
+
+      const editButton = node(
+        'button', undefined, 'ppi-startpage-tour-edit-button'
+      );
+
+      editButton.type = 'button';
+      editButton.title = '360°-Tour bearbeiten';
+      editButton.setAttribute('aria-label',
+        '360°-Tour bearbeiten: ' + tour.name);
+
+      editButton.draggable = false;
+
+      const gear = document.createElementNS(
+        'http://www.w3.org/2000/svg', 'svg'
+      );
+
+      gear.setAttribute('viewBox', '0 0 24 24');
+      gear.setAttribute('width', '20');
+      gear.setAttribute('height', '20');
+      gear.setAttribute('fill', 'currentColor');
+      gear.setAttribute('aria-hidden', 'true');
+
+      const gearPath = document.createElementNS(
+        'http://www.w3.org/2000/svg', 'path'
+      );
+
+      gearPath.setAttribute('d',
+        'M19.43 12.98c.04-.32.07-.64.07-.98s-.03-.66-.08-.98l2.11-1.65a.5.5 0 0 0 .12-.64l-2-3.46a.5.5 0 0 0-.61-.22l-2.49 1a7.3 7.3 0 0 0-1.69-.98L14.5 2.42A.49.49 0 0 0 14 2h-4a.49.49 0 0 0-.49.42l-.38 2.65c-.61.24-1.17.57-1.69.98l-2.49-1a.49.49 0 0 0-.61.22l-2 3.46a.49.49 0 0 0 .12.64l2.11 1.65c-.05.32-.09.65-.09.98s.03.66.08.98l-2.11 1.65a.5.5 0 0 0-.12.64l2 3.46c.12.22.38.31.61.22l2.49-1c.52.4 1.08.73 1.69.98l.38 2.65c.04.24.24.42.49.42h4c.25 0 .46-.18.49-.42l.38-2.65c.61-.25 1.17-.57 1.69-.98l2.49 1c.23.09.49 0 .61-.22l2-3.46a.5.5 0 0 0-.12-.64l-2.11-1.65zM12 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z'
+      );
+
+      gear.append(gearPath);
+      editButton.append(gear);
+
+      editButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+        ppiStartPageOpenTourEditor(tour);
+      });
+
+      row.append(editButton);
       // Each start page binds one stable share ID, never a position or fallback.
       const binding = page.tourShareBindings?.[tour.id] || 'main';
       const controls = node('div',undefined,'ppi-startpage-link-controls');
@@ -3870,6 +3975,46 @@
         option.textContent='⚠ Bisheriger Link entfernt – Tour nicht verfügbar';select.append(option);
       }
       select.value=binding;
+
+      previewButton.addEventListener('click', event => {
+        event.preventDefault();
+        event.stopPropagation();
+
+        const binding = select.value;
+
+        const chosenLink = binding === 'main'
+          ? null
+          : (tour.shareLinks || []).find(
+              link => ('share:' + link.id) === binding
+            );
+
+        const token = binding === 'main'
+          ? tour.publicToken
+          : chosenLink?.token;
+
+        const activeLink = binding === 'main'
+          ? !!tour.publicToken
+          : !!chosenLink?.token && !chosenLink.disabled;
+
+        const expiry = binding === 'main'
+          ? tour.shareExpiresOn
+          : chosenLink?.expiresOn;
+
+        if (!token || !activeLink ||
+            ppiStartPageShareExpired(
+              expiry || '', tour.shareExpiryTimezone
+            )) {
+          notify('Für diese Tour ist kein gültiger ausgewählter Freigabelink verfügbar.', true);
+          return;
+        }
+
+        window.open(
+          tourPublicUrl({publicToken:token}),
+          '_blank',
+          'noopener,noreferrer'
+        );
+      });
+
       const status=node('small',undefined,'ppi-startpage-link-status');
       const updateLink = () => {
         const link=links.find(l=>l.value===select.value);
