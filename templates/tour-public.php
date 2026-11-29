@@ -46,6 +46,25 @@
           title="Autorotation ausschalten"
           aria-label="Autorotation ausschalten"
           aria-pressed="true"><span class="ppi-toolbar-glyph" aria-hidden="true">⟳</span></button>
+        <button type="button"
+          id="ppi-public-cast"
+          title="Auf TV übertragen"
+          aria-label="Auf TV übertragen"
+          aria-controls="ppi-public-cast-panel"
+          aria-expanded="false">
+          <svg viewBox="0 0 24 24"
+    width="22" height="22"
+    fill="none" stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+    <path d="M3 8V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7"/>
+    <path d="M3 11a8 8 0 0 1 8 8"/>
+    <path d="M3 15a4 4 0 0 1 4 4"/>
+    <circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/>
+</svg>
+        </button>
         <button type="button" id="ppi-public-fullscreen" title="Vollbild" aria-label="Vollbild umschalten"><span class="ppi-toolbar-glyph" aria-hidden="true">⛶</span></button>
       </div>
     </div>
@@ -69,6 +88,24 @@
         <button type="button" id="ppi-public-mobile-autorotate"
           aria-pressed="true">Autorotation: Ein</button>
         <button type="button" id="ppi-public-mobile-nav" aria-pressed="false">Menü anzeigen</button>
+        <button type="button"
+          id="ppi-public-mobile-cast"
+          aria-controls="ppi-public-cast-panel"
+          aria-expanded="false">
+          <svg viewBox="0 0 24 24"
+    width="22" height="22"
+    fill="none" stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+    <path d="M3 8V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7"/>
+    <path d="M3 11a8 8 0 0 1 8 8"/>
+    <path d="M3 15a4 4 0 0 1 4 4"/>
+    <circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/>
+</svg>
+          <span>Auf TV übertragen</span>
+        </button>
         <button type="button" id="ppi-public-mobile-fullscreen">⛶ Vollbild</button>
       </div>
     </div>
@@ -165,7 +202,7 @@
   #ppi-public-gyro .ppi-public-gyro-panel strong{display:block;width:100%;box-sizing:border-box;min-width:0;
     font:600 12px/1.35 system-ui,sans-serif;color:#fff;text-shadow:0 1px 3px #0009;
     padding:0 2px 2px;text-align:left;white-space:nowrap}
-  #ppi-public-gyro-switch,#ppi-public-mobile-autorotate,#ppi-public-mobile-nav,#ppi-public-mobile-fullscreen{border:1px solid rgba(255,255,255,.88)!important;background:rgba(8,18,28,.20)!important;
+  #ppi-public-gyro-switch,#ppi-public-mobile-autorotate,#ppi-public-mobile-nav,#ppi-public-mobile-fullscreen,#ppi-public-mobile-cast{border:1px solid rgba(255,255,255,.88)!important;background:rgba(8,18,28,.20)!important;
     border-radius:999px;color:#fff!important;padding:8px 10px;cursor:pointer;font:600 12px system-ui,sans-serif;
     touch-action:manipulation;white-space:nowrap;text-shadow:0 1px 3px #0009;
     width:100%;min-height:35px;box-sizing:border-box;display:flex;align-items:center;justify-content:center;text-align:center}
@@ -986,5 +1023,256 @@
   #ppi-public-tour.ppi-cursor-hidden * {
     cursor: none !important;
   }
+
+
+
+/* PPI TV CAST ASSISTANT V1 */
+
+#ppi-public-tour #ppi-public-cast svg {
+    display:block;
+    width:22px;
+    height:22px;
+    margin:auto;
+    pointer-events:none;
+}
+
+#ppi-public-tour #ppi-public-mobile-cast {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+}
+
+#ppi-public-tour #ppi-public-mobile-cast svg {
+    flex-shrink:0;
+    width:19px;
+    height:19px;
+    pointer-events:none;
+}
+
+#ppi-public-tour #ppi-public-cast-panel {
+
+    position:absolute;
+    z-index:90;
+
+    right:16px;
+    top:76px;
+
+    width:350px;
+    max-width:calc(100% - 24px);
+    max-height:calc(100% - 100px);
+
+    box-sizing:border-box;
+    overflow:auto;
+    overscroll-behavior:contain;
+
+    background:rgba(7,20,31,.78);
+    backdrop-filter:blur(10px);
+    -webkit-backdrop-filter:blur(10px);
+
+    border:1px solid #ffffff56;
+    border-radius:12px;
+
+    box-shadow:0 10px 28px rgba(0,0,0,.24);
+
+    padding:15px;
+    color:#fff;
+
+    font-family:inherit;
+    font-size:14px;
+    line-height:1.55;
+
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+
+    transform:translateY(-7px) scale(.97);
+    transform-origin:top right;
+
+    transition:
+        opacity .20s ease,
+        transform .20s ease,
+        visibility 0s linear .20s;
+}
+
+#ppi-public-tour #ppi-public-cast-panel.ppi-cast-open {
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+
+    transform:translateY(0) scale(1);
+
+    transition:
+        opacity .20s ease,
+        transform .20s ease,
+        visibility 0s;
+}
+
+#ppi-public-tour .ppi-cast-heading {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+
+    padding-bottom:10px;
+    margin-bottom:12px;
+
+    border-bottom:1px solid rgba(255,255,255,.18);
+}
+
+#ppi-public-tour .ppi-cast-heading strong {
+    color:inherit;
+    font-size:16px;
+    font-weight:650;
+}
+
+#ppi-public-tour .ppi-cast-close {
+
+    display:grid;
+    place-items:center;
+
+    width:30px;
+    height:30px;
+    min-width:30px;
+    min-height:30px;
+
+    padding:0;
+    margin:0;
+
+    background:transparent!important;
+    color:inherit!important;
+    border:1px solid transparent!important;
+    border-radius:8px;
+
+    font-size:22px;
+    line-height:1;
+
+    cursor:pointer;
+}
+
+#ppi-public-tour .ppi-cast-close:hover,
+#ppi-public-tour .ppi-cast-close:focus-visible {
+    background:rgba(255,255,255,.14)!important;
+    border-color:rgba(255,255,255,.24)!important;
+}
+
+#ppi-public-tour .ppi-cast-platform {
+    font-size:12px;
+    opacity:.76;
+    margin-bottom:10px;
+}
+
+#ppi-public-tour .ppi-cast-steps {
+    margin:8px 0 15px;
+    padding-left:20px;
+}
+
+#ppi-public-tour .ppi-cast-steps li {
+    padding:3px 0;
+    color:inherit;
+}
+
+#ppi-public-tour .ppi-cast-shortcut {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    padding:10px 0;
+}
+
+#ppi-public-tour .ppi-cast-shortcut kbd {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    min-width:34px;
+    padding:7px 12px;
+
+    color:inherit;
+    background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.34);
+    border-radius:7px;
+
+    box-shadow:0 2px 6px rgba(0,0,0,.19);
+
+    font:inherit;
+    font-weight:650;
+}
+
+#ppi-public-tour .ppi-cast-device-label {
+    display:block;
+    font-size:12px;
+    margin-bottom:5px;
+    opacity:.8;
+}
+
+#ppi-public-tour #ppi-cast-device-select {
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+
+    color:#fff!important;
+    background:rgba(255,255,255,.10)!important;
+
+    border:1px solid rgba(255,255,255,.25)!important;
+    border-radius:8px;
+
+    padding:8px 10px;
+    margin:0;
+
+    font:inherit;
+    cursor:pointer;
+}
+
+#ppi-public-tour #ppi-cast-device-select:hover {
+    background:rgba(255,255,255,.16)!important;
+}
+
+#ppi-public-tour #ppi-cast-device-select option {
+    color:#fff;
+    background:#142b43;
+}
+
+#ppi-public-tour .ppi-cast-note {
+    font-size:11px;
+    opacity:.72;
+    margin:12px 0 0;
+}
+
+/* Mauszeiger bei geöffnetem Assistenten sichtbar halten. */
+
+#ppi-public-tour.ppi-cursor-hidden.ppi-cast-active,
+#ppi-public-tour.ppi-cursor-hidden.ppi-cast-active * {
+    cursor:auto!important;
+}
+
+#ppi-public-tour.ppi-cursor-hidden.ppi-cast-active button,
+#ppi-public-tour.ppi-cursor-hidden.ppi-cast-active select {
+    cursor:pointer!important;
+}
+
+/* Mobile und kleine Fenster. */
+
+@media screen and (max-width:600px) {
+
+    #ppi-public-tour #ppi-public-cast-panel {
+        width:calc(100% - 24px);
+        max-width:350px;
+        right:12px;
+        padding:13px;
+        font-size:13px;
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    #ppi-public-tour #ppi-public-cast-panel,
+    #ppi-public-tour #ppi-public-cast-panel.ppi-cast-open {
+        transition:none!important;
+        transform:none!important;
+    }
+}
+
+/* END PPI TV CAST ASSISTANT V1 */
 
 </style>

@@ -1126,3 +1126,428 @@
   },{once:true});
   start();
 })();
+
+
+/* PPI TV CAST ASSISTANT V1 */
+
+;(() => {
+    'use strict';
+
+    function initCastAssistant() {
+
+        const root = document.getElementById('ppi-public-tour');
+
+        if (!root || root.dataset.ppiCastInitialized) return;
+
+        const desktop = document.getElementById('ppi-public-cast');
+        const mobile = document.getElementById('ppi-public-mobile-cast');
+
+        if (!desktop || !mobile) return;
+
+        root.dataset.ppiCastInitialized = '1';
+
+        const triggers = [desktop, mobile];
+
+        function detectPlatform() {
+
+            const ua = navigator.userAgent || '';
+            const platform = navigator.userAgentData?.platform
+                || navigator.platform
+                || '';
+
+            if (/Android/i.test(ua)) {
+                if (/SamsungBrowser|SM-[A-Z0-9]/i.test(ua)) {
+                    return 'samsung';
+                }
+                return 'android';
+            }
+
+            if (/iPhone|iPad|iPod/i.test(ua) ||
+                (/Mac/i.test(platform) &&
+                 navigator.maxTouchPoints > 1)) {
+                return 'ios';
+            }
+
+            if (/Windows|Win32|Win64/i.test(platform + ' ' + ua)) {
+                return 'windows';
+            }
+
+            if (/Mac/i.test(platform + ' ' + ua)) {
+                return 'mac';
+            }
+
+            return 'other';
+        }
+
+        const devices = {
+
+            windows: {
+                name: 'Windows · Miracast',
+                label: 'Windows',
+                steps: [
+                    'Drücke die unten angezeigte Tastenkombination.',
+                    'Wähle deinen Fernseher aus.',
+                    'Bestätige gegebenenfalls die Verbindung am TV.'
+                ],
+                shortcut: true
+            },
+
+            mac: {
+                name: 'macOS · Apple AirPlay',
+                label: 'Apple Mac',
+                steps: [
+                    'Öffne das Kontrollzentrum in der Menüleiste.',
+                    'Wähle Bildschirmsynchronisierung.',
+                    'Wähle deinen AirPlay-kompatiblen Fernseher.'
+                ]
+            },
+
+            ios: {
+                name: 'iPhone / iPad · Apple AirPlay',
+                label: 'Apple iPhone / iPad',
+                steps: [
+                    'Öffne das Kontrollzentrum.',
+                    'Tippe auf Bildschirmsynchronisierung.',
+                    'Wähle deinen AirPlay-kompatiblen Fernseher.'
+                ]
+            },
+
+            samsung: {
+                name: 'Samsung · Smart View',
+                label: 'Samsung Android',
+                steps: [
+                    'Öffne die vollständigen Schnelleinstellungen.',
+                    'Tippe auf Smart View.',
+                    'Wähle deinen kompatiblen Fernseher aus.'
+                ]
+            },
+
+            android: {
+                name: 'Android · Bildschirmübertragung',
+                label: 'Android',
+                steps: [
+                    'Öffne die Schnelleinstellungen.',
+                    'Wähle Cast oder Bildschirm übertragen.',
+                    'Alternativ nutze Google Home bei kompatiblen Empfängern.'
+                ]
+            },
+
+            other: {
+                name: 'Bildschirmübertragung',
+                label: 'Anderes Gerät',
+                steps: [
+                    'Öffne die Bildschirmübertragung deines Betriebssystems.',
+                    'Wähle einen kompatiblen Fernseher aus.',
+                    'Bei unterstützten Desktop-Browsern kannst du auch das Browsermenü prüfen.'
+                ]
+            }
+        };
+
+        function create(tag, className, text) {
+
+            const element = document.createElement(tag);
+
+            if (className) element.className = className;
+
+            if (text !== undefined) element.textContent = text;
+
+            return element;
+        }
+
+        const panel = create('section');
+
+        panel.id = 'ppi-public-cast-panel';
+
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'false');
+        panel.setAttribute('aria-labelledby', 'ppi-cast-title');
+        panel.setAttribute('aria-hidden', 'true');
+        panel.inert = true;
+
+        const header = create('div', 'ppi-cast-heading');
+
+        const title = create(
+            'strong', '', 'Auf TV übertragen'
+        );
+
+        title.id = 'ppi-cast-title';
+
+        const close = create(
+            'button', 'ppi-cast-close', '×'
+        );
+
+        close.type = 'button';
+        close.title = 'Schließen';
+        close.setAttribute('aria-label', 'Schließen');
+
+        header.append(title, close);
+
+        const platformLabel = create(
+            'div', 'ppi-cast-platform'
+        );
+
+        const shortcut = create(
+            'div', 'ppi-cast-shortcut'
+        );
+
+        shortcut.append(
+            create('kbd', '', '⊞ Win'),
+            create('span', '', '+'),
+            create('kbd', '', 'K')
+        );
+
+        const steps = create('ol', 'ppi-cast-steps');
+
+        const label = create(
+            'label',
+            'ppi-cast-device-label',
+            'Gerät auswählen'
+        );
+
+        label.htmlFor = 'ppi-cast-device-select';
+
+        const select = create('select');
+
+        select.id = 'ppi-cast-device-select';
+
+        Object.entries(devices).forEach(([key, value]) => {
+
+            const option = create(
+                'option', '', value.label
+            );
+
+            option.value = key;
+
+            select.append(option);
+        });
+
+        const note = create(
+            'p',
+            'ppi-cast-note',
+            'Die Verbindung wird über dein Betriebssystem hergestellt. Ein kompatibler Fernseher oder Empfänger ist erforderlich.'
+        );
+
+        panel.append(
+            header,
+            platformLabel,
+            shortcut,
+            steps,
+            label,
+            select,
+            note
+        );
+
+        root.append(panel);
+
+        let opened = false;
+        let activeTrigger = null;
+
+        function updateDevice() {
+
+            const device = devices[select.value]
+                || devices.other;
+
+            platformLabel.textContent = device.name;
+
+            shortcut.style.display =
+                device.shortcut ? 'flex' : 'none';
+
+            steps.replaceChildren();
+
+            device.steps.forEach(step => {
+                steps.append(create('li', '', step));
+            });
+        }
+
+        select.value = detectPlatform();
+
+        updateDevice();
+
+        select.addEventListener('change', updateDevice);
+
+        function positionPanel() {
+
+            if (!opened) return;
+
+            const rootRect = root.getBoundingClientRect();
+
+            const desktopVisible =
+                desktop.getClientRects().length > 0;
+
+            const anchor = desktopVisible
+                ? desktop
+                : activeTrigger;
+
+            const rect = anchor?.getBoundingClientRect();
+
+            const desiredTop = rect && rect.height
+                ? rect.bottom - rootRect.top + 10
+                : 76;
+
+            const availableHeight = root.clientHeight;
+
+            const maximumTop = Math.max(
+                12,
+                availableHeight - panel.offsetHeight - 12
+            );
+
+            panel.style.top = Math.max(
+                12,
+                Math.min(desiredTop, maximumTop)
+            ) + 'px';
+
+            panel.style.maxHeight =
+                Math.max(0, availableHeight - 24) + 'px';
+
+            if (desktopVisible) {
+
+                const right = rootRect.right
+                    - desktop.getBoundingClientRect().right;
+
+                panel.style.right =
+                    Math.max(12, right) + 'px';
+
+            } else {
+
+                panel.style.right = '12px';
+            }
+        }
+
+        function openPanel(trigger) {
+
+            opened = true;
+            activeTrigger = trigger;
+
+            panel.inert = false;
+
+            panel.setAttribute('aria-hidden', 'false');
+            panel.classList.add('ppi-cast-open');
+
+            root.classList.add('ppi-cast-active');
+            root.classList.remove('ppi-cursor-hidden');
+
+            triggers.forEach(button => {
+                button.setAttribute('aria-expanded', 'true');
+            });
+
+            positionPanel();
+
+            close.focus({preventScroll:true});
+        }
+
+        function closePanel(restoreFocus = false) {
+
+            if (!opened) return;
+
+            opened = false;
+
+            if (restoreFocus && activeTrigger?.getClientRects().length) {
+                activeTrigger.focus({preventScroll:true});
+            } else if (panel.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+
+            panel.classList.remove('ppi-cast-open');
+            panel.setAttribute('aria-hidden', 'true');
+            panel.inert = true;
+
+            root.classList.remove('ppi-cast-active');
+
+            triggers.forEach(button => {
+                button.setAttribute('aria-expanded', 'false');
+            });
+        }
+
+        triggers.forEach(button => {
+
+            button.addEventListener('click', event => {
+
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (opened) {
+                    closePanel(true);
+                } else {
+                    openPanel(button);
+                }
+            });
+        });
+
+        close.addEventListener('click', event => {
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            closePanel(true);
+        });
+
+        // Interaktion im Overlay darf das Panorama nicht bewegen.
+
+        [
+            'pointerdown',
+            'pointermove',
+            'pointerup',
+            'touchstart',
+            'touchmove',
+            'touchend',
+            'wheel',
+            'click',
+            'dblclick',
+            'keydown',
+            'keyup'
+        ].forEach(type => {
+
+            panel.addEventListener(type, event => {
+                event.stopPropagation();
+            });
+        });
+
+        document.addEventListener('pointerdown', event => {
+
+            if (!opened) return;
+
+            if (panel.contains(event.target)) return;
+
+            if (triggers.some(
+                button => button.contains(event.target)
+            )) return;
+
+            closePanel();
+
+        }, true);
+
+        document.addEventListener('keydown', event => {
+
+            if (!opened || event.key !== 'Escape') return;
+
+            event.preventDefault();
+            event.stopImmediatePropagation();
+
+            closePanel(true);
+
+        }, true);
+
+        window.addEventListener('resize', positionPanel);
+
+        document.addEventListener(
+            'fullscreenchange',
+            positionPanel
+        );
+    }
+
+    if (document.readyState === 'loading') {
+
+        document.addEventListener(
+            'DOMContentLoaded',
+            initCastAssistant,
+            {once:true}
+        );
+
+    } else {
+
+        initCastAssistant();
+    }
+
+})();
+
+/* END PPI TV CAST ASSISTANT V1 */
