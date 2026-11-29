@@ -1694,4 +1694,333 @@
 
 /* END PPI MOBILE VERTICAL TOOLBAR V2 */
 
+
+
+/* PPI DYNAMIC AUTOROTATION V1 */
+
+#ppi-public-tour #ppi-public-autorotate,
+#ppi-public-tour #ppi-public-mobile-autorotate {
+    position:relative!important;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+}
+
+#ppi-public-tour #ppi-public-autorotate::after,
+#ppi-public-tour #ppi-public-mobile-autorotate::after {
+    content:"";
+    position:absolute;
+    right:3px;
+    bottom:3px;
+    width:0;
+    height:0;
+    border-left:3px solid transparent;
+    border-right:3px solid transparent;
+    border-top:4px solid currentColor;
+    opacity:.8;
+    pointer-events:none;
+}
+
+#ppi-public-tour #ppi-public-auto-settings {
+    position:absolute;
+    z-index:91;
+    right:16px;
+    top:76px;
+    width:350px;
+    max-width:calc(100% - 24px);
+    max-height:calc(100% - 100px);
+    box-sizing:border-box;
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    background:rgba(7,20,31,.35);
+    backdrop-filter:blur(9px);
+    -webkit-backdrop-filter:blur(9px);
+    border:1px solid #ffffff3b;
+    border-radius:13px;
+    box-shadow:0 4px 14px rgba(0,0,0,.24);
+    padding:15px;
+    color:#fff;
+    font:14px/1.4 system-ui,sans-serif;
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+    transform:translateY(-8px) scale(.97);
+    transform-origin:top right;
+    transition:opacity .25s ease,transform .25s ease,
+               visibility 0s linear .25s;
+}
+
+#ppi-public-tour #ppi-public-auto-settings.ppi-auto-open {
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+    transform:translateY(0) scale(1);
+    transition:opacity .25s ease,transform .25s ease,visibility 0s;
+}
+
+#ppi-public-tour #ppi-public-auto-settings * {
+    box-sizing:border-box;
+}
+
+#ppi-public-tour .ppi-auto-heading {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding-bottom:9px;
+    margin-bottom:12px;
+    border-bottom:1px solid #ffffff30;
+}
+
+#ppi-public-tour .ppi-auto-heading strong {
+    color:inherit;
+    font-size:16px;
+    font-weight:650;
+}
+
+#ppi-public-tour .ppi-auto-close {
+    display:grid!important;
+    place-items:center;
+    width:30px!important;
+    min-width:30px!important;
+    height:30px!important;
+    min-height:30px!important;
+    padding:0!important;
+    margin:0!important;
+    color:#fff!important;
+    background:transparent!important;
+    border:0!important;
+    border-radius:8px;
+    font-size:24px;
+    cursor:pointer;
+}
+
+#ppi-public-tour .ppi-auto-close:hover {
+    background:#ffffff2c!important;
+}
+
+#ppi-public-tour .ppi-auto-section {
+    margin-top:12px;
+    padding-top:12px;
+    border-top:1px solid #ffffff30;
+}
+
+#ppi-public-tour .ppi-auto-section strong {
+    font-weight:650;
+    color:inherit;
+}
+
+#ppi-public-tour .ppi-auto-switch-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    color:inherit;
+}
+
+#ppi-public-tour #ppi-auto-mode {
+    display:block;
+    width:100%;
+    max-width:100%;
+    margin:7px 0 0;
+    padding:7px 9px;
+    border:1px solid #ffffff40!important;
+    background:#ffffff18!important;
+    border-radius:8px;
+    color:#fff!important;
+    font:inherit;
+}
+
+#ppi-public-tour #ppi-auto-mode option {
+    background:#142b43;
+    color:#fff;
+}
+
+#ppi-public-tour .ppi-auto-range {
+    margin-top:12px;
+}
+
+#ppi-public-tour .ppi-auto-range-label {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    color:inherit;
+    font-size:13px;
+}
+
+#ppi-public-tour .ppi-auto-range-label output {
+    color:#fff;
+    font-weight:650;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="range"] {
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    height:22px!important;
+    min-height:22px!important;
+    padding:0!important;
+    margin:3px 0 0!important;
+    border:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    cursor:pointer;
+    touch-action:pan-y;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="range"]::-webkit-slider-runnable-track {
+    height:4px;
+    border-radius:99px;
+    background:linear-gradient(to right,
+      #ffffffd9 0%,
+      #ffffffd9 var(--ppi-range-progress,50%),
+      #ffffff40 var(--ppi-range-progress,50%),
+      #ffffff40 100%);
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="range"]::-webkit-slider-thumb {
+    appearance:none;
+    -webkit-appearance:none;
+    width:16px;
+    height:16px;
+    margin-top:-6px;
+    border-radius:50%;
+    border:0;
+    background:#fff;
+    box-shadow:0 2px 6px #0005;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="range"]::-moz-range-track {
+    height:4px;
+    border-radius:99px;
+    background:#ffffff40;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="range"]::-moz-range-progress {
+    height:4px;
+    border-radius:99px;
+    background:#ffffffd9;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="range"]::-moz-range-thumb {
+    width:16px;
+    height:16px;
+    background:#fff;
+    border:0;
+    border-radius:50%;
+    box-shadow:0 2px 6px #0005;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="checkbox"] {
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    position:relative;
+    flex:0 0 36px;
+    width:36px!important;
+    height:20px!important;
+    min-height:20px!important;
+    padding:0!important;
+    margin:0!important;
+    border:1px solid #ffffff66!important;
+    border-radius:99px!important;
+    background:#ffffff20!important;
+    cursor:pointer;
+    transition:background .2s ease;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="checkbox"]::before {
+    content:"";
+    position:absolute;
+    top:2px;
+    left:2px;
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background:#fff;
+    transition:transform .2s ease;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="checkbox"]:checked {
+    background:#ffffff70!important;
+}
+
+#ppi-public-tour #ppi-public-auto-settings input[type="checkbox"]:checked::before {
+    transform:translateX(16px);
+}
+
+#ppi-public-tour .ppi-auto-reset {
+    display:block;
+    width:100%;
+    margin:0;
+    padding:9px;
+    font:inherit;
+    font-size:12px;
+    color:#fff!important;
+    background:#ffffff15!important;
+    border:1px solid #ffffff40!important;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+#ppi-public-tour .ppi-auto-reset:hover {
+    background:#ffffff2c!important;
+}
+
+#ppi-public-tour .ppi-auto-note {
+    margin:9px 0 0;
+    color:inherit;
+    font-size:11px;
+    opacity:.8;
+    text-align:center;
+}
+
+#ppi-public-tour #ppi-public-auto-settings [hidden] {
+    display:none!important;
+}
+
+#ppi-public-tour.ppi-auto-settings-active.ppi-cursor-hidden,
+#ppi-public-tour.ppi-auto-settings-active.ppi-cursor-hidden * {
+    cursor:auto!important;
+}
+
+#ppi-public-tour.ppi-auto-settings-active.ppi-cursor-hidden button,
+#ppi-public-tour.ppi-auto-settings-active.ppi-cursor-hidden input,
+#ppi-public-tour.ppi-auto-settings-active.ppi-cursor-hidden select {
+    cursor:pointer!important;
+}
+
+@media(pointer:coarse), (max-width:650px) {
+    #ppi-public-tour #ppi-public-auto-settings {
+        top:50%!important;
+        left:50%!important;
+        right:auto!important;
+        bottom:auto!important;
+        width:min(350px,calc(100% - 32px));
+        max-width:calc(100% - 32px);
+        max-height:calc(100% - 32px)!important;
+        padding:14px;
+        transform:translate(-50%,-50%) scale(.96);
+        transform-origin:center;
+    }
+
+    #ppi-public-tour #ppi-public-auto-settings.ppi-auto-open {
+        transform:translate(-50%,-50%) scale(1);
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-public-tour #ppi-public-auto-settings,
+    #ppi-public-tour #ppi-public-auto-settings * {
+        transition:none!important;
+    }
+}
+
+/* END PPI DYNAMIC AUTOROTATION V1 */
+
 </style>

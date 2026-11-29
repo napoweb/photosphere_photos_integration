@@ -501,6 +501,13 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(image.complete) queueMicrotask(()=>image.onerror?.());
   return {
     getView(){return {yaw,pitch,fov};},
+    getZoomLimits(){return {min:MIN_FOV,max:MAX_FOV};},
+    adjustCamera(deltaYaw=0,deltaPitch=0,deltaFov=0){
+      yaw+=Number.isFinite(deltaYaw)?deltaYaw:0;
+      pitch=cap(pitch+(Number.isFinite(deltaPitch)?deltaPitch:0),-1.54,1.54);
+      fov=cap(fov+(Number.isFinite(deltaFov)?deltaFov:0),MIN_FOV,MAX_FOV);
+      redraw();
+    },
     adjustView(deltaYaw=0,deltaPitch=0){yaw+=deltaYaw;pitch=cap(pitch+deltaPitch,-1.54,1.54);redraw();},
     zoomBy(delta){fov=cap(fov+delta,MIN_FOV,MAX_FOV);redraw();},
     setPending(point){pending=point;redraw();},
