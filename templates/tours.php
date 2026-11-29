@@ -4649,9 +4649,26 @@ label > input[type="checkbox"] {
 
 /* PPI STARTPAGE TOUR QUICK ACTIONS V1 */
 
+/* PPI STARTPAGE TOUR TEXT SPACING 25PX */
+
 #ppi-tours-app .ppi-startpage-tour-option
 > .ppi-startpage-tour-info {
-    padding-right:34px!important;
+    box-sizing:border-box!important;
+    width:100%!important;
+    max-width:100%!important;
+    min-width:0!important;
+    padding-right:25px!important;
+    overflow:hidden!important;
+}
+
+#ppi-tours-app .ppi-startpage-tour-option
+> .ppi-startpage-tour-info strong,
+#ppi-tours-app .ppi-startpage-tour-option
+> .ppi-startpage-tour-info small {
+    max-width:100%!important;
+    overflow:hidden!important;
+    overflow-wrap:anywhere!important;
+    box-sizing:border-box!important;
 }
 
 /* Zahnrad unter dem Auswahlhaken. */
