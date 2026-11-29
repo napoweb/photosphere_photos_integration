@@ -40,8 +40,8 @@
     <div class="ppi-public-overlay ppi-public-top" id="ppi-public-topbar">
       <div class="ppi-public-tourname"><span class="ppi-tour-icon" aria-hidden="true">◎</span><span id="ppi-public-title">360°-Tour</span></div>
       <div class="ppi-public-toolbar">
-        <button type="button" id="ppi-public-nav-toggle" title="Panorama-Übersicht" aria-label="Panorama-Übersicht ein- und ausblenden" aria-pressed="false"><span class="ppi-toolbar-glyph" aria-hidden="true">▦</span></button>
         <button type="button" id="ppi-public-help" title="Bedienung" aria-label="Bedienhinweise anzeigen"><span class="ppi-toolbar-glyph" aria-hidden="true">?</span></button>
+        <button type="button" id="ppi-public-nav-toggle" title="Panorama-Übersicht" aria-label="Panorama-Übersicht ein- und ausblenden" aria-pressed="false"><span class="ppi-toolbar-glyph" aria-hidden="true">▦</span></button>
         <button type="button" id="ppi-public-autorotate"
           title="Autorotation ausschalten"
           aria-label="Autorotation ausschalten"
