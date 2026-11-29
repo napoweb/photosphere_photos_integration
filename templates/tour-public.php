@@ -104,7 +104,7 @@
     <path d="M3 15a4 4 0 0 1 4 4"/>
     <circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/>
 </svg>
-          <span>Auf TV übertragen</span>
+          <span>TV verbinden</span>
         </button>
         <button type="button" id="ppi-public-mobile-fullscreen">⛶ Vollbild</button>
       </div>
