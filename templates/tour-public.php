@@ -1066,12 +1066,12 @@
     overflow:auto;
     overscroll-behavior:contain;
 
-    background:rgba(7,20,31,.78);
-    backdrop-filter:blur(10px);
-    -webkit-backdrop-filter:blur(10px);
+    background:rgba(7,20,31,.47);
+    backdrop-filter:blur(9px);
+    -webkit-backdrop-filter:blur(9px);
 
-    border:1px solid #ffffff56;
-    border-radius:12px;
+    border:1px solid #ffffff3b;
+    border-radius:13px;
 
     box-shadow:0 10px 28px rgba(0,0,0,.24);
 
@@ -1272,6 +1272,51 @@
         transform:none!important;
     }
 }
+
+
+
+/* PPI TV CAST DESIGN V2 */
+
+/* Mobil: Fenster mittig im Viewer positionieren.
+   Important overrides the dynamic desktop positioning. */
+
+@media screen and (max-width:900px),
+       (pointer:coarse) {
+
+    #ppi-public-tour #ppi-public-cast-panel {
+
+        top:50%!important;
+        left:50%!important;
+        right:auto!important;
+        bottom:auto!important;
+
+        width:min(350px,calc(100% - 32px))!important;
+        max-width:calc(100% - 32px)!important;
+        max-height:calc(100% - 32px)!important;
+
+        transform:translate(-50%,-50%) scale(.96);
+        transform-origin:center center;
+
+        padding:15px;
+    }
+
+    #ppi-public-tour #ppi-public-cast-panel.ppi-cast-open {
+        transform:translate(-50%,-50%) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion:reduce) and (max-width:900px),
+       (prefers-reduced-motion:reduce) and (pointer:coarse) {
+
+    #ppi-public-tour #ppi-public-cast-panel,
+    #ppi-public-tour #ppi-public-cast-panel.ppi-cast-open {
+
+        transition:none!important;
+        transform:translate(-50%,-50%)!important;
+    }
+}
+
+/* END PPI TV CAST DESIGN V2 */
 
 /* END PPI TV CAST ASSISTANT V1 */
 
