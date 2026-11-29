@@ -102,7 +102,7 @@
   // PPI DYNAMIC AUTOROTATION V1
   const autoDefaults=Object.freeze({
     mode:'dynamic',
-    speed:1.6,
+    speed:mobile()?3.3:2,
     up:5,
     down:10,
     pitchCycle:60,
@@ -119,6 +119,99 @@
   let autoSettingsPanel=null;
   let autoSettingsTrigger=null;
   let autoPanelOpen=false;
+
+  // PPI MOBILE TOOLBAR V5
+  // PPI DYNAMIC AUTOROTATION V1.2
+
+  const toolbarIdleDelay=5000;
+
+  let mobileToolbarIdleTimer=0;
+  let autoSettingsIdleTimer=0;
+
+  const toolbarPointers=new Set();
+  const autoSettingsPointers=new Set();
+
+  let autoSelectBusy=false;
+
+  function clearMobileToolbarIdle(){
+    clearTimeout(mobileToolbarIdleTimer);
+    mobileToolbarIdleTimer=0;
+  }
+
+  function clearAutoSettingsIdle(){
+    clearTimeout(autoSettingsIdleTimer);
+    autoSettingsIdleTimer=0;
+  }
+
+  function castAssistantOpen(){
+
+    const triggers=[
+      byId('ppi-public-cast'),
+      byId('ppi-public-mobile-cast')
+    ];
+
+    return triggers.some(
+      button=>button?.getAttribute('aria-expanded')==='true'
+    );
+  }
+
+  function scheduleMobileToolbarIdle(){
+
+    clearMobileToolbarIdle();
+
+    if(!mobile())return;
+    if(shell.hidden)return;
+    if(shell.dataset.open!=='true')return;
+
+    if(autoPanelOpen || castAssistantOpen() ||
+       toolbarPointers.size)return;
+
+    mobileToolbarIdleTimer=setTimeout(()=>{
+
+      mobileToolbarIdleTimer=0;
+
+      if(!mobile() || shell.hidden)return;
+      if(shell.dataset.open!=='true')return;
+
+      if(autoPanelOpen || castAssistantOpen() ||
+         toolbarPointers.size)return;
+
+      setGyroPanelOpen(false);
+
+    },toolbarIdleDelay);
+  }
+
+  function scheduleAutoSettingsIdle(){
+
+    clearAutoSettingsIdle();
+
+    if(!autoPanelOpen)return;
+    if(autoSettingsPointers.size || autoSelectBusy)return;
+
+    autoSettingsIdleTimer=setTimeout(()=>{
+
+      autoSettingsIdleTimer=0;
+
+      if(!autoPanelOpen)return;
+      if(autoSettingsPointers.size || autoSelectBusy)return;
+
+      closeAutoSettings(false);
+
+      if(mobile()){
+        setGyroPanelOpen(false);
+      }
+
+    },toolbarIdleDelay);
+  }
+
+  function resetViewerIdleTimers(){
+
+    scheduleMobileToolbarIdle();
+    scheduleAutoSettingsIdle();
+  }
+
+  // END PPI MOBILE TOOLBAR V5
+
   const autoDelay=2000;
   const autoRampDuration=4000;
   const manualPointers=new Set();
@@ -330,6 +423,48 @@
 
     autoSettingsPanel=panel;
 
+    panel.addEventListener('pointerdown',event=>{
+
+      autoSettingsPointers.add(event.pointerId);
+
+      clearAutoSettingsIdle();
+
+    },true);
+
+    function releaseSettingsPointer(event){
+
+      if(autoSettingsPointers.delete(event.pointerId)){
+        scheduleAutoSettingsIdle();
+      }
+    }
+
+    window.addEventListener(
+      'pointerup',releaseSettingsPointer,true
+    );
+
+    window.addEventListener(
+      'pointercancel',releaseSettingsPointer,true
+    );
+
+    [
+      'input','change','click','keydown',
+      'keyup','wheel','scroll'
+    ].forEach(type=>{
+
+      panel.addEventListener(type,()=>{
+        scheduleAutoSettingsIdle();
+      },{capture:true,passive:true});
+
+    });
+
+    panel.addEventListener('focusin',()=>{
+      scheduleAutoSettingsIdle();
+    });
+
+    panel.addEventListener('focusout',()=>{
+      scheduleAutoSettingsIdle();
+    });
+
     const ranges=[
       ['speed','Drehgeschwindigkeit',.5,5,.1,'°/s'],
       ['up','Neigung nach oben',0,45,1,'°'],
@@ -391,6 +526,42 @@
 
     const active=panel.querySelector('[data-auto-active]');
     const mode=panel.querySelector('#ppi-auto-mode');
+
+    function holdAutoSelect(){
+
+      autoSelectBusy=true;
+
+      clearAutoSettingsIdle();
+    }
+
+    function releaseAutoSelect(){
+
+      autoSelectBusy=false;
+
+      scheduleAutoSettingsIdle();
+    }
+
+    mode.addEventListener('pointerdown',holdAutoSelect);
+
+    mode.addEventListener('focus',holdAutoSelect);
+
+    mode.addEventListener('change',releaseAutoSelect);
+
+    mode.addEventListener('blur',releaseAutoSelect);
+
+    mode.addEventListener('keydown',event=>{
+
+      if(event.key==='Escape' || event.key==='Enter'){
+        releaseAutoSelect();
+      }else if(
+        event.key===' ' ||
+        event.key==='ArrowDown' ||
+        event.key==='ArrowUp'
+      ){
+        holdAutoSelect();
+      }
+
+    });
     const zoom=panel.querySelector('[data-auto-zoom]');
 
     function refresh(){
@@ -489,6 +660,13 @@
     autoSettingsTrigger=trigger;
     autoPanelOpen=true;
 
+    clearMobileToolbarIdle();
+
+    autoSettingsPointers.clear();
+    autoSelectBusy=false;
+
+    scheduleAutoSettingsIdle();
+
     cancelMobileIntro();
 
     const castPanel=byId('ppi-public-cast-panel');
@@ -517,6 +695,12 @@
     if(!autoPanelOpen || !autoSettingsPanel)return;
 
     autoPanelOpen=false;
+
+    clearAutoSettingsIdle();
+
+    autoSettingsPointers.clear();
+    autoSelectBusy=false;
+
     autoSettingsPanel.classList.remove('ppi-auto-open');
 
     if(restoreFocus && autoSettingsTrigger?.getClientRects().length){
@@ -527,6 +711,8 @@
 
     autoSettingsPanel.inert=true;
     root.classList.remove('ppi-auto-settings-active');
+
+    scheduleMobileToolbarIdle();
 
     [autoButton,autoMobileButton].forEach(button=>{
       button.setAttribute('aria-expanded','false');
@@ -617,6 +803,70 @@
   bindAutoControl(autoButton,false);
   bindAutoControl(autoMobileButton,true);
 
+  // The casting assistant changes aria-expanded
+  // when its panel is opened or closed.
+
+  const toolbarCastObserver=new MutationObserver(()=>{
+
+    if(castAssistantOpen()){
+
+      clearMobileToolbarIdle();
+
+    }else{
+
+      scheduleMobileToolbarIdle();
+
+    }
+  });
+
+  [
+    byId('ppi-public-cast'),
+    byId('ppi-public-mobile-cast')
+
+  ].filter(Boolean).forEach(button=>{
+
+    toolbarCastObserver.observe(button,{
+      attributes:true,
+      attributeFilter:['aria-expanded']
+    });
+
+  });
+
+  window.addEventListener('blur',()=>{
+
+    toolbarPointers.clear();
+    autoSettingsPointers.clear();
+
+    clearMobileToolbarIdle();
+    clearAutoSettingsIdle();
+
+  });
+
+  window.addEventListener('focus',()=>{
+
+    resetViewerIdleTimers();
+
+  });
+
+  document.addEventListener('visibilitychange',()=>{
+
+    if(document.hidden){
+
+      clearMobileToolbarIdle();
+      clearAutoSettingsIdle();
+
+      toolbarPointers.clear();
+      autoSettingsPointers.clear();
+
+    }else{
+
+      resetViewerIdleTimers();
+
+    }
+
+  });
+
+
   document.addEventListener('pointerdown',event=>{
     if(!autoPanelOpen)return;
     if(autoSettingsPanel.contains(event.target))return;
@@ -693,11 +943,16 @@
     gyroHintAnimation?.cancel();gyroHintAnimation=null;
   }
   function setGyroPanelOpen(open){
+
+    clearMobileToolbarIdle();
+    toolbarPointers.clear();
     cancelMobileIntro();
     stopGyroHint();
     shell.dataset.open=String(Boolean(open));
     gyroGrip.setAttribute('aria-expanded',String(Boolean(open)));
     gyroGrip.setAttribute('aria-label',open?'Gyroskop-Steuerung schließen':'Gyroskop-Steuerung öffnen');
+
+    if(open)scheduleMobileToolbarIdle();
   }
   // PPI MOBILE VERTICAL TOOLBAR V3
   // Show the mobile toolbar and title once at tour start.
@@ -728,6 +983,48 @@
   shell.addEventListener('pointerdown',cancelMobileIntro,true);
   shell.addEventListener('keydown',cancelMobileIntro,true);
   shell.addEventListener('click',cancelMobileIntro,true);
+
+  // Track active interaction with the mobile toolbar.
+
+  shell.addEventListener('pointerdown',event=>{
+
+    toolbarPointers.add(event.pointerId);
+
+    clearMobileToolbarIdle();
+
+  },true);
+
+  function releaseToolbarPointer(event){
+
+    if(toolbarPointers.delete(event.pointerId)){
+      scheduleMobileToolbarIdle();
+    }
+  }
+
+  window.addEventListener(
+    'pointerup',releaseToolbarPointer,true
+  );
+
+  window.addEventListener(
+    'pointercancel',releaseToolbarPointer,true
+  );
+
+  shell.addEventListener('click',()=>{
+    scheduleMobileToolbarIdle();
+  });
+
+  shell.addEventListener('keydown',()=>{
+    scheduleMobileToolbarIdle();
+  });
+
+  shell.addEventListener('focusin',()=>{
+    scheduleMobileToolbarIdle();
+  });
+
+  shell.addEventListener('focusout',()=>{
+    scheduleMobileToolbarIdle();
+  });
+
 
   // PPI MOBILE VERTICAL TOOLBAR V4
   function revealGyroGrip(){
