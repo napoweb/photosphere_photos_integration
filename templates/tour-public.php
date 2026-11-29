@@ -1639,4 +1639,59 @@
 
 /* END PPI MOBILE VERTICAL TOOLBAR V1 */
 
+
+
+/* PPI MOBILE VERTICAL TOOLBAR V2
+   Tourname synchron zum mobilen Menue anzeigen. */
+
+@media(pointer:coarse) {
+
+    /* Geschlossenes Menue: Tourname ausblenden. */
+
+    #ppi-public-tour #ppi-public-topbar
+    > .ppi-public-tourname {
+
+        opacity:0!important;
+        visibility:hidden!important;
+        pointer-events:none!important;
+
+        transform:translateY(-8px)!important;
+
+        transition:
+            opacity .25s ease,
+            transform .25s ease,
+            visibility 0s linear .25s!important;
+    }
+
+    /* Geoeffnetes Menue: Tourname einblenden. */
+
+    #ppi-public-tour:has(
+        #ppi-public-gyro[data-open="true"]:not([hidden])
+    ) #ppi-public-topbar > .ppi-public-tourname {
+
+        opacity:1!important;
+        visibility:visible!important;
+        pointer-events:auto!important;
+
+        transform:translateY(0)!important;
+
+        transition:
+            opacity .25s ease,
+            transform .25s ease,
+            visibility 0s!important;
+    }
+}
+
+@media(pointer:coarse) and (prefers-reduced-motion:reduce) {
+
+    #ppi-public-tour #ppi-public-topbar
+    > .ppi-public-tourname {
+
+        transition:none!important;
+        transform:none!important;
+    }
+}
+
+/* END PPI MOBILE VERTICAL TOOLBAR V2 */
+
 </style>
