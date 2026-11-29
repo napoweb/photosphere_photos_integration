@@ -184,13 +184,7 @@
 
       <!-- END PPI APPEARANCE SETTINGS V1 -->
 
-      <fieldset class="ppi-global-social-fields"><legend>WhatsApp- und Social-Media-Linkvorschau</legend>
-        <small>Passwortgeschützte Freigaben zeigen immer eine neutrale Vorschau. Messenger können frühere Vorschauen zwischenspeichern.</small>
-        <label><input type="radio" name="ppi-global-social" value="cover" checked> <span>Bildvorschau: Startpanorama oder Startseiten-Hintergrundbild</span></label>
-        <label><input type="radio" name="ppi-global-social" value="neutral"> <span>Neutrales Photo-Sphere-Vorschaubild</span></label>
-        <label><input type="radio" name="ppi-global-social" value="off"> <span>Keine eigenen Open-Graph-Metadaten</span></label>
-      </fieldset>
-      <fieldset class="ppi-global-layout-fields"><legend>Kachelansicht</legend>
+            <fieldset class="ppi-global-layout-fields"><legend>Kachelansicht</legend>
         <div class="ppi-global-layout-choices">
           <label class="ppi-global-layout-choice"><input type="radio" name="ppi-global-layout" value="adaptive" checked><span class="ppi-global-layout-card"><span class="ppi-global-layout-preview ppi-global-preview-adaptive" aria-hidden="true"><i></i><i></i><i></i></span><span class="ppi-global-layout-label"><strong>Adaptiv</strong><small>Bisheriges Layout</small></span></span></label>
           <label class="ppi-global-layout-choice"><input type="radio" name="ppi-global-layout" value="compact"><span class="ppi-global-layout-card"><span class="ppi-global-layout-preview ppi-global-preview-compact" aria-hidden="true"><i></i><i></i><i></i><i></i></span><span class="ppi-global-layout-label"><strong>Kompakt</strong><small>Kleinere Kacheln</small></span></span></label>
@@ -198,6 +192,12 @@
       </fieldset>
       <label for="ppi-global-sort"><strong>Sortierung beider Übersichten</strong></label>
       <select id="ppi-global-sort"><option value="original">Bisherige Reihenfolge</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option><option value="newest">Zuletzt geändert zuerst</option><option value="oldest">Älteste Änderung zuerst</option></select>
+      <fieldset class="ppi-global-social-fields"><legend>WhatsApp- und Social-Media-Linkvorschau</legend>
+        <small>Passwortgeschützte Freigaben zeigen immer eine neutrale Vorschau. Messenger können frühere Vorschauen zwischenspeichern.</small>
+        <label><input type="radio" name="ppi-global-social" value="cover" checked> <span>Bildvorschau: Startpanorama oder Startseiten-Hintergrundbild</span></label>
+        <label><input type="radio" name="ppi-global-social" value="neutral"> <span>Neutrales Photo-Sphere-Vorschaubild</span></label>
+        <label><input type="radio" name="ppi-global-social" value="off"> <span>Keine eigenen Open-Graph-Metadaten</span></label>
+      </fieldset>
       <footer class="ppi-global-settings-footer">
         <span id="ppi-global-settings-status" role="status" aria-live="polite"></span>
         <button id="ppi-global-settings-save" type="button" class="primary">Einstellungen speichern</button>
