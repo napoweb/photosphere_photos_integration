@@ -1673,4 +1673,57 @@ html:has(#ppi-public-startpage),body:has(#ppi-public-startpage) {overflow:hidden
 }
 
 
+
+
+/* PPI RESPONSIVE CARD DESIGN V6.2 DESKTOP AUTO FIX
+   Desktop automatic layout only.
+   Preserve mobile and explicit column presets.
+*/
+
+@media screen and (min-width:901px) {
+
+    #ppi-public-startpage[data-cols="auto"][data-cols]
+    .ppi-public-start-grid:has(> .ppi-public-start-card:nth-child(n))
+    > .ppi-public-start-card:nth-child(n):nth-child(n) {
+
+        display:grid!important;
+        grid-template-rows:minmax(0,1fr) auto!important;
+        grid-template-columns:minmax(0,1fr)!important;
+
+        align-content:stretch!important;
+        align-items:stretch!important;
+
+        gap:0!important;
+    }
+
+    #ppi-public-startpage[data-cols="auto"][data-cols]
+    .ppi-public-start-grid
+    > .ppi-public-start-card:nth-child(n):nth-child(n)
+    > .ppi-public-start-card-image {
+
+        grid-row:1!important;
+        height:100%!important;
+        min-height:0!important;
+        max-height:none!important;
+        aspect-ratio:auto!important;
+    }
+
+    #ppi-public-startpage[data-cols="auto"][data-cols]
+    .ppi-public-start-grid
+    > .ppi-public-start-card:nth-child(n):nth-child(n)
+    > .ppi-public-start-card-content {
+
+        grid-row:2!important;
+        display:grid!important;
+
+        height:auto!important;
+        min-height:0!important;
+        max-height:none!important;
+
+        visibility:visible!important;
+        opacity:1!important;
+    }
+}
+
+
 </style>
