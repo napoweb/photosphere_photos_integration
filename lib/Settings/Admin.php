@@ -27,6 +27,8 @@ final class Admin implements ISettings {
             'listUrl' => $route('listImages'),
             'tourShareUrl' => $route('shareWithTours'),
             'uploadUrl' => $route('upload'),
+            'browsePngUrl' => $route('browsePng'),
+            'importPngUrl' => $route('importPng'),
             'resetUrl' => $route('reset'),
             'restoreDefaultUrl' => $route('restoreDefault'),
             'selectUrl' => $route('select'),

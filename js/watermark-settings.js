@@ -367,6 +367,7 @@
       restoreDefault.style.display = result.defaultHidden ? '' : 'none';
       $('watermark-form').querySelector('button').disabled = result.count >= result.maxUploads;
       fileInput.disabled = result.count >= result.maxUploads;
+      $('wm-cloud-open').disabled = result.count >= result.maxUploads;
       if (result.count >= result.maxUploads) {
         show('Fünf Wasserzeichen gespeichert. Zum Hochladen zuerst eines löschen.');
       }
@@ -393,6 +394,409 @@
         show('Einstellungen gespeichert.');
       });
     });
+
+    /* PPI WATERMARK NEXTCLOUD IMPORT V1 */
+
+    const cloudOpen = $('wm-cloud-open');
+    const cloudDialog = $('wm-cloud-dialog');
+    const cloudClose = $('wm-cloud-close');
+    const cloudScroll = $('wm-cloud-scroll');
+    const cloudFolders = $('wm-cloud-folders');
+    const cloudGrid = $('wm-cloud-grid');
+    const cloudSearch = $('wm-cloud-search');
+    const cloudStatus = $('wm-cloud-status');
+    const cloudImport = $('wm-cloud-import');
+    const cloudUp = $('wm-cloud-up');
+
+    const ROW = 142;
+    const GAP = 7;
+    const MIN_WIDTH = 142;
+    const BUFFER_ROWS = 1;
+    const MAX_PARALLEL = 3;
+
+    let cloudImages = [];
+    let cloudFiltered = [];
+    let cloudSelected = null;
+    let cloudParent = 0;
+    let cloudSerial = 0;
+    let cloudRequest = null;
+    let cloudRunning = 0;
+    let cloudFrame = 0;
+    let cloudImporting = false;
+    let cloudVisibleStart = 0;
+    let cloudVisibleEnd = 0;
+
+    const cloudCards = new Map();
+
+    function cloudDiscard(index) {
+      const job = cloudCards.get(index);
+      if (!job) return;
+
+      cloudCards.delete(index);
+      job.disposed = true;
+      job.controller?.abort();
+
+      if (job.url) URL.revokeObjectURL(job.url);
+
+      job.card.remove();
+    }
+
+    function cloudClearCards() {
+      for (const index of cloudCards.keys()) cloudDiscard(index);
+      cloudGrid.style.height = '0px';
+    }
+
+    function cloudSetSelection(item) {
+      cloudSelected = item;
+
+      $('wm-cloud-selected').textContent =
+        item ? item.name : 'Keine Datei ausgewählt';
+
+      cloudImport.disabled = !item || cloudImporting;
+
+      for (const job of cloudCards.values()) {
+        job.card.setAttribute(
+          'aria-pressed',
+          String(job.item.id === item?.id)
+        );
+      }
+    }
+
+    async function cloudLoadThumb(job) {
+      job.started = true;
+      job.controller = new AbortController();
+      cloudRunning++;
+
+      try {
+        const base = window.OC.generateUrl('/core/preview');
+
+        const params = new URLSearchParams({
+          fileId: String(job.item.id),
+          x: '240',
+          y: '160',
+          a: 'true',
+          forceIcon: 'false'
+        });
+
+        const response = await fetch(base + '?' + params, {
+          credentials: 'same-origin',
+          signal: job.controller.signal
+        });
+
+        if (!response.ok ||
+            !response.headers.get('content-type')?.startsWith('image/')) {
+          throw new Error('Vorschau nicht verfügbar');
+        }
+
+        const blob = await response.blob();
+
+        if (job.disposed || !cloudDialog.open) return;
+
+        job.url = URL.createObjectURL(blob);
+        job.image.src = job.url;
+
+      } catch (error) {
+        if (!job.disposed && error.name !== 'AbortError') {
+          job.image.alt = 'Keine Vorschau verfügbar';
+        }
+      } finally {
+        cloudRunning--;
+        cloudPump();
+      }
+    }
+
+    function cloudPump() {
+      if (!cloudDialog.open) return;
+
+      const waiting = [...cloudCards.values()]
+        .filter(job => !job.started && !job.disposed)
+        .sort((a,b) => {
+          const av = a.index >= cloudVisibleStart &&
+                     a.index < cloudVisibleEnd;
+          const bv = b.index >= cloudVisibleStart &&
+                     b.index < cloudVisibleEnd;
+          return Number(bv) - Number(av);
+        });
+
+      while (cloudRunning < MAX_PARALLEL && waiting.length) {
+        void cloudLoadThumb(waiting.shift());
+      }
+    }
+
+    function cloudRender() {
+      if (!cloudDialog.open) return;
+
+      const width = cloudGrid.clientWidth;
+      if (width < 1) return;
+
+      const cols = Math.max(
+        1, Math.floor((width + GAP) / (MIN_WIDTH + GAP))
+      );
+
+      const tileWidth = (width - (cols - 1) * GAP) / cols;
+      const rows = Math.ceil(cloudFiltered.length / cols);
+
+      cloudGrid.style.height = (rows * ROW) + 'px';
+
+      const gridTop = cloudGrid.getBoundingClientRect().top;
+      const scrollRect = cloudScroll.getBoundingClientRect();
+
+      const firstVisible = Math.max(
+        0, Math.floor((scrollRect.top - gridTop) / ROW)
+      );
+
+      const lastVisible = Math.max(
+        0, Math.ceil((scrollRect.bottom - gridTop) / ROW)
+      );
+
+      cloudVisibleStart = Math.min(
+        cloudFiltered.length, firstVisible * cols
+      );
+
+      cloudVisibleEnd = Math.min(
+        cloudFiltered.length, lastVisible * cols
+      );
+
+      const first = Math.max(0, firstVisible - BUFFER_ROWS) * cols;
+
+      const last = Math.min(
+        cloudFiltered.length,
+        (lastVisible + BUFFER_ROWS) * cols
+      );
+
+      for (const index of cloudCards.keys()) {
+        if (index < first || index >= last) cloudDiscard(index);
+      }
+
+      for (let i = first; i < last; i++) {
+        const item = cloudFiltered[i];
+        let job = cloudCards.get(i);
+
+        if (!job) {
+          const card = document.createElement('button');
+          card.type = 'button';
+          card.className = 'ppi-wm-cloud-card';
+          card.title = item.name;
+
+          card.setAttribute(
+            'aria-pressed',
+            String(item.id === cloudSelected?.id)
+          );
+
+          const image = document.createElement('img');
+          image.alt = '';
+          image.decoding = 'async';
+
+          const label = document.createElement('span');
+          label.textContent = item.name;
+
+          const size = document.createElement('span');
+          size.textContent = Math.ceil(item.size / 1024) + ' KB';
+
+          card.append(image, label, size);
+
+          card.addEventListener('click', () => {
+            cloudSetSelection(item);
+          });
+
+          cloudGrid.append(card);
+
+          job = {
+            index: i,
+            item,
+            card,
+            image,
+            started: false,
+            disposed: false,
+            controller: null,
+            url: null
+          };
+
+          cloudCards.set(i, job);
+        }
+
+        job.card.style.left =
+          ((i % cols) * (tileWidth + GAP)) + 'px';
+
+        job.card.style.top =
+          (Math.floor(i / cols) * ROW) + 'px';
+
+        job.card.style.width = tileWidth + 'px';
+        job.card.style.height = (ROW - GAP) + 'px';
+      }
+
+      cloudPump();
+    }
+
+    function cloudQueueRender() {
+      if (cloudFrame) return;
+
+      cloudFrame = requestAnimationFrame(() => {
+        cloudFrame = 0;
+        cloudRender();
+      });
+    }
+
+    function cloudFilter() {
+      cloudClearCards();
+
+      const q = cloudSearch.value.trim().toLocaleLowerCase();
+
+      cloudFiltered = cloudImages.filter(item =>
+        item.name.toLocaleLowerCase().includes(q)
+      );
+
+      cloudSetSelection(null);
+      cloudScroll.scrollTop = 0;
+
+      cloudStatus.textContent =
+        cloudFiltered.length + ' passende PNG-Dateien';
+
+      cloudQueueRender();
+    }
+
+    async function cloudBrowse(id = 0) {
+      const serial = ++cloudSerial;
+
+      cloudRequest?.abort();
+      cloudRequest = new AbortController();
+
+      cloudClearCards();
+      cloudFolders.replaceChildren();
+      cloudImages = [];
+      cloudFiltered = [];
+      cloudSearch.value = '';
+      cloudSetSelection(null);
+
+      cloudUp.disabled = true;
+      cloudStatus.textContent = 'Ordner wird geladen …';
+
+      try {
+        const url = new URL(
+          root.dataset.browsePngUrl, document.baseURI
+        );
+
+        url.searchParams.set('folderId', String(id));
+
+        const response = await fetch(url, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          signal: cloudRequest.signal
+        });
+
+        const result = await response.json();
+
+        if (serial !== cloudSerial || !cloudDialog.open) return;
+
+        if (!response.ok || !result.success) {
+          throw new Error(result.message || 'Ordner nicht verfügbar');
+        }
+
+        cloudParent = Number(result.parentId) || 0;
+        cloudUp.disabled = Boolean(result.isRoot);
+        $('wm-cloud-path').textContent = result.path;
+
+        const fragment = document.createDocumentFragment();
+
+        for (const folder of result.folders || []) {
+          const button = document.createElement('button');
+          button.type = 'button';
+          button.textContent = '📁 ' + folder.name;
+          button.title = folder.name;
+
+          button.addEventListener('click', () =>
+            cloudBrowse(folder.id)
+          );
+
+          fragment.append(button);
+        }
+
+        cloudFolders.append(fragment);
+        cloudImages = result.images || [];
+
+        cloudFilter();
+
+      } catch (error) {
+        if (serial !== cloudSerial ||
+            error.name === 'AbortError') return;
+
+        cloudStatus.textContent = error.message;
+      }
+    }
+
+    cloudOpen.addEventListener('click', () => {
+      if (busy || cloudOpen.disabled) return;
+      cloudDialog.showModal();
+      void cloudBrowse(0);
+    });
+
+    cloudClose.addEventListener('click', () => {
+      if (!cloudImporting) cloudDialog.close();
+    });
+
+    cloudDialog.addEventListener('cancel', event => {
+      if (cloudImporting) event.preventDefault();
+    });
+
+    cloudDialog.addEventListener('close', () => {
+      ++cloudSerial;
+      cloudRequest?.abort();
+      cloudClearCards();
+      cloudSetSelection(null);
+
+      if (cloudFrame) cancelAnimationFrame(cloudFrame);
+      cloudFrame = 0;
+    });
+
+    cloudUp.addEventListener('click', () => {
+      void cloudBrowse(cloudParent);
+    });
+
+    cloudSearch.addEventListener('input', cloudFilter);
+
+    cloudScroll.addEventListener(
+      'scroll', cloudQueueRender, {passive:true}
+    );
+
+    const cloudResize = new ResizeObserver(cloudQueueRender);
+    cloudResize.observe(cloudScroll);
+
+    cloudImport.addEventListener('click', async () => {
+      if (!cloudSelected || busy || cloudImporting) return;
+
+      const id = cloudSelected.id;
+      cloudImporting = true;
+      cloudImport.disabled = true;
+      cloudClose.disabled = true;
+      cloudScroll.inert = true;
+      cloudSearch.disabled = true;
+      cloudUp.disabled = true;
+      cloudStatus.textContent = 'Original-PNG wird importiert …';
+
+      await run(async () => {
+        await request(
+          root.dataset.importPngUrl,
+          data({fileId:id})
+        );
+
+        cloudDialog.close();
+        await refresh();
+
+        show('PNG aus Nextcloud importiert und ausgewählt.');
+      });
+
+      cloudImporting = false;
+      cloudClose.disabled = false;
+      cloudScroll.inert = false;
+      cloudSearch.disabled = false;
+      cloudUp.disabled = $('wm-cloud-path').textContent === '/';
+      cloudImport.disabled = !cloudSelected;
+
+      if (cloudDialog.open) {
+        cloudStatus.textContent = feedback.textContent;
+      }
+    });
+
     form.addEventListener('submit', event => {
       event.preventDefault();
       const file = fileInput.files?.[0];

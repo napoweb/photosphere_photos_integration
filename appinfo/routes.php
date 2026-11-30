@@ -64,6 +64,9 @@ return [
         ['name' => 'watermark#shareWithTours', 'url' => '/watermark/tour-share', 'verb' => 'POST'],
         ['name' => 'tour#publicWatermark', 'url' => '/tour/{token}/watermark', 'verb' => 'GET'],
         ['name' => 'watermark#listImages', 'url' => '/watermark/library', 'verb' => 'GET'],
+        // PPI WATERMARK NEXTCLOUD IMPORT V1
+        ['name' => 'watermark#browsePng', 'url' => '/watermark/browse-png', 'verb' => 'GET'],
+        ['name' => 'watermark#importPng', 'url' => '/watermark/import-png', 'verb' => 'POST'],
         ['name' => 'watermark#upload', 'url' => '/watermark/upload', 'verb' => 'POST'],
         ['name' => 'watermark#restoreDefault', 'url' => '/watermark/restore-default', 'verb' => 'POST'],
         ['name' => 'watermark#reset', 'url' => '/watermark/reset', 'verb' => 'POST'],

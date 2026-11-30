@@ -323,7 +323,24 @@ final class WatermarkController extends Controller {
             return new JSONResponse(['message' => 'PNG ungültig oder größer als 2 MB.'], 400);
         }
         $contents = file_get_contents($tmp);
-        if (!is_string($contents) || strlen($contents) !== $size || substr($contents, 0, 8) !== self::PNG_SIGNATURE) {
+        return $this->storePng(
+            $contents,
+            $size,
+            basename((string)($file['name'] ?? 'Wasserzeichen'))
+        );
+    }
+
+    /* PPI WATERMARK NEXTCLOUD IMPORT V1 */
+    private function storePng($contents, int $size, string $name): JSONResponse {
+        $images = $this->library();
+
+        if (count($images) >= self::MAX_UPLOADS) {
+            return new JSONResponse(['message' => 'Maximal fünf eigene Wasserzeichen. Bitte zuerst eines löschen.'], 409);
+        }
+
+        if ($size < 1 || $size > self::MAX_BYTES ||
+            !is_string($contents) || strlen($contents) !== $size ||
+            substr($contents, 0, 8) !== self::PNG_SIGNATURE) {
             return new JSONResponse(['message' => 'Die Datei muss eine echte PNG-Grafik sein.'], 400);
         }
         $dimensions = @getimagesizefromstring($contents);
@@ -334,11 +351,176 @@ final class WatermarkController extends Controller {
         }
         $id = 'wm-' . bin2hex(random_bytes(8));
         $this->customFolder()->newFile($id . '.png', $contents);
-        $name = basename((string)($file['name'] ?? 'Wasserzeichen'));
-        $images[$id] = mb_substr($name, 0, 100);
+        $images[$id] = mb_substr(basename($name), 0, 100);
         $this->storeLibrary($images);
         $this->config->setAppValue(self::APP_ID, 'watermark_active', $id);
         return new JSONResponse(['success' => true, 'active' => $id, 'revision' => $this->bumpRevision()]);
+    }
+
+
+    /** Admin-only. Metadata only; never generate previews here. */
+    #[NoCSRFRequired]
+    public function browsePng(): JSONResponse {
+        $id = filter_var(
+            $this->request->getParam('folderId', '0'),
+            FILTER_VALIDATE_INT
+        );
+
+        if ($id === false || $id < 0) {
+            return new JSONResponse(['message' => 'Ungültiger Ordner.'], 400);
+        }
+
+        try {
+            $root = $this->currentFilesRoot();
+            if ($root === null) {
+                return new JSONResponse(['message' => 'Anmeldung erforderlich.'], 403);
+            }
+
+            $folder = $id === 0
+                ? $root
+                : $this->accessibleFolderById((int)$id);
+
+            if (!$folder instanceof Folder || !$folder->isReadable()) {
+                return new JSONResponse(['message' => 'Ordner nicht verfügbar.'], 404);
+            }
+
+            $relative = $root->getRelativePath($folder->getPath());
+
+            if (!is_string($relative)) {
+                return new JSONResponse(['message' => 'Ordner nicht verfügbar.'], 404);
+            }
+
+            $folders = [];
+            $images = [];
+
+            foreach ($folder->getDirectoryListing() as $item) {
+                if (!$item->isReadable()) { continue; }
+
+                if (!is_string($root->getRelativePath($item->getPath()))) {
+                    continue;
+                }
+
+                if ($item instanceof Folder) {
+                    $folders[] = [
+                        'id' => (int)$item->getId(),
+                        'name' => $item->getName(),
+                    ];
+                    continue;
+                }
+
+                if (!$item instanceof \OCP\Files\File ||
+                    $item->getMimetype() !== 'image/png') {
+                    continue;
+                }
+
+                $size = (int)$item->getSize();
+
+                if ($size < 1 || $size > self::MAX_BYTES) {
+                    continue;
+                }
+
+                $images[] = [
+                    'id' => (int)$item->getId(),
+                    'name' => $item->getName(),
+                    'size' => $size,
+                ];
+            }
+
+            $sort = static fn(array $a, array $b): int =>
+                strnatcasecmp($a['name'], $b['name']);
+
+            usort($folders, $sort);
+            usort($images, $sort);
+
+            $isRoot = $folder->getId() === $root->getId();
+
+            $response = new JSONResponse([
+                'success' => true,
+                'folderId' => $isRoot ? 0 : (int)$folder->getId(),
+                'parentId' => $isRoot || $folder->getParent()->getId() === $root->getId() ? 0 : (int)$folder->getParent()->getId(),
+                'isRoot' => $isRoot,
+                'path' => '/' . ltrim($relative, '/'),
+                'folders' => $folders,
+                'images' => $images,
+            ]);
+
+            $response->addHeader('Cache-Control', 'no-store');
+            return $response;
+        } catch (\Throwable $e) {
+            return new JSONResponse(['message' => 'Ordner konnte nicht gelesen werden.'], 400);
+        }
+    }
+
+    /** Admin-only POST. CSRF protection remains enabled. */
+    public function importPng(): JSONResponse {
+        if (count($this->library()) >= self::MAX_UPLOADS) {
+            return new JSONResponse(['message' => 'Maximal fünf eigene Wasserzeichen.'], 409);
+        }
+
+        $id = filter_var(
+            $this->request->getParam('fileId', ''),
+            FILTER_VALIDATE_INT
+        );
+
+        if ($id === false || $id < 1) {
+            return new JSONResponse(['message' => 'Ungültige Datei.'], 400);
+        }
+
+        try {
+            $root = $this->currentFilesRoot();
+
+            if ($root === null) {
+                return new JSONResponse(['message' => 'Anmeldung erforderlich.'], 403);
+            }
+
+            $file = null;
+
+            foreach ($root->getById((int)$id) as $candidate) {
+                if (!$candidate instanceof \OCP\Files\File ||
+                    !$candidate->isReadable()) {
+                    continue;
+                }
+
+                if (!is_string($root->getRelativePath($candidate->getPath()))) {
+                    continue;
+                }
+
+                $file = $candidate;
+                break;
+            }
+
+            if ($file === null) {
+                return new JSONResponse(['message' => 'Datei nicht verfügbar.'], 404);
+            }
+
+            $size = (int)$file->getSize();
+
+            if ($file->getMimetype() !== 'image/png' ||
+                $size < 1 || $size > self::MAX_BYTES) {
+                return new JSONResponse(['message' => 'Bitte PNG-Datei bis 2 MB wählen.'], 400);
+            }
+
+            $stream = $file->fopen('r');
+
+            if (!is_resource($stream)) {
+                return new JSONResponse(['message' => 'Datei konnte nicht geöffnet werden.'], 400);
+            }
+
+            try {
+                $contents = stream_get_contents(
+                    $stream,
+                    self::MAX_BYTES + 1
+                );
+            } finally {
+                fclose($stream);
+            }
+
+            $name = $file->getName();
+        } catch (\Throwable $e) {
+            return new JSONResponse(['message' => 'Datei konnte nicht gelesen werden.'], 400);
+        }
+
+        return $this->storePng($contents, $size, $name);
     }
 
     public function delete(): JSONResponse {

@@ -13,6 +13,8 @@
      data-tour-share-url="<?php p($_['tourShareUrl']); ?>"
      data-list-url="<?php p($_['listUrl']); ?>"
      data-upload-url="<?php p($_['uploadUrl']); ?>"
+     data-browse-png-url="<?php p($_['browsePngUrl']); ?>"
+     data-import-png-url="<?php p($_['importPngUrl']); ?>"
      data-select-url="<?php p($_['selectUrl']); ?>"
      data-delete-url="<?php p($_['deleteUrl']); ?>"
      data-options-url="<?php p($_['optionsUrl']); ?>"
@@ -208,7 +210,39 @@
     <label for="ppi-watermark-file">Neue PNG-Grafik (max. 2 MB, maximal 4096 × 4096 Pixel):</label>
     <input id="ppi-watermark-file" name="watermark" type="file" accept="image/png,.png" required />
     <button type="submit" class="primary">Hochladen und auswählen</button>
+    <button type="button" id="ppi-wm-cloud-open">
+      Aus Nextcloud auswählen
+    </button>
   </form>
+
+   <dialog id="ppi-wm-cloud-dialog">
+     <header class="ppi-wm-cloud-header">
+       <strong>Wasserzeichen aus Nextcloud auswählen</strong>
+       <button type="button" id="ppi-wm-cloud-close"
+               aria-label="Schließen">×</button>
+     </header>
+     <div class="ppi-wm-cloud-nav">
+       <button type="button" id="ppi-wm-cloud-up">↑</button>
+       <span id="ppi-wm-cloud-path">/</span>
+     </div>
+     <input type="search" id="ppi-wm-cloud-search"
+            placeholder="Dateinamen suchen …"
+            aria-label="Dateinamen suchen">
+     <div id="ppi-wm-cloud-scroll">
+       <div id="ppi-wm-cloud-folders"></div>
+       <div id="ppi-wm-cloud-grid"></div>
+     </div>
+     <p id="ppi-wm-cloud-status" role="status"></p>
+     <footer class="ppi-wm-cloud-footer">
+       <span id="ppi-wm-cloud-selected">Keine Datei ausgewählt</span>
+       <button type="button" id="ppi-wm-cloud-import"
+               class="primary" disabled>
+         Importieren und auswählen
+       </button>
+     </footer>
+   </dialog>
+
+
   <p><button id="ppi-wm-restore-default" type="button" style="display:none;">360°-Standardgrafik wieder einblenden</button></p>
   <p id="ppi-watermark-feedback" role="status" aria-live="polite"></p>
   <p class="ppi-note"><em>Für die Vorschau der Änderungen ein geöffnetes Panorama schließen und neu öffnen.</em></p>
@@ -368,7 +402,124 @@
           }
           #ppi-panorama-cache-statistics .ppi-cache-stats-pager-range{font-size:13px;color:var(--color-text-maxcontrast,#666)}
 
-        </style>
+
+/* PPI WATERMARK NEXTCLOUD IMPORT V1 */
+
+#ppi-wm-cloud-dialog {
+    box-sizing: border-box;
+    width: min(940px, 94vw);
+    max-width: 94vw;
+    max-height: 88vh;
+    padding: 18px;
+    color: var(--color-main-text);
+    background: var(--color-main-background);
+    border: 1px solid var(--color-border);
+    border-radius: 14px;
+    box-shadow: 0 8px 35px #0006;
+}
+
+#ppi-wm-cloud-dialog::backdrop {
+    background: rgba(0,0,0,.5);
+}
+
+.ppi-wm-cloud-header,
+.ppi-wm-cloud-nav,
+.ppi-wm-cloud-footer {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 10px;
+}
+
+.ppi-wm-cloud-header strong,
+#ppi-wm-cloud-path,
+#ppi-wm-cloud-selected {
+    flex: 1;
+    min-width: 0;
+    overflow-wrap: anywhere;
+}
+
+#ppi-wm-cloud-search {
+    width: 100%;
+    margin-bottom: 10px;
+}
+
+#ppi-wm-cloud-scroll {
+    height: min(50vh, 480px);
+    overflow: auto;
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+    padding: 8px;
+}
+
+#ppi-wm-cloud-folders {
+    display: grid;
+    grid-template-columns: repeat(auto-fill,minmax(140px,1fr));
+    gap: 6px;
+    margin-bottom: 8px;
+}
+
+#ppi-wm-cloud-folders button {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    text-align: left;
+}
+
+#ppi-wm-cloud-grid {
+    position: relative;
+    width: 100%;
+}
+
+.ppi-wm-cloud-card {
+    position: absolute !important;
+    display: flex !important;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    box-sizing: border-box !important;
+    padding: 5px !important;
+    margin: 0 !important;
+    border: 1px solid var(--color-border) !important;
+    border-radius: 8px !important;
+    overflow: hidden;
+}
+
+.ppi-wm-cloud-card[aria-pressed="true"] {
+    border: 2px solid var(--color-primary-element) !important;
+    background: var(--color-background-hover) !important;
+}
+
+.ppi-wm-cloud-card img {
+    width: 100%;
+    height: 96px;
+    object-fit: contain;
+    border-radius: 4px;
+    background-color: #ddd;
+    background-image:
+      conic-gradient(#bbb 25%,#ddd 0 50%,#bbb 0 75%,#ddd 0);
+    background-size: 16px 16px;
+}
+
+.ppi-wm-cloud-card span {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 12px;
+}
+
+#ppi-wm-cloud-status {
+    min-height: 20px;
+    font-size: 12px;
+}
+
+.ppi-wm-cloud-footer {
+    margin-bottom: 0;
+    flex-wrap: wrap;
+}
+
+</style>
         <p class="ppi-note">Die Trennlinien in der Tabellen-Kopfzeile lassen sich mit der Maus ziehen (per Tastatur mit Pfeiltasten anpassen). Bei wenig Platz kannst du die Tabelle seitlich scrollen. Vollständige Dateinamen sind über den Mauszeiger lesbar.</p>
         <div class="ppi-cache-stats-scroll" tabindex="0" role="region" aria-label="Cache-Dateitabelle horizontal scrollbar">
           <table aria-label="Cache-Panoramen" class="ppi-cache-stats-table" id="ppi-cache-stats-table">
