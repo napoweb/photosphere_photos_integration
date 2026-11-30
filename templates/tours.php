@@ -5344,4 +5344,21 @@ label > input[type="checkbox"] {
 
 /* END PPI APPEARANCE SETTINGS V1 */
 
+
+/* PPI APP CONTAINER HEIGHT FIX V2 */
+
+#content:has(> #ppi-tours-app) {
+    align-items: flex-start !important;
+}
+
+#content > #ppi-tours-app {
+    align-self: flex-start !important;
+    flex-shrink: 0 !important;
+    height: auto !important;
+    min-height: max-content !important;
+    max-height: none !important;
+    padding: 20px !important;
+    box-sizing: border-box !important;
+}
+
 </style>
