@@ -5424,4 +5424,92 @@ label > input[type="checkbox"] {
     align-items: stretch !important;
 }
 
+
+/* PPI HOTSPOT QUICK DELETE V1 */
+
+#ppi-preview-sphere .ppi-hotspot-quick-delete {
+    position: absolute !important;
+    display: flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+    box-sizing: border-box !important;
+    width: 32px !important;
+    min-width: 32px !important;
+    height: 32px !important;
+    min-height: 32px !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    border-radius: 50% !important;
+    border: 1px solid #bd3434 !important;
+    background: var(--color-main-background, #fff) !important;
+    color: #bd3434 !important;
+    box-shadow: 0 2px 6px #0005;
+    z-index: 20;
+    opacity: 0 !important;
+    visibility: hidden !important;
+    pointer-events: none !important;
+    cursor: pointer;
+    transform: translate(-50%, -50%)
+               translateX(-7px) scale(.95);
+    transition:
+        transform .2s ease,
+        opacity .2s ease,
+        visibility .2s;
+}
+
+#ppi-preview-sphere
+.ppi-hotspot-quick-delete.ppi-quick-delete-visible {
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: auto !important;
+    transform: translate(-50%, -50%) scale(1);
+    transition-delay: .15s;
+}
+
+#ppi-preview-sphere .ppi-hotspot-quick-delete:hover,
+#ppi-preview-sphere .ppi-hotspot-quick-delete:focus-visible {
+    background: #bd3434 !important;
+    color: #fff !important;
+}
+
+#ppi-preview-sphere .ppi-hotspot-quick-delete[hidden] {
+    display: none !important;
+}
+
+#ppi-preview-sphere .ppi-hotspot-quick-delete .ppi-delete-glyph {
+    position: relative !important;
+    display: block !important;
+    width: 15px !important;
+    height: 15px !important;
+    flex: 0 0 15px !important;
+    font-size: 0 !important;
+    pointer-events: none !important;
+}
+
+#ppi-preview-sphere
+.ppi-hotspot-quick-delete .ppi-delete-glyph::before,
+#ppi-preview-sphere
+.ppi-hotspot-quick-delete .ppi-delete-glyph::after {
+    content: "";
+    position: absolute;
+    left: 0;
+    top: 6.5px;
+    width: 15px;
+    height: 2px;
+    background: currentColor;
+    border-radius: 2px;
+    transform: rotate(45deg);
+}
+
+#ppi-preview-sphere
+.ppi-hotspot-quick-delete .ppi-delete-glyph::after {
+    transform: rotate(-45deg);
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #ppi-preview-sphere .ppi-hotspot-quick-delete {
+        transition: none !important;
+    }
+}
+
 </style>

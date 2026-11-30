@@ -213,6 +213,177 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     const mag=Math.hypot(...ray);ray[0]/=mag;ray[1]/=mag;ray[2]/=mag;
     return {yaw:Math.atan2(ray[0],-ray[2]),pitch:Math.asin(cap(ray[1],-1,1))};
   }
+  /* PPI HOTSPOT QUICK DELETE V1 */
+  const ppiQuickDeleteButtons = new Map();
+
+  function ppiQuickDeleteCallback() {
+    return root._ppiEditorDeleteConnection;
+  }
+
+  function ppiCreateQuickDelete(button, key) {
+    if (typeof ppiQuickDeleteCallback() !== 'function') return;
+
+    const del = document.createElement('button');
+    del.type = 'button';
+    del.className = 'ppi-hotspot-quick-delete';
+    del.title = 'Verbindung löschen';
+    del.setAttribute('aria-label', 'Verbindung löschen');
+    del.tabIndex = -1;
+
+    const glyph = document.createElement('span');
+    glyph.className = 'ppi-delete-glyph';
+    glyph.setAttribute('aria-hidden', 'true');
+    del.append(glyph);
+
+    root.append(del);
+
+    const state = {
+      del,
+      button,
+      link: null,
+      timer: null,
+      enabled: false
+    };
+
+    ppiQuickDeleteButtons.set(key, state);
+
+    const show = () => {
+      if (!state.enabled || placementActive) return;
+
+      if (state.timer !== null) clearTimeout(state.timer);
+      state.timer = null;
+
+      ppiPositionQuickDelete(state);
+      del.classList.add('ppi-quick-delete-visible');
+      del.tabIndex = 0;
+    };
+
+    const hide = () => {
+      if (state.timer !== null) clearTimeout(state.timer);
+
+      state.timer = setTimeout(() => {
+        state.timer = null;
+
+        if (button.matches(':hover') ||
+            del.matches(':hover') ||
+            del === document.activeElement) return;
+
+        del.classList.remove('ppi-quick-delete-visible');
+        del.tabIndex = -1;
+
+        if (openedPreview === button) closePreview();
+      }, 240);
+    };
+
+    button.addEventListener('pointerenter', event => {
+      if (event.pointerType === 'mouse') show();
+    });
+
+    button.addEventListener('pointerleave', hide);
+
+    button.addEventListener('focusin', show);
+    button.addEventListener('focusout', hide);
+
+    del.addEventListener('pointerenter', () => {
+      show();
+
+      if (pinDesigns.has(root.dataset.hotspotStyle || 'classic')) {
+        openedPreview = button;
+        button.classList.add('ppi-hotspot-preview-open');
+        button.setAttribute('aria-expanded', 'true');
+      }
+    });
+
+    del.addEventListener('pointerleave', hide);
+    del.addEventListener('focus', show);
+    del.addEventListener('blur', hide);
+
+    for (const type of ['pointerdown', 'pointerup', 'dblclick']) {
+      del.addEventListener(type, event => {
+        event.stopPropagation();
+      });
+    }
+
+    del.addEventListener('click', event => {
+      event.preventDefault();
+      event.stopPropagation();
+
+      if (placementActive || !state.enabled || !state.link) return;
+
+      const callback = ppiQuickDeleteCallback();
+
+      if (typeof callback !== 'function') return;
+
+      callback(state.link);
+    });
+  }
+
+  function ppiPositionQuickDelete(state) {
+    const {button, del} = state;
+    const rect = button.getBoundingClientRect();
+    const bounds = root.getBoundingClientRect();
+
+    const isSvg = pinDesigns.has(root.dataset.hotspotStyle || 'classic');
+
+    const x = isSvg
+      ? rect.left - bounds.left + rect.width / 2 + 56
+      : rect.right - bounds.left + 18;
+
+    const y = isSvg
+      ? rect.top - bounds.top + 36
+      : rect.top - bounds.top + 82;
+
+    del.style.left =
+      Math.max(19, Math.min(root.clientWidth - 19, x)) + 'px';
+
+    del.style.top =
+      Math.max(19, Math.min(root.clientHeight - 19, y)) + 'px';
+  }
+
+  function ppiUpdateQuickDelete(key, link, loc) {
+    const state = ppiQuickDeleteButtons.get(key);
+    if (!state) return;
+
+    state.link = link;
+    state.enabled = Boolean(loc && loc.opacity >= 0.15 && !placementActive);
+
+    state.del.hidden = !state.enabled;
+
+    if (!state.enabled) {
+      state.del.classList.remove('ppi-quick-delete-visible');
+      state.del.tabIndex = -1;
+
+      if (state.timer !== null) clearTimeout(state.timer);
+      state.timer = null;
+      return;
+    }
+
+    ppiPositionQuickDelete(state);
+  }
+
+  function ppiRemoveQuickDelete(key) {
+    const state = ppiQuickDeleteButtons.get(key);
+    if (!state) return;
+
+    if (state.timer !== null) clearTimeout(state.timer);
+
+    state.del.remove();
+    ppiQuickDeleteButtons.delete(key);
+  }
+
+  function ppiQuickDeleteOwnsPointer(button, event) {
+    for (const state of ppiQuickDeleteButtons.values()) {
+      if (state.button !== button) continue;
+
+      if (state.del.contains(event.relatedTarget) ||
+          state.del.classList.contains('ppi-quick-delete-visible')) {
+        return true;
+      }
+    }
+
+    return false;
+  }
+
   function drawMarkers() {
     const links=getLinks(); const keys=new Set();
     links.forEach((link,i)=>{
@@ -264,7 +435,9 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
           button.setAttribute('aria-expanded','true');
         });
         button.addEventListener('pointerleave',event=>{
-          if(event.pointerType==='mouse' && openedPreview===button)closePreview();
+          if(event.pointerType==='mouse' &&
+             openedPreview===button &&
+             !ppiQuickDeleteOwnsPointer(button,event)) closePreview();
         });
         button.addEventListener('click',event=>{
           event.stopPropagation();
@@ -294,6 +467,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
           navigate(Number(button.dataset.targetId));
         });
         root.append(button);markers.set(key,button);
+        ppiCreateQuickDelete(button, key);
       }
       const targetId=Number(link.to);
       const hotspotStyle=root.dataset.hotspotStyle||'classic';
@@ -378,8 +552,16 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       if((!loc || loc.opacity<0.15) && openedPreview===button)closePreview();
       if(loc){button.style.left=loc.left;button.style.top=loc.top;button.style.opacity=String(loc.opacity);button.style.pointerEvents=(placementActive||loc.opacity<0.15)?'none':'auto';}
       maybeHopPin(button,pinFigure,hotspotStyle,loc);
+      ppiUpdateQuickDelete(key,link,loc);
     });
-    for(const [key,button] of markers){if(!keys.has(key)){if(openedPreview===button)closePreview();button.remove();markers.delete(key);}}
+    for(const [key,button] of markers){
+      if(!keys.has(key)){
+        if(openedPreview===button)closePreview();
+        ppiRemoveQuickDelete(key);
+        button.remove();
+        markers.delete(key);
+      }
+    }
     const existing=root.querySelector('[data-pending="true"]');
     if(pending){
       let button=existing;
@@ -520,7 +702,11 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     },
     setView(nextYaw,nextPitch=0){yaw=Number(nextYaw)||0;pitch=cap(Number(nextPitch)||0,-1.5,1.5);redraw();},
     refreshMarkers(){redraw();},
-    destroy(){dead=true;preparedBitmap?.close?.();preparedBitmap=null;if(raf)cancelAnimationFrame(raf);observer?.disconnect();image.onload=null;image.onerror=null;if(!preloadedImage)image.src='';
+    destroy(){
+      for(const key of ppiQuickDeleteButtons.keys()){
+        ppiRemoveQuickDelete(key);
+      }
+      dead=true;preparedBitmap?.close?.();preparedBitmap=null;if(raf)cancelAnimationFrame(raf);observer?.disconnect();image.onload=null;image.onerror=null;if(!preloadedImage)image.src='';
       canvas.removeEventListener('pointerdown',onDown);canvas.removeEventListener('pointermove',onMove);
       canvas.removeEventListener('pointerup',onUp);canvas.removeEventListener('pointercancel',onUp);canvas.removeEventListener('wheel',onWheel);
       gl.deleteTexture(tex);gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);

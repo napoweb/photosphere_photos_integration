@@ -112,6 +112,36 @@
       setTimeout(() => veil.remove(), 1250);
     }));
   }
+  /* PPI HOTSPOT QUICK DELETE V1 */
+  function ppiRemoveTourConnection(link, fromPreview=false) {
+    if (!active || !active.links.includes(link)) return false;
+
+    // Preserve the graph's existing confirmation.
+    // The preview X is a direct editing action.
+    if (!fromPreview &&
+        !confirm('Diese Verbindung wirklich entfernen?')) return false;
+
+    if (fromPreview &&
+        Number(link.from) !== Number(previewImageId)) return false;
+
+    active.links = active.links.filter(item => item !== link);
+
+    render();
+
+    if (fromPreview) {
+      sphere?.refreshMarkers();
+      updateAvailableTargets();
+
+      byId('ppi-preview-status').textContent =
+        'Verbindung entfernt.';
+    }
+
+    notify('Verbindung entfernt.');
+    ppiTourAutoSchedule();
+
+    return true;
+  }
+
   function clearPlacement() {
     placeMode = false; pendingPoint = null;
     byId('ppi-preview-placement').hidden = true;
@@ -150,6 +180,10 @@
     try {
       const zoomOptions = await fetchTourZoomSettings();
       if (previewImageId !== id || previewDialog.hidden) {loadingVeil.remove();return;}
+      sphereRoot._ppiEditorDeleteConnection = link => {
+        if (previewDialog.hidden || previewImageId !== id) return false;
+        return ppiRemoveTourConnection(link, true);
+      };
       sphere = makeTourSphere(sphereRoot, url, () => active.links.filter(l=>Number(l.from)===id),
         targetId => openSphereImage(targetId), point => {
           if (!placeMode) return;
@@ -1399,9 +1433,7 @@
       return {x:p.x+ux*factor,y:p.y+uy*factor};
     };
     const removeLink=(link)=>{
-      if(!confirm('Diese Verbindung wirklich entfernen?'))return;
-      active.links=active.links.filter(x=>x!==link);render();
-      notify('Verbindung entfernt (Entwurf). Bitte Änderungen speichern.');
+      ppiRemoveTourConnection(link);
     };
     const edgeButtons=[];
     // Keep a hovered delete control alive briefly while the pointer crosses a card.
