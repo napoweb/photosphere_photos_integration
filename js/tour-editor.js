@@ -4255,3 +4255,96 @@
 })();
 
 /* PPI DESKTOP FIXED GRID PREVIEW SWITCH V20 – selection buttons switch live-preview device before rendering. */
+
+
+/* PPI INLINE HEX COLOR V1 */
+;(() => {
+    'use strict';
+
+    function initializeInlineHexColor() {
+        const root = document.getElementById('ppi-tours-app');
+
+        if (!root) return;
+
+        const input = root.querySelector('#ppi-design-pin-color');
+        const chip = root.querySelector('#ppi-design-color-chip');
+        const preview = root.querySelector('.ppi-design-color-preview');
+
+        if (!input || !chip || !preview) return;
+        if (preview.dataset.ppiInlineHexInitialized === '1') return;
+
+        const card = preview.closest('.ppi-design-mini');
+
+        if (!card) return;
+
+        const code = [...card.querySelectorAll('*')].find(
+            el => el.children.length === 0 &&
+            /^#[0-9a-f]{6}$/i.test(el.textContent.trim()) &&
+            !preview.contains(el)
+        );
+
+        if (!code) return;
+
+        preview.dataset.ppiInlineHexInitialized = '1';
+
+        code.classList.add('ppi-inline-hex-code');
+        preview.appendChild(code);
+
+        function updateContrast() {
+            const hex = input.value.toUpperCase();
+
+            if (!/^#[0-9A-F]{6}$/.test(hex)) return;
+
+            const rgb = [1, 3, 5].map(i => {
+                const v = parseInt(
+                    hex.slice(i, i + 2), 16
+                ) / 255;
+
+                return v <= 0.04045
+                    ? v / 12.92
+                    : Math.pow((v + 0.055) / 1.055, 2.4);
+            });
+
+            const luminance =
+                0.2126 * rgb[0] +
+                0.7152 * rgb[1] +
+                0.0722 * rgb[2];
+
+            code.style.setProperty(
+                'color',
+                luminance > 0.179
+                    ? '#000000'
+                    : '#FFFFFF',
+                'important'
+            );
+        }
+
+        input.addEventListener('input', updateContrast);
+        input.addEventListener('change', updateContrast);
+
+        const observer = new MutationObserver(updateContrast);
+
+        observer.observe(code, {
+            childList: true,
+            characterData: true,
+            subtree: true
+        });
+
+        observer.observe(chip, {
+            attributes: true,
+            attributeFilter: ['style']
+        });
+
+        updateContrast();
+    }
+
+    if (document.readyState === 'loading') {
+        document.addEventListener(
+            'DOMContentLoaded',
+            initializeInlineHexColor,
+            { once: true }
+        );
+    } else {
+        initializeInlineHexColor();
+    }
+})();

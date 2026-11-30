@@ -5361,4 +5361,67 @@ label > input[type="checkbox"] {
     box-sizing: border-box !important;
 }
 
+
+/* PPI INLINE HEX COLOR V1 */
+
+#ppi-tours-app .ppi-design-color-preview {
+    position: relative !important;
+}
+
+#ppi-tours-app .ppi-inline-hex-code {
+    position: absolute !important;
+    top: 50% !important;
+    left: 50% !important;
+    transform: translate(-50%, -50%);
+    z-index: 2;
+    pointer-events: none !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 15px !important;
+    font-weight: 700 !important;
+    line-height: 1.2 !important;
+    white-space: nowrap;
+    background: transparent !important;
+}
+
+#ppi-tours-app .ppi-design-color-preview
+#ppi-design-pin-color {
+    cursor: pointer !important;
+}
+
+/* PPI COMPACT DESIGN CARDS V2 */
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-top > .ppi-design-mini {
+    min-height: 0 !important;
+    height: auto !important;
+    padding: 10px !important;
+    gap: 8px !important;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-top .ppi-design-mini-image {
+    flex-shrink: 0 !important;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-top .ppi-design-mini > select {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    min-height: 36px !important;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-top .ppi-svg-color-swatches {
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+    min-height: 36px !important;
+    align-items: center !important;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-top {
+    align-items: stretch !important;
+}
+
 </style>
