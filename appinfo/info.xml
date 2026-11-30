@@ -114,9 +114,11 @@ Entdecke deine Panoramabilder aus einer neuen Perspektive und verwandle einzelne
   <website>https://github.com/napoweb/photosphere_photos_integration</website>
   <bugs>https://github.com/napoweb/photosphere_photos_integration/issues</bugs>
   <repository>https://github.com/napoweb/photosphere_photos_integration</repository>
-  <screenshot>https://raw.githubusercontent.com/napoweb/photosphere_photos_integration/main/docs/screenshots/panorama-viewer.jpg</screenshot>
-  <screenshot>https://raw.githubusercontent.com/napoweb/photosphere_photos_integration/main/docs/screenshots/watermark-gallery.jpg</screenshot>
-  <screenshot>https://raw.githubusercontent.com/napoweb/photosphere_photos_integration/main/docs/screenshots/folder-assignments.jpg</screenshot>
+  <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/01-panorama-viewer.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/01-panorama-viewer.png</screenshot>
+  <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/02-tour-overview.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/02-tour-overview.png</screenshot>
+  <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/03-tour-graph.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/03-tour-graph.png</screenshot>
+  <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/04-tour-appearance.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/04-tour-appearance.png</screenshot>
+  <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/05-startpage-editor.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/05-startpage-editor.png</screenshot>
   <dependencies>
     <nextcloud min-version="35" max-version="35" />
   </dependencies>
