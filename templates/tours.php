@@ -5443,7 +5443,7 @@ label > input[type="checkbox"] {
     border: 1px solid #bd3434 !important;
     background: var(--color-main-background, #fff) !important;
     color: #bd3434 !important;
-    box-shadow: 0 2px 6px #0005;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.55) !important;
     z-index: 20;
     opacity: 0 !important;
     visibility: hidden !important;
