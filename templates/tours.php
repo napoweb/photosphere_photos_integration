@@ -5511,4 +5511,13 @@ label > input[type="checkbox"] {
     }
 }
 
+
+/* PPI WATERMARK ALIGNMENT V1 */
+
+#ppi-tours-app #ppi-step-design
+#ppi-design-watermark-id {
+    position: relative !important;
+    top: -3px !important;
+}
+
 </style>
