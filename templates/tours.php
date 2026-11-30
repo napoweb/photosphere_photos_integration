@@ -623,7 +623,6 @@
           </div>
         </div>
       </div>
-      <div class="ppi-design-future"><strong>Für kommende Versionen vorgesehen:</strong> Automatische Drehung.</div>
 
     </section>
     <div id="ppi-step-share" hidden>
