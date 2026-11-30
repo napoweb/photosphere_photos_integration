@@ -520,43 +520,40 @@
 }
 
 
-/* PPI WATERMARK UPLOAD LAYOUT V2 */
+/* PPI WATERMARK UPLOAD LAYOUT V3 */
 
-#ppi-watermark-form {
-    display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    gap: 10px !important;
+#ppi-watermark-admin #ppi-watermark-form {
+    display: block !important;
+    text-align: left !important;
     margin-bottom: 10px !important;
 }
 
-#ppi-watermark-form > label {
-    flex: 0 0 100% !important;
-    display: flex !important;
-    flex-wrap: wrap !important;
-    align-items: center !important;
-    justify-content: center !important;
-    text-align: center !important;
-    gap: 10px !important;
-    margin: 0 0 4px 0 !important;
+#ppi-watermark-admin #ppi-watermark-form label {
+    display: block !important;
+    text-align: left !important;
+    margin: 0 0 10px 0 !important;
 }
 
-#ppi-watermark-form input[type="file"] {
+#ppi-watermark-admin #ppi-watermark-form input[type="file"] {
     display: block !important;
-    margin: 8px auto !important;
-    width: fit-content !important;
+    margin: 0 0 12px 0 !important;
+    width: 330px !important;
     max-width: 100% !important;
 }
 
-#ppi-watermark-form button,
-#ppi-wm-restore-default {
-    margin: 0 !important;
+#ppi-watermark-admin #ppi-watermark-form button {
+    display: inline-flex !important;
+    margin: 0 10px 0 0 !important;
+    vertical-align: middle !important;
+    width: auto !important;
     min-height: 36px !important;
     box-sizing: border-box !important;
 }
 
 #ppi-wm-restore-default {
-    margin-top: 0 !important;
+    margin: 0 !important;
+    min-height: 36px !important;
+    box-sizing: border-box !important;
 }
 
 #ppi-watermark-form + p {
