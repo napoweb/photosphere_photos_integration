@@ -1,3 +1,27 @@
+## 0.4.66
+
+### Verbesserungen
+
+- **Übersichtlichere Werkzeugleiste:** Die Schaltfläche „Bedienung“ befindet sich jetzt an erster Stelle der Desktop-Werkzeugleiste.
+- **Vereinfachte Darstellungseinstellungen:** Die separate Einstellung zur Sichtbarkeit der Vollbildschaltfläche wurde entfernt.
+- **Einheitliche Vollbildsteuerung:** Die Vollbildfunktion bleibt auf Desktop und Mobilgeräten unabhängig von früher gespeicherten Tour-Einstellungen verfügbar, sofern der Browser sie unterstützt.
+
+### Fehlerbehebungen
+
+- **Werkzeugleiste:** Korrekte rechtsbündige Position auch bei ausgeblendetem Tour-Titel.
+- **Panorama-Navigation:** Die gespeicherte Einstellung wird auf Desktop und Mobilgeräten berücksichtigt.
+- **Navigationssymbole:** Bei deaktivierter Panorama-Navigation werden die Schaltflächen vollständig ausgeblendet.
+- **Panorama-Vorschauleiste:** Das manuelle Ein- und Ausblenden berücksichtigt die gespeicherten Tour-Einstellungen.
+- **Vollbild:** Veraltete Einstellungen zur Sichtbarkeit der Vollbildschaltfläche werden nicht mehr berücksichtigt.
+
+### Technische Hinweise
+
+- Unterstützte Nextcloud-Hauptversion: 35.
+- Bestehende Touren, Hotspots und Freigaben bleiben erhalten.
+- Keine zusätzliche Datenbankmigration für diese Änderungen vorgesehen.
+
+---
+
 ## 0.4.65
 
 ### Neue Funktionen
