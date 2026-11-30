@@ -519,6 +519,68 @@
     flex-wrap: wrap;
 }
 
+
+/* PPI WATERMARK UPLOAD LAYOUT V2 */
+
+#ppi-watermark-form {
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    gap: 10px !important;
+    margin-bottom: 10px !important;
+}
+
+#ppi-watermark-form > label {
+    flex: 0 0 100% !important;
+    display: flex !important;
+    flex-wrap: wrap !important;
+    align-items: center !important;
+    justify-content: center !important;
+    text-align: center !important;
+    gap: 10px !important;
+    margin: 0 0 4px 0 !important;
+}
+
+#ppi-watermark-form input[type="file"] {
+    display: block !important;
+    margin: 8px auto !important;
+    width: fit-content !important;
+    max-width: 100% !important;
+}
+
+#ppi-watermark-form button,
+#ppi-wm-restore-default {
+    margin: 0 !important;
+    min-height: 36px !important;
+    box-sizing: border-box !important;
+}
+
+#ppi-wm-restore-default {
+    margin-top: 0 !important;
+}
+
+#ppi-watermark-form + p {
+    margin-top: 0 !important;
+    margin-bottom: 14px !important;
+}
+
+#ppi-watermark-file {
+    box-sizing: border-box !important;
+    height: 36px !important;
+    padding: 5px 12px !important;
+    line-height: 22px !important;
+}
+
+#ppi-watermark-file::file-selector-button {
+    height: 22px !important;
+    line-height: 20px !important;
+    padding: 0 6px !important;
+    margin: 0 6px 0 0 !important;
+    vertical-align: middle !important;
+    position: relative !important;
+    top: -2px !important;
+}
+
 </style>
         <p class="ppi-note">Die Trennlinien in der Tabellen-Kopfzeile lassen sich mit der Maus ziehen (per Tastatur mit Pfeiltasten anpassen). Bei wenig Platz kannst du die Tabelle seitlich scrollen. Vollständige Dateinamen sind über den Mauszeiger lesbar.</p>
         <div class="ppi-cache-stats-scroll" tabindex="0" role="region" aria-label="Cache-Dateitabelle horizontal scrollbar">
