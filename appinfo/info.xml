@@ -120,7 +120,7 @@ Entdecke deine Panoramabilder aus einer neuen Perspektive und verwandle einzelne
   <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/04-tour-appearance.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/04-tour-appearance.png</screenshot>
   <screenshot small-thumbnail="https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/05-startpage-editor.png">https://github.com/napoweb/photosphere_photos_integration/raw/main/docs/screenshots/05-startpage-editor.png</screenshot>
   <dependencies>
-    <nextcloud min-version="35" max-version="35" />
+    <nextcloud min-version="34" max-version="35" />
   </dependencies>
 <settings>
     <admin>OCA\PhotospherePhotosIntegration\Settings\Admin</admin>
