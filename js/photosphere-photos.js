@@ -2586,6 +2586,233 @@ function ensureOpenBadge() {
 
 `;
 
+
+    // PPI SINGLE PANORAMA TOOLBAR HORIZONTAL V3
+    // Originale Tour-Abmessungen auf Desktop und Mobilgeraeten.
+
+    style.textContent += `
+      #ppi-photo-frame .ppi-single-controls {
+        display:flex!important;
+        flex-direction:row!important;
+        align-items:center!important;
+        justify-content:flex-end!important;
+        gap:7px!important;
+        margin:0!important;
+        padding:0!important;
+        box-sizing:border-box!important;
+        max-width:calc(100% - 32px);
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar {
+        position:relative!important;
+        top:auto!important;
+        right:auto!important;
+        bottom:auto!important;
+        left:auto!important;
+
+        display:flex!important;
+        flex-direction:row!important;
+        flex:0 1 auto!important;
+
+        align-items:center!important;
+        justify-content:flex-start!important;
+
+        width:max-content!important;
+        min-width:0!important;
+        max-width:none!important;
+
+        height:44px!important;
+        min-height:44px!important;
+        max-height:44px!important;
+
+        gap:7px!important;
+        padding:0 5px!important;
+        margin:0!important;
+
+        box-sizing:border-box!important;
+        border:1px solid #ffffff3b!important;
+        border-radius:13px!important;
+
+        background:rgba(7,20,31,.35)!important;
+        backdrop-filter:blur(9px);
+        -webkit-backdrop-filter:blur(9px);
+
+        box-shadow:0 4px 14px rgba(0,0,0,.24)!important;
+
+        overflow:visible!important;
+        transform:translateX(0) scaleX(1)!important;
+        transform-origin:right center!important;
+
+        transition:
+          opacity .60s ease-in-out,
+          transform .60s ease-in-out,
+          visibility 0s!important;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar[data-open="false"] {
+        opacity:0!important;
+        visibility:hidden!important;
+        pointer-events:none!important;
+
+        transform:translateX(10px) scaleX(.94)!important;
+
+        transition:
+          opacity .60s ease-in-out,
+          transform .60s ease-in-out,
+          visibility 0s linear .60s!important;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar > button {
+        display:flex!important;
+
+        align-items:center!important;
+        justify-content:center!important;
+
+        flex:0 0 34px!important;
+
+        width:34px!important;
+        height:34px!important;
+
+        min-width:34px!important;
+        min-height:34px!important;
+
+        max-width:34px!important;
+        max-height:34px!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        border:0!important;
+        border-radius:9px!important;
+
+        box-sizing:border-box!important;
+
+        font-family:system-ui,sans-serif!important;
+        font-size:22px!important;
+        font-weight:500!important;
+        line-height:1!important;
+
+        transform:none!important;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar > button[hidden] {
+        display:none!important;
+      }
+
+      #ppi-photo-frame .ppi-single-outer {
+        flex:0 0 44px!important;
+
+        width:44px!important;
+        height:44px!important;
+
+        min-width:44px!important;
+        min-height:44px!important;
+
+        max-width:44px!important;
+        max-height:44px!important;
+
+        border-radius:13px!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        box-sizing:border-box!important;
+
+        display:flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+
+        transform:none!important;
+      }
+
+      #ppi-photo-frame .ppi-single-outer svg {
+        display:block!important;
+
+        width:19px!important;
+        height:19px!important;
+
+        min-width:19px!important;
+        min-height:19px!important;
+
+        max-width:19px!important;
+        max-height:19px!important;
+
+        flex:0 0 19px!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        transform:none!important;
+        pointer-events:none!important;
+      }
+
+      #ppi-photo-frame .ppi-single-outer::before,
+      #ppi-photo-frame .ppi-single-outer::after {
+        content:none!important;
+        display:none!important;
+      }
+
+      @media(pointer:coarse) {
+        #ppi-photo-frame .ppi-single-toolbar {
+          transition:
+            opacity .25s ease,
+            transform .25s ease,
+            visibility 0s!important;
+        }
+
+        #ppi-photo-frame .ppi-single-toolbar[data-open="false"] {
+          transition:
+            opacity .25s ease,
+            transform .25s ease,
+            visibility 0s linear .25s!important;
+        }
+
+        #ppi-photo-frame .ppi-single-guide {
+          right:16px!important;
+          top:76px!important;
+          max-width:calc(100% - 32px)!important;
+        }
+      }
+
+      @media(max-width:650px) {
+        #ppi-photo-frame .ppi-single-controls {
+          top:9px!important;
+          right:max(9px,env(safe-area-inset-right))!important;
+          max-width:calc(100% - 18px);
+        }
+
+        #ppi-photo-frame .ppi-single-toolbar {
+          gap:2px!important;
+        }
+
+        #ppi-photo-frame .ppi-single-toolbar > button {
+          width:33px!important;
+          min-width:33px!important;
+          max-width:33px!important;
+          flex-basis:33px!important;
+          font-size:19px!important;
+        }
+      }
+
+      @media(max-width:320px) {
+        #ppi-photo-frame .ppi-single-controls {
+          gap:4px!important;
+        }
+
+        #ppi-photo-frame .ppi-single-toolbar {
+          gap:0!important;
+          padding:0 3px!important;
+        }
+      }
+
+      @media(prefers-reduced-motion:reduce) {
+        #ppi-photo-frame .ppi-single-toolbar,
+        #ppi-photo-frame .ppi-single-toolbar[data-open="false"] {
+          transition:none!important;
+        }
+      }
+    `;
+
     const controls = document.createElement('div');
     controls.className = 'ppi-single-controls';
 
