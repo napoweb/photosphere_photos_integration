@@ -1,3 +1,47 @@
+
+
+## 0.4.67 – 2026-12-01
+
+### Neue Funktionen
+
+- Unterstützung für Nextcloud 34 und 35.
+- Neuer einheitlicher Werkzeugbereich für einzelne 360°-Panoramen in Dateien, Fotos und unterstützten öffentlichen Freigaben.
+- Automatische Rotation einzelner Panoramen mit individuell einstellbarer Geschwindigkeit, vertikaler Bewegung und dynamischem Zoom.
+- TV-Übertragungsassistent für einzelne Panoramen mit geräteabhängigen Hinweisen zur Bildschirmübertragung.
+- Gyroskop-Steuerung für unterstützte Mobilgeräte.
+- Direkte Auswahl und Übernahme eigener PNG-Wasserzeichen aus Nextcloud-Dateien.
+- Integrierter Dateiauswahldialog für Wasserzeichen mit Ordnernavigation, Suche und Bildvorschauen.
+- Hotspot-Verbindungen können direkt in der Panorama-Vorschau des Touren-Editors entfernt werden.
+
+### Verbesserungen
+
+- Einheitliche Gestaltung der Panorama-Werkzeugleisten für Desktop und Mobilgeräte.
+- Kompakte, horizontal ausklappbare Werkzeugleiste für einzelne Panoramen.
+- Verbesserte Größe und Ausrichtung der Menü- und Schließen-Symbole.
+- Automatische Ein- und Ausblendung der Panorama-Werkzeugleiste.
+- Automatische Rotation einzelner Panoramen bleibt beim Öffnen zunächst deaktiviert.
+- Ressourcenoptimierte Vorschauerzeugung im Wasserzeichen-Dateiauswahldialog durch bedarfsgerechtes Laden sichtbarer Vorschaubilder.
+- Originale PNG-Dateien einschließlich ihrer Transparenz bleiben beim Wasserzeichen-Import erhalten.
+- Kompaktere Gestaltung der Karten im Darstellungsbereich des Touren-Editors.
+- Hexadezimale Farbwerte werden direkt in den Farbfeldern angezeigt.
+- Automatische kontrastabhängige Schriftfarbe für die angezeigten Farbwerte.
+- Verbesserte Ausrichtung der Wasserzeichen-Auswahl im Touren-Editor.
+- Verbesserte Darstellung der Wasserzeichen-Verwaltung im Administrationsbereich.
+- Deutlichere Darstellung des Löschsymbols für Hotspot-Verbindungen.
+
+### Fehlerbehebungen
+
+- Fehlerhafte Höhenberechnung des App-Inhaltsbereichs korrigiert.
+- Unnötige Leerflächen im Darstellungsbereich des Touren-Editors reduziert.
+- Veralteten Hinweis zu einer zukünftigen Funktion der automatischen Rotation entfernt.
+- Ausrichtungs- und Abstandsprobleme verschiedener Bedienelemente korrigiert.
+
+### Kompatibilität
+
+- Nextcloud 34 und 35.
+- Umfangreiche Funktionsprüfungen unter Nextcloud 34 durchgeführt.
+- Serverseitige Panorama-Erzeugung und Cache-Bereinigung unter Nextcloud 34 erfolgreich geprüft.
+
 ## 0.4.66
 
 ### Verbesserungen
