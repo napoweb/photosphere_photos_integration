@@ -2123,6 +2123,74 @@ function ensureOpenBadge() {
 
     close.id = CLOSE_ID;
 
+    // PPI SINGLE PANORAMA SVG ICONS V1
+    // Identische Symbolgroesse und geometrische Zentrierung.
+    function setOuterIcon(element, paths) {
+      const ns = 'http://www.w3.org/2000/svg';
+      const svg = document.createElementNS(ns, 'svg');
+
+      svg.setAttribute('viewBox', '0 0 24 24');
+      svg.setAttribute('width', '24');
+      svg.setAttribute('height', '24');
+      svg.setAttribute('fill', 'none');
+      svg.setAttribute('stroke', 'currentColor');
+      svg.setAttribute('stroke-width', '2');
+      svg.setAttribute('stroke-linecap', 'round');
+      svg.setAttribute('stroke-linejoin', 'round');
+      svg.setAttribute('aria-hidden', 'true');
+      svg.setAttribute('focusable', 'false');
+
+      Object.assign(svg.style, {
+        display: 'block',
+        width: '24px',
+        height: '24px',
+        flex: '0 0 24px',
+        margin: '0',
+        padding: '0',
+        transform: 'none',
+        pointerEvents: 'none'
+      });
+
+      for (const data of paths) {
+        const line = document.createElementNS(ns, 'path');
+        line.setAttribute('d', data);
+        svg.appendChild(line);
+      }
+
+      element.replaceChildren(svg);
+
+      const properties = {
+        'display': 'flex',
+        'align-items': 'center',
+        'justify-content': 'center',
+        'box-sizing': 'border-box',
+        'width': '44px',
+        'height': '44px',
+        'min-width': '44px',
+        'min-height': '44px',
+        'max-width': '44px',
+        'max-height': '44px',
+        'padding': '0',
+        'line-height': '1',
+        'text-indent': '0'
+      };
+
+      for (const [key, value] of Object.entries(properties)) {
+        element.style.setProperty(key, value, 'important');
+      }
+    }
+
+    setOuterIcon(menu, [
+      'M3 3 H21',
+      'M3 12 H21',
+      'M3 21 H21'
+    ]);
+
+    setOuterIcon(close, [
+      'M3 3 L21 21',
+      'M21 3 L3 21'
+    ]);
+
     const guide = document.createElement('aside');
     guide.className = 'ppi-single-guide';
     guide.hidden = true;
