@@ -666,6 +666,7 @@ function ensureOpenBadge() {
     const autoKeys=new Set();
     const autoAbort=new AbortController();
 
+    let autoEnabled=false;
     let autoReady=false;
     let autoTimer=0;
     let autoFrame=0;
@@ -678,7 +679,7 @@ function ensureOpenBadge() {
 
 
     function autoAllowed(){
-      return autoReady &&
+      return autoEnabled && autoReady &&
         !dead &&
         imageReady &&
         canvas.isConnected &&
@@ -1473,6 +1474,10 @@ function ensureOpenBadge() {
     // Attach events before starting the download; the loading UI is already mounted.
     void loadPanoramaImage();
     return {
+      setAutoRotation(enabled){
+        autoEnabled=Boolean(enabled);
+        scheduleAutoRotation();
+      },
       getPosition(){return {yaw,pitch};},
       rotate(position){
         if(dead)return;
@@ -1683,6 +1688,8 @@ function ensureOpenBadge() {
   });
 
   function closePanorama() {
+    singleToolbarCleanup?.();
+    singleToolbarCleanup = null;
     stopZoom();
     stopSteering();
     currentViewer?.destroy();
@@ -1700,7 +1707,7 @@ function ensureOpenBadge() {
   function isTextOrMenuTarget(target) {
     const element = target?.nodeType === 1 ? target : target?.parentElement;
     return Boolean(element?.closest(
-      'input, textarea, select, a, summary, [contenteditable=""], '
+      'input, textarea, select, a, summary, #ppi-photo-frame button, [contenteditable=""], '
       + '[contenteditable="true"], [role="menu"], [role="menuitem"], '
       + '[role="textbox"], [role="combobox"], [role="listbox"], '
       + '[role="option"], [aria-haspopup="true"]'
@@ -1877,6 +1884,445 @@ function ensureOpenBadge() {
     }
     ensureOpenBadge();
   }
+
+  /* PPI SINGLE PANORAMA TOOLBAR V1 */
+
+  let singleToolbarCleanup = null;
+
+  function createSingleToolbar(overlay) {
+
+    const controller = new AbortController();
+    const signal = controller.signal;
+
+    let timer = 0;
+    let introTimer = 0;
+    let opened = false;
+    let rotating = false;
+    let fullscreenOwned = false;
+    let disposed = false;
+
+    const style = document.createElement('style');
+
+    style.textContent = `
+      #ppi-photo-frame .ppi-single-controls {
+        position:absolute;
+        top:16px;
+        right:max(16px,env(safe-area-inset-right));
+        display:flex;
+        align-items:flex-start;
+        gap:10px;
+        z-index:20;
+        pointer-events:none;
+        font:15px system-ui,sans-serif;
+      }
+
+      #ppi-photo-frame .ppi-single-controls > *,
+      #ppi-photo-frame .ppi-single-guide {
+        pointer-events:auto;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar,
+      #ppi-photo-frame .ppi-single-outer {
+        box-sizing:border-box!important;
+        background:rgba(7,20,31,.35)!important;
+        border:1px solid #ffffff3b!important;
+        border-radius:13px!important;
+        backdrop-filter:blur(9px);
+        -webkit-backdrop-filter:blur(9px);
+        box-shadow:0 4px 14px rgba(0,0,0,.24)!important;
+        height:44px!important;
+        min-height:44px!important;
+        color:#fff!important;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar {
+        display:flex;
+        align-items:center;
+        gap:7px;
+        padding:0 5px;
+        opacity:1;
+        visibility:visible;
+        transform:translateY(0);
+        transition:
+          opacity .60s ease-in-out,
+          transform .60s ease-in-out,
+          visibility 0s;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar[data-open="false"] {
+        opacity:0;
+        visibility:hidden;
+        transform:translateY(-12px);
+        pointer-events:none!important;
+        transition:
+          opacity .60s ease-in-out,
+          transform .60s ease-in-out,
+          visibility 0s linear .60s;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar > button {
+        display:flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+        box-sizing:border-box!important;
+        flex:0 0 34px!important;
+        width:34px!important;
+        min-width:34px!important;
+        max-width:34px!important;
+        height:34px!important;
+        min-height:34px!important;
+        max-height:34px!important;
+        margin:0!important;
+        padding:0!important;
+        background:transparent!important;
+        border:0!important;
+        border-radius:9px!important;
+        color:#fff!important;
+        font:500 22px/1 system-ui,sans-serif!important;
+        cursor:pointer;
+        transform:none!important;
+        touch-action:manipulation;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar > button:hover,
+      #ppi-photo-frame .ppi-single-toolbar > button:focus-visible {
+        background:#ffffff2c!important;
+        box-shadow:0 2px 6px rgba(0,0,0,.19)!important;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar > button[aria-pressed="true"] {
+        background:rgba(255,255,255,.13)!important;
+      }
+
+      #ppi-photo-frame .ppi-single-toolbar
+      .ppi-single-glyph {
+        display:block;
+        transform:translateY(-1px);
+        pointer-events:none;
+      }
+
+      #ppi-photo-frame .ppi-single-auto[aria-pressed="false"] {
+        opacity:.66;
+      }
+
+      #ppi-photo-frame .ppi-single-outer {
+        position:relative!important;
+        display:flex!important;
+        align-items:center!important;
+        justify-content:center!important;
+        flex:0 0 44px!important;
+        width:44px!important;
+        min-width:44px!important;
+        max-width:44px!important;
+        max-height:44px!important;
+        padding:0!important;
+        margin:0!important;
+        font:500 22px/1 system-ui,sans-serif!important;
+        cursor:pointer;
+        transition:background .2s ease;
+        touch-action:manipulation;
+      }
+
+      #ppi-photo-frame .ppi-single-outer:hover,
+      #ppi-photo-frame .ppi-single-outer:focus-visible {
+        background:rgba(255,255,255,.20)!important;
+      }
+
+      #ppi-photo-frame .ppi-single-guide {
+        position:absolute;
+        z-index:21;
+        top:76px;
+        right:16px;
+        max-width:min(400px,85vw);
+        background:rgba(7,20,31,.78);
+        backdrop-filter:blur(10px);
+        border:1px solid #ffffff56;
+        border-radius:12px;
+        color:#fff;
+        padding:14px;
+        line-height:1.65;
+        font-family:system-ui,sans-serif;
+      }
+
+      #ppi-photo-frame .ppi-single-guide[hidden] {
+        display:none!important;
+      }
+
+      @media(max-width:650px) {
+        #ppi-photo-frame .ppi-single-controls {
+          top:9px;
+          right:max(9px,env(safe-area-inset-right));
+          gap:7px;
+        }
+
+        #ppi-photo-frame .ppi-single-toolbar {
+          gap:2px;
+        }
+
+        #ppi-photo-frame .ppi-single-toolbar > button {
+          width:33px!important;
+          min-width:33px!important;
+          max-width:33px!important;
+          flex-basis:33px!important;
+        }
+      }
+
+      @media(prefers-reduced-motion:reduce) {
+        #ppi-photo-frame .ppi-single-toolbar {
+          transition:none!important;
+        }
+      }
+    `;
+
+    const controls = document.createElement('div');
+    controls.className = 'ppi-single-controls';
+
+    const toolbar = document.createElement('div');
+    toolbar.className = 'ppi-single-toolbar';
+    toolbar.dataset.open = 'false';
+    toolbar.inert = true;
+    toolbar.setAttribute('role','toolbar');
+    toolbar.setAttribute('aria-label','360°-Steuerung');
+
+    function button(symbol, label, className = '') {
+      const element = document.createElement('button');
+      element.type = 'button';
+      element.className = className;
+      element.title = label;
+      element.setAttribute('aria-label',label);
+
+      const glyph = document.createElement('span');
+      glyph.className = 'ppi-single-glyph';
+      glyph.setAttribute('aria-hidden','true');
+      glyph.textContent = symbol;
+
+      element.append(glyph);
+
+      return element;
+    }
+
+    const help = button('?','Bedienung');
+    const auto = button(
+      '⟳','Autorotation einschalten','ppi-single-auto'
+    );
+
+    auto.setAttribute('aria-pressed','false');
+
+    const fullscreen = button('⛶','Vollbild einschalten');
+    fullscreen.setAttribute('aria-pressed','false');
+
+    const menu = button(
+      '☰','Menü einblenden','ppi-single-outer'
+    );
+
+    menu.setAttribute('aria-expanded','false');
+
+    const close = button(
+      '×','360°-Ansicht schließen','ppi-single-outer'
+    );
+
+    close.id = CLOSE_ID;
+
+    const guide = document.createElement('aside');
+    guide.className = 'ppi-single-guide';
+    guide.hidden = true;
+
+    guide.textContent =
+      'Maus / Finger: Panorama drehen · ' +
+      'Pfeiltasten: drehen · Strg + ↑/↓: Zoom · ' +
+      'Vollbild: ⛶ · Esc: 360°-Ansicht schließen';
+
+    toolbar.append(help,auto,fullscreen);
+
+    controls.append(toolbar,menu,close);
+
+    overlay.append(style,controls,guide);
+
+    function clearTimer(){
+      clearTimeout(timer);
+      timer=0;
+    }
+
+    function setOpen(value){
+
+      opened=Boolean(value);
+
+      if(!opened && toolbar.contains(document.activeElement)){
+        menu.focus({preventScroll:true});
+      }
+
+      toolbar.dataset.open=String(opened);
+      toolbar.inert=!opened;
+
+      menu.title=opened?'Menü ausblenden':'Menü einblenden';
+
+      menu.setAttribute('aria-label',menu.title);
+      menu.setAttribute('aria-expanded',String(opened));
+
+      if(!opened)guide.hidden=true;
+    }
+
+    function scheduleClose(){
+
+      clearTimer();
+
+      if(!opened || document.hidden || disposed)return;
+
+      timer=setTimeout(()=>{
+
+        if(disposed || document.hidden)return;
+
+        if(!guide.hidden ||
+           (toolbar.contains(document.activeElement) &&
+            document.activeElement.matches(':focus-visible'))){
+
+          scheduleClose();
+          return;
+        }
+
+        setOpen(false);
+
+      },4000);
+    }
+
+    menu.addEventListener('click',()=>{
+
+      clearTimeout(introTimer);
+
+      setOpen(!opened);
+
+      if(opened)scheduleClose();
+      else clearTimer();
+
+    },{signal});
+
+    help.addEventListener('click',()=>{
+
+      guide.hidden=!guide.hidden;
+      scheduleClose();
+
+    },{signal});
+
+    auto.addEventListener('click',()=>{
+
+      rotating=!rotating;
+
+      currentViewer?.setAutoRotation(rotating);
+
+      auto.setAttribute('aria-pressed',String(rotating));
+
+      auto.title=rotating
+        ?'Autorotation ausschalten'
+        :'Autorotation einschalten';
+
+      auto.setAttribute('aria-label',auto.title);
+
+      scheduleClose();
+
+    },{signal});
+
+    function syncFullscreen(){
+
+      const active=document.fullscreenElement===overlay;
+
+      if(!active)fullscreenOwned=false;
+
+      fullscreen.setAttribute('aria-pressed',String(active));
+
+      fullscreen.title=active
+        ?'Vollbild beenden'
+        :'Vollbild einschalten';
+
+      fullscreen.setAttribute('aria-label',fullscreen.title);
+    }
+
+    fullscreen.addEventListener('click',async()=>{
+
+      try{
+
+        if(document.fullscreenElement===overlay){
+
+          await document.exitFullscreen();
+
+        }else if(!document.fullscreenElement &&
+                 typeof overlay.requestFullscreen==='function'){
+
+          await overlay.requestFullscreen();
+
+          if(disposed){
+            if(document.fullscreenElement===overlay){
+              await document.exitFullscreen();
+            }
+            return;
+          }
+
+          fullscreenOwned=true;
+        }
+
+        syncFullscreen();
+
+      }catch(error){
+
+        console.warn('[Photo Sphere] Vollbild:',error);
+
+      }
+
+      scheduleClose();
+
+    },{signal});
+
+    document.addEventListener(
+      'fullscreenchange',syncFullscreen,{signal}
+    );
+
+    close.addEventListener('click',closePanorama,{signal});
+
+    toolbar.addEventListener('click',scheduleClose,{signal});
+
+    overlay.addEventListener('ppi-image-ready',()=>{
+
+      introTimer=setTimeout(()=>{
+
+        if(disposed || !overlay.isConnected)return;
+
+        setOpen(true);
+        scheduleClose();
+
+      },1500);
+
+    },{once:true,signal});
+
+    document.addEventListener('visibilitychange',()=>{
+
+      if(document.hidden)clearTimer();
+      else scheduleClose();
+
+    },{signal});
+
+    syncFullscreen();
+
+    singleToolbarCleanup=()=>{
+
+      disposed=true;
+
+      clearTimer();
+      clearTimeout(introTimer);
+
+      controller.abort();
+
+      if(fullscreenOwned &&
+         document.fullscreenElement===overlay){
+
+        void document.exitFullscreen().catch(()=>{});
+      }
+
+      controls.remove();
+      guide.remove();
+      style.remove();
+
+    };
+  }
+
   async function openPanorama() {
     // A touch may produce both pointerup and a synthetic click; start once only.
     if (opening || currentPanorama || document.getElementById(FRAME_ID)) return;
@@ -1899,14 +2345,6 @@ function ensureOpenBadge() {
         position: 'fixed', inset: '0', width: '100vw', height: '100vh',
         border: 'none', zIndex: '2147483646', background: '#000'
       });
-      const close = makeOverlayButton(CLOSE_ID, '360° schließen', true);
-      close.title = '360°-Ansicht schließen';
-      close.setAttribute('aria-label', '360°-Ansicht schließen');
-      close.addEventListener('click', closePanorama);
-      close.style.zIndex = '2147483647';
-      close.style.top = '18px';
-      close.style.left = 'auto';
-      close.style.right = '18px';
       // The loading veil is visible WHILE the JPEG is downloaded, not after.
       // Its top-down reveal and percentage are driven by actual received bytes.
       const loading = document.createElement('div');
@@ -2036,7 +2474,8 @@ function ensureOpenBadge() {
         closePanorama();
         status('Panoramabild konnte nicht geladen werden: ' + event.detail);
       }, { once: true });
-      document.body.append(overlay, close);
+      document.body.append(overlay);
+      createSingleToolbar(overlay);
       currentViewer = createPanoramaViewer(overlay, photo.source, xmp, watermarkOptions, zoomOptions);
 
       if (currentPanorama !== photo.source) closePanorama();
