@@ -653,12 +653,23 @@ function ensureOpenBadge() {
     }
     function requestDraw(){if(!raf&&!dead)raf=requestAnimationFrame(draw);}
 
-    // PPI_FILES_PHOTOS_AUTOROTATION_0465
-    // Gemeinsamer Files/Photos-Viewer.
-    // 2 s warten, 4 s beschleunigen, 2 Grad/s drehen.
-    // Kein Ein-/Ausschalter.
+    // PPI SINGLE PANORAMA DYNAMIC AUTOROTATION V2
+    // Originale Tour-Kamerabewegung, pro Einzelpanorama standardmaessig aus.
 
-    const autoSpeed=2*Math.PI/180;
+    const autoDefaults=Object.freeze({
+      mode:'dynamic',
+      speed:mobileTouch?3.3:2,
+      up:5,
+      down:10,
+      pitchCycle:60,
+      zoomEnabled:true,
+      zoomIn:5,
+      zoomOut:10,
+      zoomCycle:45
+    });
+
+    const autoSettings={...autoDefaults};
+    let autoElapsed=0,autoBaseFov=null;
     const autoDelay=2000;
     const autoRampDuration=4000;
 
@@ -673,9 +684,6 @@ function ensureOpenBadge() {
     let autoPreviousTime=0;
     let autoRampStart=0;
 
-    const autoReducedMotion=window.matchMedia(
-      '(prefers-reduced-motion: reduce)'
-    );
 
 
     function autoAllowed(){
@@ -684,10 +692,11 @@ function ensureOpenBadge() {
         imageReady &&
         canvas.isConnected &&
         !document.hidden &&
-        !autoReducedMotion.matches &&
         !motionEnabled &&
         autoPointers.size===0 &&
-        autoKeys.size===0;
+        autoKeys.size===0 &&
+        !heldArrows.size && !heldZoomKeys.size &&
+        !steeringFrame && !zoomFrame;
     }
 
     function stopAutoRotation(){
@@ -705,34 +714,90 @@ function ensureOpenBadge() {
 
       if(!autoAllowed())return;
 
-      const dt=autoPreviousTime
-        ?Math.min(.05,Math.max(0,
-          (time-autoPreviousTime)/1000))
-        :0;
+      const dt=autoPreviousTime?
+        Math.min(.05,Math.max(0,(time-autoPreviousTime)/1000)):0;
 
       autoPreviousTime=time;
 
-      const progress=Math.min(1,Math.max(0,
-        (time-autoRampStart)/autoRampDuration
-      ));
-
-      const acceleration=
-        progress*progress*(3-2*progress);
-
-      // Langsame horizontale Bewegung.
-      yaw+=autoSpeed*acceleration*dt;
-
-      // Sanfte Ausrichtung zum Horizont.
-      const factor=
-        (1-Math.exp(-dt/2.5))*acceleration;
-
-      pitch-=pitch*factor;
-
-      requestDraw();
-
-      autoFrame=requestAnimationFrame(
-        autoRotationTick
+      const progress=limit(
+        (time-autoRampStart)/autoRampDuration,0,1
       );
+
+      const acceleration=progress*progress*(3-2*progress);
+      const view={yaw,pitch,fov:hfov};
+
+      autoElapsed+=dt*acceleration;
+
+      const deltaYaw=
+        autoSettings.speed*Math.PI/180*acceleration*dt;
+
+      let deltaPitch=0;
+      let deltaFov=0;
+
+      if(autoSettings.mode==='horizontal'){
+        deltaPitch=-view.pitch*
+          (1-Math.exp(-dt/2.5))*acceleration;
+      }
+
+      if(autoSettings.mode==='dynamic'){
+        const upper=autoSettings.up*Math.PI/180;
+        const lower=-autoSettings.down*Math.PI/180;
+        const middle=(upper+lower)/2;
+        const amplitude=(upper-lower)/2;
+        const phase=autoElapsed/autoSettings.pitchCycle*2*Math.PI;
+
+        const target=middle+Math.sin(phase)*amplitude;
+
+        const correction=(target-view.pitch)*
+          (1-Math.exp(-dt/1.3))*acceleration;
+
+        const maxStep=3*Math.PI/180*dt*acceleration;
+
+        deltaPitch=limit(correction,-maxStep,maxStep);
+      }
+
+      if(autoSettings.zoomEnabled &&
+         (autoSettings.zoomIn>0 || autoSettings.zoomOut>0) &&
+         Number.isFinite(view.fov)){
+
+        if(!Number.isFinite(autoBaseFov)){
+          autoBaseFov=view.fov;
+        }
+
+        const limits={min:MIN_FOV,max:MAX_FOV};
+
+        const near=limit(
+          autoBaseFov*(1-autoSettings.zoomIn/100),
+          limits.min,limits.max
+        );
+
+        const far=limit(
+          autoBaseFov*(1+autoSettings.zoomOut/100),
+          limits.min,limits.max
+        );
+
+        const middle=(near+far)/2;
+        const amplitude=(far-near)/2;
+        const phase=autoElapsed/autoSettings.zoomCycle*2*Math.PI;
+
+        const target=middle-Math.sin(phase)*amplitude;
+
+        const correction=(target-view.fov)*
+          (1-Math.exp(-dt/1.5))*acceleration;
+
+        const maxStep=2*dt*acceleration;
+
+        deltaFov=limit(correction,-maxStep,maxStep);
+      }
+
+      yaw+=deltaYaw;
+      pitch=limit(pitch+deltaPitch,-Math.PI/2+.02,Math.PI/2-.02);
+      touchYawTarget=yaw;
+      touchPitchTarget=pitch;
+      if(deltaFov)setFov(hfov+deltaFov);
+      else requestDraw();
+
+      autoFrame=requestAnimationFrame(autoRotationTick);
     }
 
     function scheduleAutoRotation(){
@@ -777,9 +842,7 @@ function ensureOpenBadge() {
     });
 
     const finishAutoPointer=event=>{
-      autoPointers.delete(event.pointerId);
-
-      if(autoPointers.size===0)
+      if(autoPointers.delete(event.pointerId) && autoPointers.size===0)
         scheduleAutoRotation();
     };
 
@@ -847,7 +910,7 @@ function ensureOpenBadge() {
     ]);
 
     window.addEventListener('keydown',event=>{
-      if(!manualKeys.has(event.key))return;
+      if(!manualKeys.has(event.key)||isTextOrMenuTarget(event.target))return;
 
       autoKeys.add(event.key);
       stopAutoRotation();
@@ -879,12 +942,10 @@ function ensureOpenBadge() {
       }
     },{signal:autoAbort.signal});
 
-    // Systemeinstellung für reduzierte Bewegung.
-    autoReducedMotion.addEventListener?.(
-      'change',
-      scheduleAutoRotation,
-      {signal:autoAbort.signal}
-    );
+    window.addEventListener('blur',()=>{
+      autoKeys.clear();autoPointers.clear();stopAutoRotation();
+    },{signal:autoAbort.signal});
+    window.addEventListener('focus',scheduleAutoRotation,{signal:autoAbort.signal});
 
 
     function cropValue() {
@@ -910,135 +971,18 @@ function ensureOpenBadge() {
     let motionEnabled=false, motionAnchor=null, motionFrame=0, motionLast=0;
     let motionTargetYaw=0, motionTargetPitch=0;
     let sensorScreenAngle=null, sensorLastHeading=null;
-    // A single sliding control: its border and background belong to the
-    // outer shell. The integrated grip has no separate frame or decoration.
-    // Hide the entire control until the panorama's loading overlay and blur
-    // transition have completed.
-    let gyroOpen=false;
-    let gyroHintTimer=0;
-    let gyroHintAnimation=null;
-    const gyroShell=document.createElement('div');
-    const gyroTab=document.createElement('button');
-    const gyroPanel=document.createElement('div');
     const gyroSwitch=document.createElement('button');
-    let closeMobilePanel=()=>{};
-    if (mobileTouch) {
-      const CLOSED_OFFSET='translateY(-50%) translateX(calc(100% - 14px))';
-      const OPEN_OFFSET='translateY(-50%) translateX(0)';
-      Object.assign(gyroShell.style,{
-        position:'absolute',right:'0',top:'76%',zIndex:'4',
-        display:'flex',alignItems:'stretch',gap:'0',width:'min(198px, 92vw)',
-        boxSizing:'border-box',overflow:'hidden',
-        background:'rgba(8, 18, 28, .20)',color:'#fff',
-        border:'1px solid rgba(255,255,255,.88)',borderRight:'none',
-        borderRadius:'13px 0 0 13px',
-        backdropFilter:'blur(2px)',WebkitBackdropFilter:'blur(2px)',
-        boxShadow:'0 10px 28px rgba(0,0,0,.14)',
-        transform:CLOSED_OFFSET,
-        transition:'transform .29s cubic-bezier(.2,.8,.25,1)',
-        visibility:'hidden',pointerEvents:'none'
-      });
-      gyroPanel.setAttribute('aria-label','Gyroskop-Steuerung');
-      Object.assign(gyroPanel.style,{
-        flex:'1 1 auto',minWidth:'0',padding:'10px 25px 10px 5px',
-        boxSizing:'border-box',display:'flex',flexDirection:'column',
-        alignItems:'center',justifyContent:'center',textAlign:'center',
-        opacity:'0',visibility:'hidden',pointerEvents:'none',
-        transition:'opacity .2s ease, visibility .2s ease'
-      });
-      const heading=document.createElement('div');
-      heading.textContent='360°-Steuerung';
-      Object.assign(heading.style,{
-        font:'600 12px system-ui,sans-serif',marginBottom:'7px',
-        textShadow:'0 1px 3px rgba(0,0,0,.6)'
-      });
-      gyroSwitch.type='button';
-      gyroSwitch.textContent='Gyroskop: Aus';
-      Object.assign(gyroSwitch.style,{
-        background:'rgba(8, 18, 28, .20)',color:'#fff',
-        border:'1px solid rgba(255,255,255,.88)',borderRadius:'999px',
-        padding:'8px 10px',font:'600 12px system-ui,sans-serif',
-        cursor:'pointer',touchAction:'manipulation',whiteSpace:'nowrap',maxWidth:'100%',
-        width:'100%',minHeight:'35px',boxSizing:'border-box',
-        textShadow:'0 1px 3px rgba(0,0,0,.6)'
-      });
-      if (!motionAvailable) gyroSwitch.style.display='none';
-      gyroPanel.append(heading,gyroSwitch);
-      gyroTab.type='button';
-      gyroTab.textContent='';
-      gyroTab.title='Gyroskop-Steuerung aufklappen';
-      gyroTab.setAttribute('aria-label','Gyroskop-Steuerung öffnen');
-      gyroTab.setAttribute('aria-expanded','false');
-      Object.assign(gyroTab.style,{
-        flex:'0 0 14px',alignSelf:'stretch',minHeight:'72px',
-        background:'transparent',border:'0',borderRadius:'0',padding:'0',
-        cursor:'pointer',touchAction:'manipulation',
-        WebkitTapHighlightColor:'transparent'
-      });
-      function stopGyroHint() {
-        if (gyroHintTimer) clearTimeout(gyroHintTimer);
-        gyroHintTimer=0;
-        if (gyroHintAnimation) { gyroHintAnimation.cancel(); gyroHintAnimation=null; }
-      }
-      function setGyroPanelOpen(open) {
-        if (dead || !gyroShell.isConnected) return;
-        stopGyroHint();
-        gyroOpen=Boolean(open);
-        gyroShell.style.transform=gyroOpen ? OPEN_OFFSET : CLOSED_OFFSET;
-        gyroPanel.style.opacity=gyroOpen ? '1' : '0';
-        gyroPanel.style.visibility=gyroOpen ? 'visible' : 'hidden';
-        gyroPanel.style.pointerEvents=gyroOpen ? 'auto' : 'none';
-        gyroTab.setAttribute('aria-expanded',String(gyroOpen));
-        gyroTab.setAttribute('aria-label',gyroOpen
-          ? 'Gyroskop-Steuerung schließen' : 'Gyroskop-Steuerung öffnen');
-      }
-      closeMobilePanel=()=>setGyroPanelOpen(false);
-
-      container.addEventListener('pointerdown',event=>{
-        if(gyroOpen && !gyroShell.contains(event.target)){
-          closeMobilePanel();
-        }
-      },{signal:autoAbort.signal});
-
-      // The entire sliding surface acts as the open/close touch target.
-      // Only the dedicated gyro switch has its own independent action.
-      gyroShell.addEventListener('click', event => {
-        if (event.target === gyroSwitch || gyroSwitch.contains(event.target)
-            || event.target.closest?.('.ppi-mobile-fullscreen')) return;
-        setGyroPanelOpen(!gyroOpen);
-      });
-      gyroSwitch.addEventListener('click', event => {
-        // Do not let the click reach the shell and immediately reopen it.
-        event.stopPropagation();
-        setGyroPanelOpen(false);
-      });
-      // The panel and its grip share one parent border/background. The grip
-      // is the LEFT edge of the sliding surface so it remains visible and clickable
-      // while the rest of the shell is translated off the right screen edge.
-      gyroShell.append(gyroTab,gyroPanel);
-      container.appendChild(gyroShell);
-      container.addEventListener('ppi-image-ready', () => {
-        // The first GPU frame still has a loading veil (650 ms) and a canvas
-        // blur transition (720 ms). Only reveal the grip after both finish.
-        gyroHintTimer=setTimeout(() => {
-          gyroHintTimer=0;
-          if (dead || !gyroShell.isConnected) return;
-          gyroShell.style.visibility='visible';
-          gyroShell.style.pointerEvents='auto';
-          if (gyroOpen || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-              || typeof gyroShell.animate!=='function') return;
-          gyroHintAnimation=gyroShell.animate([
-            {transform:CLOSED_OFFSET,offset:0},
-            {transform:'translateY(-50%) translateX(calc(100% - 34px))',offset:.42},
-            {transform:'translateY(-50%) translateX(calc(100% - 34px))',offset:.58},
-            {transform:CLOSED_OFFSET,offset:1}
-          ],{duration:780,iterations:2,easing:'ease-in-out'});
-          gyroHintAnimation.addEventListener('finish',()=>{
-            gyroHintAnimation=null;
-          },{once:true});
-        },1500);
-      },{once:true});
+    gyroSwitch.type='button';
+    gyroSwitch.hidden=!motionAvailable;
+    gyroSwitch.innerHTML=`<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-25 12 12)"/><path d="M3 8a9 9 0 0 0 2 10M21 16a9 9 0 0 0-2-10"/></svg>`;
+    function syncGyroButton(){
+      const label=motionEnabled?'Gyroskop ausschalten':'Gyroskop einschalten';
+      gyroSwitch.title=label;
+      gyroSwitch.setAttribute('aria-label',label);
+      gyroSwitch.setAttribute('aria-pressed',String(motionEnabled));
     }
+    syncGyroButton();
+    let motionPending=false;
     function shortestAngle(value){return Math.atan2(Math.sin(value),Math.cos(value));}
     function quatMultiply(a,b){return {
       x:a.w*b.x+a.x*b.w+a.y*b.z-a.z*b.y,
@@ -1133,146 +1077,34 @@ function ensureOpenBadge() {
       window.removeEventListener('deviceorientation',orientationHandler);
       if (motionFrame) cancelAnimationFrame(motionFrame);
       motionFrame=0;
-      if (gyroSwitch.isConnected) gyroSwitch.textContent='Gyroskop: Aus';
+      syncGyroButton();
       scheduleAutoRotation();
     }
-    if (motionAvailable) gyroSwitch.addEventListener('click',async () => {
-      if (motionEnabled) {stopMotion();return;}
-      try {
-        if (typeof DeviceOrientationEvent.requestPermission === 'function') {
+    if(motionAvailable)gyroSwitch.addEventListener('click',async()=>{
+      if(dead||motionPending)return;
+      if(motionEnabled){stopMotion();return;}
+      motionPending=true;
+      try{
+        if(typeof DeviceOrientationEvent.requestPermission==='function'){
           const permission=await DeviceOrientationEvent.requestPermission();
-          if (permission!=='granted') throw new Error('Sensorzugriff nicht erlaubt');
+          if(permission!=='granted')throw new Error('Sensorzugriff nicht erlaubt');
         }
+        if(dead)return;
         motionAnchor=null;sensorLastHeading=null;sensorScreenAngle=null;
         motionTargetYaw=yaw;motionTargetPitch=pitch;
         stopAutoRotation();
         motionEnabled=true;
-        gyroSwitch.textContent='Gyroskop: Ein';
+        syncGyroButton();
         window.addEventListener('deviceorientation',orientationHandler);
         motionFrame=requestAnimationFrame(motionTick);
-      } catch(error) {
-        stopMotion();gyroSwitch.textContent='Gyroskop nicht verfügbar';
-        console.warn('[Photo Sphere] Gyroskop:',error);
-      }
-    });
-
-    // PPI_MOBILE_FULLSCREEN_0465
-    // Design des mobilen Tour-Bedienfelds uebernommen.
-    // Vollbild oberhalb des Gyroskops im gleichen Panel.
-    // Ohne Gyroskop bleibt eine separate Schaltflaeche sichtbar.
-
-    let mobileFullscreenOwned=false;
-
-    if(mobileTouch &&
-       typeof document.documentElement.requestFullscreen==='function'){
-
-      const fullscreenButton=document.createElement('button');
-      fullscreenButton.type='button';
-      fullscreenButton.className='ppi-mobile-fullscreen';
-      fullscreenButton.textContent='⛶ Vollbild';
-      fullscreenButton.title='Vollbild einschalten';
-
-      fullscreenButton.setAttribute(
-        'aria-label','Vollbild einschalten'
-      );
-      fullscreenButton.setAttribute(
-        'aria-pressed','false'
-      );
-
-      // Exakt die wesentlichen Schaltflaechen-Werte
-      // aus templates/tour-public.php:
-      // Weisse Kontur, dunkler transparenter Hintergrund,
-      // Pill-Form, Schrift, Textschatten und Bediengroesse.
-
-      Object.assign(fullscreenButton.style,{
-        border:'1px solid rgba(255,255,255,.88)',
-        background:'rgba(8,18,28,.20)',
-        borderRadius:'999px',
-        color:'#fff',
-        padding:'8px 10px',
-        cursor:'pointer',
-        font:'600 12px system-ui,sans-serif',
-        touchAction:'manipulation',
-        whiteSpace:'nowrap',
-        textShadow:'0 1px 3px rgba(0,0,0,.6)',
-        width:'100%',
-        minHeight:'35px',
-        boxSizing:'border-box',
-        display:'flex',
-        alignItems:'center',
-        justifyContent:'center',
-        textAlign:'center',
-        WebkitTapHighlightColor:'transparent'
-      });
-
-      const syncFullscreen=()=>{
-        if(dead)return;
-
-        const active=
-          document.fullscreenElement===document.documentElement;
-
-        fullscreenButton.title=active
-          ?'Vollbild beenden'
-          :'Vollbild einschalten';
-
-        fullscreenButton.setAttribute(
-          'aria-label',fullscreenButton.title
-        );
-
-        fullscreenButton.setAttribute(
-          'aria-pressed',String(active)
-        );
-
-        // Die Schaltflaechenfarbe bleibt wie im Tour-Modus.
-        // Der aktive Zustand wird ueber aria-pressed gemeldet.
-
-        if(!active)mobileFullscreenOwned=false;
-      };
-
-      fullscreenButton.addEventListener('click',async event=>{
-        event.preventDefault();
-        event.stopPropagation();
-
-        if(dead)return;
-
-        // Wie im Tour-Viewer:
-        // Das ausklappbare Bedienfeld beim Aktivieren
-        // der Vollbildfunktion wieder schliessen.
-        closeMobilePanel();
-
-        try{
-          if(document.fullscreenElement===document.documentElement){
-            await document.exitFullscreen();
-            mobileFullscreenOwned=false;
-          }else if(!document.fullscreenElement){
-            // Das gesamte Dokument verwenden, damit die
-            // externe Schliessen-Schaltflaeche sichtbar bleibt.
-            await document.documentElement.requestFullscreen();
-            mobileFullscreenOwned=true;
-          }
-        }catch(error){
-          console.warn(
-            '[Photo Sphere] Vollbild nicht verfuegbar:',
-            error
-          );
+      }catch(error){
+        if(!dead){
+          stopMotion();
+          gyroSwitch.title='Gyroskop nicht verfügbar oder nicht erlaubt';
+          console.warn('[Photo Sphere] Gyroskop:',error);
         }
-
-        syncFullscreen();
-      },{signal:autoAbort.signal});
-
-      document.addEventListener(
-        'fullscreenchange',
-        syncFullscreen,
-        {signal:autoAbort.signal}
-      );
-
-      // Gleiche Schiebeflaeche und Animation wie beim Gyroskop.
-      // Vollbild steht immer oberhalb der Gyroskop-Funktion.
-      gyroPanel.insertBefore(fullscreenButton,gyroSwitch);
-      gyroPanel.style.gap='6px';
-
-      syncFullscreen();
-    }
+      }finally{motionPending=false;}
+    },{signal:autoAbort.signal});
 
     const crop=cropValue();
     // Touch swipes move the view directly with the finger rather than following
@@ -1474,10 +1306,17 @@ function ensureOpenBadge() {
     // Attach events before starting the download; the loading UI is already mounted.
     void loadPanoramaImage();
     return {
+      autoDefaults,autoSettings,gyroSwitch,
       setAutoRotation(enabled){
+        if(dead)return;
+        if(enabled&&!autoEnabled){autoElapsed=0;autoBaseFov=hfov;}
         autoEnabled=Boolean(enabled);
         scheduleAutoRotation();
       },
+      ensureAutoBaseFov(){if(!Number.isFinite(autoBaseFov))autoBaseFov=hfov;},
+      resetAutoPhase(){autoElapsed=0;},
+      pauseAutoRotation:stopAutoRotation,
+      resumeAutoRotation:scheduleAutoRotation,
       getPosition(){return {yaw,pitch};},
       rotate(position){
         if(dead)return;
@@ -1495,14 +1334,10 @@ function ensureOpenBadge() {
       zoomIn(){setFov(hfov-8);},
       zoomOut(){setFov(hfov+8);},
       destroy(){
-        if(mobileFullscreenOwned &&
-           document.fullscreenElement===document.documentElement){
-          void document.exitFullscreen().catch(()=>{});
-        }
         dead=true;
         stopAutoRotation();
         autoAbort.abort();
-        stopMotion();if (gyroHintTimer) clearTimeout(gyroHintTimer);if (gyroHintAnimation) gyroHintAnimation.cancel();gyroShell.remove();if(raf)cancelAnimationFrame(raf);
+        stopMotion();gyroSwitch.remove();if(raf)cancelAnimationFrame(raf);
         downloadController.abort();
         resizeObserver?.disconnect();
         image.onload=null;image.onerror=null;image.src='';
@@ -1523,12 +1358,14 @@ function ensureOpenBadge() {
   function sphereViewer() { return currentViewer; }
 
   function stopSteering() {
+    const wasMoving=Boolean(steeringFrame||heldArrows.size||lastSteeringTime);
     heldArrows.clear();
     if (steeringFrame) cancelAnimationFrame(steeringFrame);
     steeringFrame = 0;
     lastSteeringTime = 0;
     velocityX = 0;
     velocityY = 0;
+    if(wasMoving)currentViewer?.resumeAutoRotation();
   }
   // Smoothly move velocity towards the requested direction.  Starting from
   // rest takes ~0.4 s, while releasing the keys takes ~0.3 s to settle.
@@ -1599,6 +1436,7 @@ function ensureOpenBadge() {
     event.preventDefault();
     event.stopImmediatePropagation();
     heldArrows.add(event.key);
+    currentViewer?.pauseAutoRotation();
     if (!steeringFrame) steeringFrame = requestAnimationFrame(steeringTick);
   }
   function handleSteeringKeyUp(event) {
@@ -1611,11 +1449,13 @@ function ensureOpenBadge() {
     if (!steeringFrame) steeringFrame = requestAnimationFrame(steeringTick);
   }
   function stopZoom() {
+    const wasMoving=Boolean(zoomFrame||heldZoomKeys.size||lastZoomTime);
     heldZoomKeys.clear();
     if (zoomFrame) cancelAnimationFrame(zoomFrame);
     zoomFrame = 0;
     lastZoomTime = 0;
     zoomVelocity = 0;
+    if(wasMoving)currentViewer?.resumeAutoRotation();
   }
   function zoomTick(now) {
     zoomFrame = 0;
@@ -1654,6 +1494,7 @@ function ensureOpenBadge() {
     event.preventDefault(); event.stopImmediatePropagation();
     stopSteering();
     heldZoomKeys.add(event.key);
+    currentViewer?.pauseAutoRotation();
     if (!zoomFrame) zoomFrame = requestAnimationFrame(zoomTick);
   }
   function handleZoomKeyUp(event) {
@@ -1690,6 +1531,7 @@ function ensureOpenBadge() {
   function closePanorama() {
     singleToolbarCleanup?.();
     singleToolbarCleanup = null;
+    singleToolbarEscape = null;
     stopZoom();
     stopSteering();
     currentViewer?.destroy();
@@ -1716,6 +1558,9 @@ function ensureOpenBadge() {
   function handleKeyboard(event) {
     const frameOpen = Boolean(document.getElementById(FRAME_ID));
     if (event.key === 'Escape' && frameOpen) {
+      if(singleToolbarEscape?.()){
+        event.preventDefault();event.stopImmediatePropagation();return;
+      }
       // Preserve existing Escape behavior.
       event.preventDefault();
       event.stopPropagation();
@@ -1885,9 +1730,10 @@ function ensureOpenBadge() {
     ensureOpenBadge();
   }
 
-  /* PPI SINGLE PANORAMA TOOLBAR V1 */
+  /* PPI SINGLE PANORAMA TOOLBAR V2 */
 
   let singleToolbarCleanup = null;
+  let singleToolbarEscape = null;
 
   function createSingleToolbar(overlay) {
 
@@ -1897,7 +1743,16 @@ function ensureOpenBadge() {
     let timer = 0;
     let introTimer = 0;
     let opened = false;
-    let rotating = false;
+    let autoEnabled=false;
+    const panorama=currentViewer;
+    const root=overlay;
+    const mobile=()=>matchMedia('(pointer:coarse)').matches;
+    const cap=(v,a,b)=>Math.max(a,Math.min(b,v));
+    const {autoSettings,autoDefaults,gyroSwitch}=panorama;
+    let autoSettingsPanel=null,autoSettingsTrigger=null,autoPanelOpen=false;
+    let autoSettingsIdleTimer=0,autoSelectBusy=false;
+    const autoSettingsPointers=new Set(),toolbarPointers=new Set();
+    let castAssistant=null;
     let fullscreenOwned = false;
     let disposed = false;
 
@@ -2074,6 +1929,663 @@ function ensureOpenBadge() {
       }
     `;
 
+    style.textContent += `
+/* PPI TV CAST ASSISTANT V1 */
+
+#ppi-photo-frame #ppi-single-cast svg {
+    display:block;
+    width:22px;
+    height:22px;
+    margin:auto;
+    pointer-events:none;
+}
+
+#ppi-photo-frame #ppi-single-mobile-cast {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:8px;
+}
+
+#ppi-photo-frame #ppi-single-mobile-cast svg {
+    flex-shrink:0;
+    width:19px;
+    height:19px;
+    pointer-events:none;
+}
+
+#ppi-photo-frame #ppi-single-cast-panel {
+
+    position:absolute;
+    z-index:90;
+
+    right:16px;
+    top:76px;
+
+    width:350px;
+    max-width:calc(100% - 24px);
+    max-height:calc(100% - 100px);
+
+    box-sizing:border-box;
+    overflow:auto;
+    overscroll-behavior:contain;
+
+    background:rgba(7,20,31,.47);
+    backdrop-filter:blur(9px);
+    -webkit-backdrop-filter:blur(9px);
+
+    border:1px solid #ffffff3b;
+    border-radius:13px;
+
+    box-shadow:0 10px 28px rgba(0,0,0,.24);
+
+    padding:15px;
+    color:#fff;
+
+    font-family:inherit;
+    font-size:14px;
+    line-height:1.55;
+
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+
+    transform:translateY(-7px) scale(.97);
+    transform-origin:top right;
+
+    transition:
+        opacity .20s ease,
+        transform .20s ease,
+        visibility 0s linear .20s;
+}
+
+#ppi-photo-frame #ppi-single-cast-panel.ppi-cast-open {
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+
+    transform:translateY(0) scale(1);
+
+    transition:
+        opacity .20s ease,
+        transform .20s ease,
+        visibility 0s;
+}
+
+#ppi-photo-frame .ppi-cast-heading {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+
+    padding-bottom:10px;
+    margin-bottom:12px;
+
+    border-bottom:1px solid rgba(255,255,255,.18);
+}
+
+#ppi-photo-frame .ppi-cast-heading strong {
+    color:inherit;
+    font-size:16px;
+    font-weight:650;
+}
+
+#ppi-photo-frame .ppi-cast-close {
+
+    display:grid;
+    place-items:center;
+
+    width:30px;
+    height:30px;
+    min-width:30px;
+    min-height:30px;
+
+    padding:0;
+    margin:0;
+
+    background:transparent!important;
+    color:inherit!important;
+    border:1px solid transparent!important;
+    border-radius:8px;
+
+    font-size:22px;
+    line-height:1;
+
+    cursor:pointer;
+}
+
+#ppi-photo-frame .ppi-cast-close:hover,
+#ppi-photo-frame .ppi-cast-close:focus-visible {
+    background:rgba(255,255,255,.14)!important;
+    border-color:rgba(255,255,255,.24)!important;
+}
+
+#ppi-photo-frame .ppi-cast-platform {
+    font-size:12px;
+    opacity:.76;
+    margin-bottom:10px;
+}
+
+#ppi-photo-frame .ppi-cast-steps {
+    margin:8px 0 15px;
+    padding-left:20px;
+}
+
+#ppi-photo-frame .ppi-cast-steps li {
+    padding:3px 0;
+    color:inherit;
+}
+
+#ppi-photo-frame .ppi-cast-shortcut {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    padding:10px 0;
+}
+
+#ppi-photo-frame .ppi-cast-shortcut kbd {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    min-width:34px;
+    padding:7px 12px;
+
+    color:inherit;
+    background:rgba(255,255,255,.12);
+    border:1px solid rgba(255,255,255,.34);
+    border-radius:7px;
+
+    box-shadow:0 2px 6px rgba(0,0,0,.19);
+
+    font:inherit;
+    font-weight:650;
+}
+
+#ppi-photo-frame .ppi-cast-device-label {
+    display:block;
+    font-size:12px;
+    margin-bottom:5px;
+    opacity:.8;
+}
+
+#ppi-photo-frame #ppi-single-cast-device-select {
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+
+    color:#fff!important;
+    background:rgba(255,255,255,.10)!important;
+
+    border:1px solid rgba(255,255,255,.25)!important;
+    border-radius:8px;
+
+    padding:8px 10px;
+    margin:0;
+
+    font:inherit;
+    cursor:pointer;
+}
+
+#ppi-photo-frame #ppi-single-cast-device-select:hover {
+    background:rgba(255,255,255,.16)!important;
+}
+
+#ppi-photo-frame #ppi-single-cast-device-select option {
+    color:#fff;
+    background:#142b43;
+}
+
+#ppi-photo-frame .ppi-cast-note {
+    font-size:11px;
+    opacity:.72;
+    margin:12px 0 0;
+}
+
+/* Mauszeiger bei geöffnetem Assistenten sichtbar halten. */
+
+#ppi-photo-frame.ppi-cursor-hidden.ppi-cast-active,
+#ppi-photo-frame.ppi-cursor-hidden.ppi-cast-active * {
+    cursor:auto!important;
+}
+
+#ppi-photo-frame.ppi-cursor-hidden.ppi-cast-active button,
+#ppi-photo-frame.ppi-cursor-hidden.ppi-cast-active select {
+    cursor:pointer!important;
+}
+
+/* Mobile und kleine Fenster. */
+
+@media screen and (max-width:600px) {
+
+    #ppi-photo-frame #ppi-single-cast-panel {
+        width:calc(100% - 24px);
+        max-width:350px;
+        right:12px;
+        padding:13px;
+        font-size:13px;
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    #ppi-photo-frame #ppi-single-cast-panel,
+    #ppi-photo-frame #ppi-single-cast-panel.ppi-cast-open {
+        transition:none!important;
+        transform:none!important;
+    }
+}
+
+
+
+/* PPI TV CAST DESIGN V2 */
+
+/* Mobil: Fenster mittig im Viewer positionieren.
+   Important overrides the dynamic desktop positioning. */
+
+@media screen and (max-width:900px),
+       (pointer:coarse) {
+
+    #ppi-photo-frame #ppi-single-cast-panel {
+
+        top:50%!important;
+        left:50%!important;
+        right:auto!important;
+        bottom:auto!important;
+
+        width:min(350px,calc(100% - 32px))!important;
+        max-width:calc(100% - 32px)!important;
+        max-height:calc(100% - 32px)!important;
+
+        transform:translate(-50%,-50%) scale(.96);
+        transform-origin:center center;
+
+        padding:15px;
+    }
+
+    #ppi-photo-frame #ppi-single-cast-panel.ppi-cast-open {
+        transform:translate(-50%,-50%) scale(1);
+    }
+}
+
+@media (prefers-reduced-motion:reduce) and (max-width:900px),
+       (prefers-reduced-motion:reduce) and (pointer:coarse) {
+
+    #ppi-photo-frame #ppi-single-cast-panel,
+    #ppi-photo-frame #ppi-single-cast-panel.ppi-cast-open {
+
+        transition:none!important;
+        transform:translate(-50%,-50%)!important;
+    }
+}
+
+/* END PPI TV CAST DESIGN V2 */
+
+
+/* PPI DYNAMIC AUTOROTATION V1 */
+
+#ppi-photo-frame #ppi-single-autorotate,
+#ppi-photo-frame #ppi-single-mobile-autorotate {
+    position:relative!important;
+    user-select:none;
+    -webkit-user-select:none;
+    -webkit-touch-callout:none;
+}
+
+#ppi-photo-frame #ppi-single-autorotate::after,
+#ppi-photo-frame #ppi-single-mobile-autorotate::after {
+    content:"";
+    position:absolute;
+    right:3px;
+    bottom:3px;
+    width:0;
+    height:0;
+    border-left:3px solid transparent;
+    border-right:3px solid transparent;
+    border-top:4px solid currentColor;
+    opacity:.8;
+    pointer-events:none;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings {
+    position:absolute;
+    z-index:91;
+    right:16px;
+    top:76px;
+    width:350px;
+    max-width:calc(100% - 24px);
+    max-height:calc(100% - 100px);
+    box-sizing:border-box;
+    overflow:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    background:rgba(7,20,31,.35);
+    backdrop-filter:blur(9px);
+    -webkit-backdrop-filter:blur(9px);
+    border:1px solid #ffffff3b;
+    border-radius:13px;
+    box-shadow:0 4px 14px rgba(0,0,0,.24);
+    padding:15px;
+    color:#fff;
+    font:14px/1.4 system-ui,sans-serif;
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+    transform:translateY(-8px) scale(.97);
+    transform-origin:top right;
+    transition:opacity .25s ease,transform .25s ease,
+               visibility 0s linear .25s;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings.ppi-auto-open {
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+    transform:translateY(0) scale(1);
+    transition:opacity .25s ease,transform .25s ease,visibility 0s;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings * {
+    box-sizing:border-box;
+}
+
+#ppi-photo-frame .ppi-auto-heading {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    padding-bottom:9px;
+    margin-bottom:12px;
+    border-bottom:1px solid #ffffff30;
+}
+
+#ppi-photo-frame .ppi-auto-heading strong {
+    color:inherit;
+    font-size:16px;
+    font-weight:650;
+}
+
+#ppi-photo-frame .ppi-auto-close {
+    display:grid!important;
+    place-items:center;
+    width:30px!important;
+    min-width:30px!important;
+    height:30px!important;
+    min-height:30px!important;
+    padding:0!important;
+    margin:0!important;
+    color:#fff!important;
+    background:transparent!important;
+    border:0!important;
+    border-radius:8px;
+    font-size:24px;
+    cursor:pointer;
+}
+
+#ppi-photo-frame .ppi-auto-close:hover {
+    background:#ffffff2c!important;
+}
+
+#ppi-photo-frame .ppi-auto-section {
+    margin-top:12px;
+    padding-top:12px;
+    border-top:1px solid #ffffff30;
+}
+
+#ppi-photo-frame .ppi-auto-section strong {
+    font-weight:650;
+    color:inherit;
+}
+
+#ppi-photo-frame .ppi-auto-switch-row {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    color:inherit;
+}
+
+#ppi-photo-frame #ppi-single-auto-mode {
+    display:block;
+    width:100%;
+    max-width:100%;
+    margin:7px 0 0;
+    padding:7px 9px;
+    border:1px solid #ffffff40!important;
+    background:#ffffff18!important;
+    border-radius:8px;
+    color:#fff!important;
+    font:inherit;
+}
+
+#ppi-photo-frame #ppi-single-auto-mode option {
+    background:#142b43;
+    color:#fff;
+}
+
+#ppi-photo-frame .ppi-auto-range {
+    margin-top:12px;
+}
+
+#ppi-photo-frame .ppi-auto-range-label {
+    display:flex;
+    justify-content:space-between;
+    align-items:center;
+    gap:8px;
+    color:inherit;
+    font-size:13px;
+}
+
+#ppi-photo-frame .ppi-auto-range-label output {
+    color:#fff;
+    font-weight:650;
+    font-variant-numeric:tabular-nums;
+    white-space:nowrap;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="range"] {
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    display:block!important;
+    width:100%!important;
+    min-width:0!important;
+    height:22px!important;
+    min-height:22px!important;
+    padding:0!important;
+    margin:3px 0 0!important;
+    border:0!important;
+    background:transparent!important;
+    box-shadow:none!important;
+    cursor:pointer;
+    touch-action:pan-y;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="range"]::-webkit-slider-runnable-track {
+    height:4px;
+    border-radius:99px;
+    background:linear-gradient(to right,
+      #ffffffd9 0%,
+      #ffffffd9 var(--ppi-range-progress,50%),
+      #ffffff40 var(--ppi-range-progress,50%),
+      #ffffff40 100%);
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="range"]::-webkit-slider-thumb {
+    appearance:none;
+    -webkit-appearance:none;
+    width:16px;
+    height:16px;
+    margin-top:-6px;
+    border-radius:50%;
+    border:0;
+    background:#fff;
+    box-shadow:0 2px 6px #0005;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="range"]::-moz-range-track {
+    height:4px;
+    border-radius:99px;
+    background:#ffffff40;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="range"]::-moz-range-progress {
+    height:4px;
+    border-radius:99px;
+    background:#ffffffd9;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="range"]::-moz-range-thumb {
+    width:16px;
+    height:16px;
+    background:#fff;
+    border:0;
+    border-radius:50%;
+    box-shadow:0 2px 6px #0005;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="checkbox"] {
+    appearance:none!important;
+    -webkit-appearance:none!important;
+    position:relative;
+    flex:0 0 36px;
+    width:36px!important;
+    height:20px!important;
+    min-height:20px!important;
+    padding:0!important;
+    margin:0!important;
+    border:1px solid #ffffff66!important;
+    border-radius:99px!important;
+    background:#ffffff20!important;
+    cursor:pointer;
+    transition:background .2s ease;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="checkbox"]::before {
+    content:"";
+    position:absolute;
+    top:2px;
+    left:2px;
+    width:14px;
+    height:14px;
+    border-radius:50%;
+    background:#fff;
+    transition:transform .2s ease;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="checkbox"]:checked {
+    background:#ffffff70!important;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings input[type="checkbox"]:checked::before {
+    transform:translateX(16px);
+}
+
+#ppi-photo-frame .ppi-auto-reset {
+    display:block;
+    width:100%;
+    margin:0;
+    padding:9px;
+    font:inherit;
+    font-size:12px;
+    color:#fff!important;
+    background:#ffffff15!important;
+    border:1px solid #ffffff40!important;
+    border-radius:8px;
+    cursor:pointer;
+}
+
+#ppi-photo-frame .ppi-auto-reset:hover {
+    background:#ffffff2c!important;
+}
+
+#ppi-photo-frame .ppi-auto-note {
+    margin:9px 0 0;
+    color:inherit;
+    font-size:11px;
+    opacity:.8;
+    text-align:center;
+}
+
+#ppi-photo-frame #ppi-single-auto-settings [hidden] {
+    display:none!important;
+}
+
+#ppi-photo-frame.ppi-auto-settings-active.ppi-cursor-hidden,
+#ppi-photo-frame.ppi-auto-settings-active.ppi-cursor-hidden * {
+    cursor:auto!important;
+}
+
+#ppi-photo-frame.ppi-auto-settings-active.ppi-cursor-hidden button,
+#ppi-photo-frame.ppi-auto-settings-active.ppi-cursor-hidden input,
+#ppi-photo-frame.ppi-auto-settings-active.ppi-cursor-hidden select {
+    cursor:pointer!important;
+}
+
+@media(pointer:coarse), (max-width:650px) {
+    #ppi-photo-frame #ppi-single-auto-settings {
+        top:50%!important;
+        left:50%!important;
+        right:auto!important;
+        bottom:auto!important;
+        width:min(350px,calc(100% - 32px));
+        max-width:calc(100% - 32px);
+        max-height:calc(100% - 32px)!important;
+        padding:14px;
+        transform:translate(-50%,-50%) scale(.96);
+        transform-origin:center;
+    }
+
+    #ppi-photo-frame #ppi-single-auto-settings.ppi-auto-open {
+        transform:translate(-50%,-50%) scale(1);
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-photo-frame #ppi-single-auto-settings,
+    #ppi-photo-frame #ppi-single-auto-settings * {
+        transition:none!important;
+    }
+}
+
+
+#ppi-photo-frame .ppi-single-toolbar > button[hidden] {display:none!important;}
+#ppi-photo-frame .ppi-single-toolbar > button[aria-expanded="true"] {background:rgba(255,255,255,.13)!important;}
+#ppi-photo-frame .ppi-single-toolbar > button svg {display:block;width:22px;height:22px;margin:auto;pointer-events:none;}
+#ppi-photo-frame #ppi-single-autorotate .ppi-single-glyph {transform:translateY(-3px) scale(1.08);}
+@media(pointer:coarse) {
+  #ppi-photo-frame .ppi-single-toolbar {
+    position:absolute!important;right:54px;top:51px;
+    flex-direction:column!important;gap:7px!important;
+    width:44px!important;min-width:44px!important;max-width:44px!important;
+    height:auto!important;min-height:0!important;
+    max-height:calc(100dvh - 86px);
+    padding:5px 0!important;overflow-x:hidden;overflow-y:auto;scrollbar-width:none;
+    transform:translateY(0) scaleY(1);transform-origin:top center;
+    transition:opacity .25s ease,transform .25s ease,visibility 0s;
+  }
+  #ppi-photo-frame .ppi-single-toolbar[data-open="false"] {
+    transform:translateY(-8px) scaleY(.94);
+    transition:opacity .25s ease,transform .25s ease,visibility 0s linear .25s;
+  }
+  #ppi-photo-frame .ppi-single-toolbar > button {
+    width:34px!important;min-width:34px!important;max-width:34px!important;flex-basis:34px!important;
+  }
+  #ppi-photo-frame .ppi-single-guide {right:116px;max-width:calc(100% - 130px);top:76px;box-sizing:border-box;}
+}
+@media(pointer:coarse) and (max-width:650px){
+  #ppi-photo-frame .ppi-single-toolbar {right:51px;max-height:calc(100dvh - 78px);}
+}
+@media(pointer:coarse), (max-width:500px){
+  #ppi-photo-frame #ppi-single-auto-settings,
+  #ppi-photo-frame #ppi-single-cast-panel {max-height:calc(100% - 132px)!important;}
+}
+@media(prefers-reduced-motion:reduce){
+  #ppi-photo-frame .ppi-single-toolbar {transition:none!important;}
+}
+
+`;
+
     const controls = document.createElement('div');
     controls.className = 'ppi-single-controls';
 
@@ -2106,10 +2618,28 @@ function ensureOpenBadge() {
       '⟳','Autorotation einschalten','ppi-single-auto'
     );
 
+    auto.id='ppi-single-autorotate';
     auto.setAttribute('aria-pressed','false');
+    const cast=button('','Auf TV übertragen');
+    cast.id='ppi-single-cast';
+    cast.setAttribute('aria-controls','ppi-single-cast-panel');
+    cast.setAttribute('aria-expanded','false');
+    cast.innerHTML=`<svg viewBox="0 0 24 24"
+    width="22" height="22"
+    fill="none" stroke="currentColor"
+    stroke-width="1.8"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+    aria-hidden="true">
+    <path d="M3 8V5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-7"/>
+    <path d="M3 11a8 8 0 0 1 8 8"/>
+    <path d="M3 15a4 4 0 0 1 4 4"/>
+    <circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/>
+</svg>`;
 
     const fullscreen = button('⛶','Vollbild einschalten');
     fullscreen.setAttribute('aria-pressed','false');
+    fullscreen.hidden=typeof overlay.requestFullscreen!=='function';
 
     const menu = button(
       '☰','Menü einblenden','ppi-single-outer'
@@ -2200,7 +2730,7 @@ function ensureOpenBadge() {
       'Pfeiltasten: drehen · Strg + ↑/↓: Zoom · ' +
       'Vollbild: ⛶ · Esc: 360°-Ansicht schließen';
 
-    toolbar.append(help,auto,fullscreen);
+    toolbar.append(help,gyroSwitch,auto,cast,fullscreen);
 
     controls.append(toolbar,menu,close);
 
@@ -2227,18 +2757,21 @@ function ensureOpenBadge() {
       menu.setAttribute('aria-label',menu.title);
       menu.setAttribute('aria-expanded',String(opened));
 
-      if(!opened)guide.hidden=true;
+      if(!opened){
+        guide.hidden=true;closeAutoSettings(false);castAssistant?.close(false);
+        toolbarPointers.clear();clearTimer();
+      }
     }
 
-    function scheduleClose(){
+    function scheduleClose(delay=mobile()?5000:4000){
 
       clearTimer();
 
-      if(!opened || document.hidden || disposed)return;
+      if(!opened||document.hidden||disposed||autoPanelOpen||castAssistant?.isOpen()||toolbarPointers.size)return;
 
       timer=setTimeout(()=>{
 
-        if(disposed || document.hidden)return;
+        if(disposed||document.hidden||autoPanelOpen||castAssistant?.isOpen()||toolbarPointers.size)return;
 
         if(!guide.hidden ||
            (toolbar.contains(document.activeElement) &&
@@ -2250,7 +2783,7 @@ function ensureOpenBadge() {
 
         setOpen(false);
 
-      },4000);
+      },typeof delay==='number'?delay:(mobile()?5000:4000));
     }
 
     menu.addEventListener('click',()=>{
@@ -2266,28 +2799,841 @@ function ensureOpenBadge() {
 
     help.addEventListener('click',()=>{
 
+      closeAutoSettings(false);castAssistant?.close(false);
       guide.hidden=!guide.hidden;
       scheduleClose();
 
     },{signal});
 
-    auto.addEventListener('click',()=>{
 
-      rotating=!rotating;
-
-      currentViewer?.setAutoRotation(rotating);
-
-      auto.setAttribute('aria-pressed',String(rotating));
-
-      auto.title=rotating
-        ?'Autorotation ausschalten'
-        :'Autorotation einschalten';
-
-      auto.setAttribute('aria-label',auto.title);
-
+    function clearAutoSettingsIdle(){clearTimeout(autoSettingsIdleTimer);autoSettingsIdleTimer=0;}
+    function scheduleAutoSettingsIdle(){
+      clearAutoSettingsIdle();
+      if(disposed||document.hidden||!autoPanelOpen||autoSelectBusy||autoSettingsPointers.size)return;
+      autoSettingsIdleTimer=setTimeout(()=>{
+        if(disposed||document.hidden||!autoPanelOpen||autoSelectBusy||autoSettingsPointers.size)return;
+        closeAutoSettings(false);
+        if(mobile())setOpen(false);
+      },5000);
+    }
+    function setAutoRotation(enabled){
+      autoEnabled=Boolean(enabled);
+      panorama.setAutoRotation(autoEnabled);
+      auto.setAttribute('aria-pressed',String(autoEnabled));
+      const label=autoEnabled?'Autorotation ausschalten':'Autorotation einschalten';
+      auto.title=label+' · Rechtsklick / gedrückt halten: Einstellungen';
+      auto.setAttribute('aria-label',label);
+      const active=autoSettingsPanel?.querySelector('[data-auto-active]');
+      if(active)active.checked=autoEnabled;
+    }
+    function openAutoSettings(trigger){
+      if(disposed||!opened)return;
+      const panel=buildAutoSettingsPanel();
+      castAssistant?.close(false);
+      guide.hidden=true;
+      clearTimer();
+      autoSettingsTrigger=trigger;autoPanelOpen=true;
+      autoSettingsPointers.clear();autoSelectBusy=false;
+      panel.refreshAutoSettings();panel.inert=false;
+      panel.classList.add('ppi-auto-open');
+      root.classList.add('ppi-auto-settings-active');
+      auto.setAttribute('aria-expanded','true');
+      positionAutoSettings();
+      panel.querySelector('.ppi-auto-close').focus({preventScroll:true});
+      scheduleAutoSettingsIdle();
+    }
+    function closeAutoSettings(restoreFocus=false){
+      if(!autoPanelOpen||!autoSettingsPanel)return;
+      autoPanelOpen=false;clearAutoSettingsIdle();
+      autoSettingsPointers.clear();autoSelectBusy=false;
+      if(restoreFocus&&opened)autoSettingsTrigger?.focus({preventScroll:true});
+      else if(autoSettingsPanel.contains(document.activeElement))document.activeElement.blur();
+      autoSettingsPanel.inert=true;
+      autoSettingsPanel.classList.remove('ppi-auto-open');
+      root.classList.remove('ppi-auto-settings-active');
+      auto.setAttribute('aria-expanded','false');
       scheduleClose();
+    }
+    function toggleAutoSettings(button){
+      if(autoPanelOpen)closeAutoSettings(true);else openAutoSettings(button);
+    }
 
-    },{signal});
+    function buildAutoSettingsPanel(){
+      if(autoSettingsPanel)return autoSettingsPanel;
+
+      const panel=document.createElement('section');
+
+      panel.id='ppi-single-auto-settings';
+      panel.setAttribute('role','dialog');
+      panel.setAttribute('aria-label','Autorotation');
+      panel.inert=true;
+
+      panel.innerHTML=`
+        <div class="ppi-auto-heading">
+          <strong>⟳ Autorotation</strong>
+          <button type="button" class="ppi-auto-close"
+            aria-label="Schließen">×</button>
+        </div>
+
+        <label class="ppi-auto-switch-row">
+          Autorotation aktiv
+          <input type="checkbox" data-auto-active>
+        </label>
+
+        <div class="ppi-auto-section">
+          <label for="ppi-single-auto-mode">Rotationsmodus</label>
+
+          <select id="ppi-single-auto-mode">
+            <option value="horizontal">Horizontal – Bildmitte</option>
+            <option value="free">Freie Blickhöhe</option>
+            <option value="dynamic">Dynamischer Schwenk</option>
+          </select>
+
+          <div data-auto-range="speed"></div>
+        </div>
+
+        <div class="ppi-auto-section" data-auto-pitch>
+          <strong>Vertikale Bewegung</strong>
+          <div data-auto-range="up"></div>
+          <div data-auto-range="down"></div>
+          <div data-auto-range="pitchCycle"></div>
+        </div>
+
+        <div class="ppi-auto-section">
+          <label class="ppi-auto-switch-row">
+            <strong>Automatischer Zoom</strong>
+            <input type="checkbox" data-auto-zoom>
+          </label>
+
+          <div data-auto-zoom-ranges>
+            <div data-auto-range="zoomIn"></div>
+            <div data-auto-range="zoomOut"></div>
+            <div data-auto-range="zoomCycle"></div>
+          </div>
+        </div>
+
+        <div class="ppi-auto-section">
+          <button type="button" class="ppi-auto-reset">
+            Standardwerte wiederherstellen
+          </button>
+
+          <p class="ppi-auto-note">
+            Änderungen werden sofort übernommen.<br>
+            Sie gelten für das aktuelle Panorama.
+          </p>
+        </div>
+      `;
+
+      autoSettingsPanel=panel;
+
+      panel.addEventListener('pointerdown',event=>{
+
+        autoSettingsPointers.add(event.pointerId);
+
+        clearAutoSettingsIdle();
+
+      },true);
+
+      function releaseSettingsPointer(event){
+
+        if(autoSettingsPointers.delete(event.pointerId)){
+          scheduleAutoSettingsIdle();
+        }
+      }
+
+      window.addEventListener(
+        'pointerup',releaseSettingsPointer,{capture:true,signal}
+      );
+
+      window.addEventListener(
+        'pointercancel',releaseSettingsPointer,{capture:true,signal}
+      );
+
+      [
+        'input','change','click','keydown',
+        'keyup','wheel','scroll'
+      ].forEach(type=>{
+
+        panel.addEventListener(type,()=>{
+          scheduleAutoSettingsIdle();
+        },{capture:true,passive:true});
+
+      });
+
+      panel.addEventListener('focusin',()=>{
+        scheduleAutoSettingsIdle();
+      });
+
+      panel.addEventListener('focusout',()=>{
+        scheduleAutoSettingsIdle();
+      });
+
+      const ranges=[
+        ['speed','Drehgeschwindigkeit',.5,5,.1,'°/s'],
+        ['up','Neigung nach oben',0,45,1,'°'],
+        ['down','Neigung nach unten',0,45,1,'°'],
+        ['pitchCycle','Bewegungszyklus',15,120,5,'s'],
+        ['zoomIn','Zoom-in',0,25,1,'%'],
+        ['zoomOut','Zoom-out',0,25,1,'%'],
+        ['zoomCycle','Zoomzyklus',20,120,5,'s']
+      ];
+
+      const refreshRanges=[];
+
+      ranges.forEach(([key,label,min,max,step,unit])=>{
+        const host=panel.querySelector(`[data-auto-range="${key}"]`);
+
+        host.className='ppi-auto-range';
+
+        const row=document.createElement('label');
+        row.className='ppi-auto-range-label';
+
+        const name=document.createElement('span');
+        name.textContent=label;
+
+        const value=document.createElement('output');
+        const input=document.createElement('input');
+
+        input.type='range';
+        input.id='ppi-single-auto-range-'+key;
+        input.min=String(min);
+        input.max=String(max);
+        input.step=String(step);
+
+        row.htmlFor=input.id;
+
+        function refresh(){
+          input.value=String(autoSettings[key]);
+
+          const n=autoSettings[key];
+
+          value.textContent=
+            (key==='up'?'+':key==='down'?'−':'')+
+            (key==='speed'?n.toFixed(1):String(n))+' '+unit;
+
+          input.style.setProperty(
+            '--ppi-range-progress',
+            ((n-min)/(max-min)*100)+'%'
+          );
+        }
+
+        input.addEventListener('input',()=>{
+          autoSettings[key]=cap(Number(input.value),min,max);
+          refresh();
+        });
+
+        row.append(name,value);
+        host.append(row,input);
+        refreshRanges.push(refresh);
+      });
+
+      const active=panel.querySelector('[data-auto-active]');
+      const mode=panel.querySelector('#ppi-single-auto-mode');
+
+      function holdAutoSelect(){
+
+        autoSelectBusy=true;
+
+        clearAutoSettingsIdle();
+      }
+
+      function releaseAutoSelect(){
+
+        autoSelectBusy=false;
+
+        scheduleAutoSettingsIdle();
+      }
+
+      mode.addEventListener('pointerdown',holdAutoSelect);
+
+      mode.addEventListener('focus',holdAutoSelect);
+
+      mode.addEventListener('change',releaseAutoSelect);
+
+      mode.addEventListener('blur',releaseAutoSelect);
+
+      mode.addEventListener('keydown',event=>{
+
+        if(event.key==='Escape' || event.key==='Enter'){
+          releaseAutoSelect();
+        }else if(
+          event.key===' ' ||
+          event.key==='ArrowDown' ||
+          event.key==='ArrowUp'
+        ){
+          holdAutoSelect();
+        }
+
+      });
+      const zoom=panel.querySelector('[data-auto-zoom]');
+
+      function refresh(){
+        active.checked=autoEnabled;
+        mode.value=autoSettings.mode;
+        zoom.checked=autoSettings.zoomEnabled;
+
+        panel.querySelector('[data-auto-pitch]').hidden=
+          autoSettings.mode!=='dynamic';
+
+        panel.querySelector('[data-auto-zoom-ranges]').hidden=
+          !autoSettings.zoomEnabled;
+
+        refreshRanges.forEach(fn=>fn());
+      }
+
+      active.addEventListener('change',()=>{
+        setAutoRotation(active.checked);
+      });
+
+      mode.addEventListener('change',()=>{
+        autoSettings.mode=mode.value;
+        refresh();
+      });
+
+      zoom.addEventListener('change',()=>{
+        autoSettings.zoomEnabled=zoom.checked;
+
+        if(zoom.checked)panorama.ensureAutoBaseFov();
+
+        refresh();
+      });
+
+      panel.querySelector('.ppi-auto-reset')
+        .addEventListener('click',()=>{
+          Object.assign(autoSettings,autoDefaults);
+          panorama.resetAutoPhase();
+          refresh();
+          panorama.resumeAutoRotation();
+        });
+
+      panel.querySelector('.ppi-auto-close')
+        .addEventListener('click',()=>closeAutoSettings(true));
+
+      panel.refreshAutoSettings=refresh;
+
+      ['pointerdown','pointermove','pointerup',
+       'touchstart','touchmove','touchend',
+       'wheel','click','dblclick','keydown','keyup'
+      ].forEach(type=>{
+        panel.addEventListener(type,event=>event.stopPropagation());
+      });
+
+      root.append(panel);
+      refresh();
+
+      return panel;
+    }
+
+    function positionAutoSettings(){
+      if(!autoSettingsPanel || !autoSettingsTrigger || !autoPanelOpen)return;
+
+      const panel=autoSettingsPanel;
+
+      if(mobile() || root.clientWidth<=650){
+        ['left','right','top','max-height'].forEach(
+          name=>panel.style.removeProperty(name)
+        );
+        return;
+      }
+
+      const bounds=root.getBoundingClientRect();
+      const button=autoSettingsTrigger.getBoundingClientRect();
+
+      panel.style.left=cap(
+        button.right-bounds.left-panel.offsetWidth,
+        12,
+        Math.max(12,bounds.width-panel.offsetWidth-12)
+      )+'px';
+
+      panel.style.top=
+        Math.max(12,button.bottom-bounds.top+12)+'px';
+
+      panel.style.right='auto';
+
+      panel.style.maxHeight=
+        Math.max(100,bounds.height-(button.bottom-bounds.top+24))+'px';
+    }
+
+    function bindAutoControl(button){
+      let holdTimer=0;
+      let longPressed=false;
+      let startX=0,startY=0;
+
+      function clearHold(){
+        clearTimeout(holdTimer);
+        holdTimer=0;
+      }
+
+      signal.addEventListener('abort',clearHold,{once:true});
+      button.setAttribute('aria-haspopup','dialog');
+      button.setAttribute('aria-controls','ppi-single-auto-settings');
+      button.setAttribute('aria-expanded','false');
+
+      button.addEventListener('pointerdown',event=>{
+        clearHold();
+        longPressed=false;
+
+        if(event.pointerType==='mouse' || !event.isPrimary)return;
+
+        startX=event.clientX;
+        startY=event.clientY;
+
+        holdTimer=setTimeout(()=>{
+          holdTimer=0;
+          if(disposed||!opened)return;
+          longPressed=true;
+          toggleAutoSettings(button);
+        },500);
+      });
+
+      button.addEventListener('pointermove',event=>{
+        if(Math.hypot(event.clientX-startX,event.clientY-startY)>9){
+          clearHold();
+        }
+      });
+
+      ['pointerup','pointercancel','pointerleave'].forEach(type=>{
+        button.addEventListener(type,clearHold);
+      });
+
+      button.addEventListener('contextmenu',event=>{
+        event.preventDefault();
+        event.stopPropagation();
+        clearHold();
+
+        if(longPressed)return;
+
+        longPressed=true;
+        toggleAutoSettings(button);
+      });
+
+      button.addEventListener('keydown',event=>{
+        if(event.key==='ContextMenu' ||
+           (event.shiftKey && event.key==='F10') ||
+           event.key==='ArrowDown'){
+          event.preventDefault();
+          event.stopPropagation();
+          toggleAutoSettings(button);
+        }
+      });
+
+      button.addEventListener('click',event=>{
+        if(longPressed && event.detail!==0){
+          longPressed=false;
+          event.preventDefault();
+          event.stopImmediatePropagation();
+          return;
+        }
+
+        longPressed=false;
+        setAutoRotation(!autoEnabled);
+
+        if(mobile())setOpen(false);
+        else scheduleClose();
+      });
+    }
+
+    function initCastAssistant() {
+
+        const desktop=cast;
+        const triggers=[cast];
+
+        function detectPlatform() {
+
+            const ua = navigator.userAgent || '';
+            const platform = navigator.userAgentData?.platform
+                || navigator.platform
+                || '';
+
+            if (/Android/i.test(ua)) {
+                if (/SamsungBrowser|SM-[A-Z0-9]/i.test(ua)) {
+                    return 'samsung';
+                }
+                return 'android';
+            }
+
+            if (/iPhone|iPad|iPod/i.test(ua) ||
+                (/Mac/i.test(platform) &&
+                 navigator.maxTouchPoints > 1)) {
+                return 'ios';
+            }
+
+            if (/Windows|Win32|Win64/i.test(platform + ' ' + ua)) {
+                return 'windows';
+            }
+
+            if (/Mac/i.test(platform + ' ' + ua)) {
+                return 'mac';
+            }
+
+            return 'other';
+        }
+
+        const devices = {
+
+            windows: {
+                name: 'Windows · Miracast',
+                label: 'Windows',
+                steps: [
+                    'Drücke die unten angezeigte Tastenkombination.',
+                    'Wähle deinen Fernseher aus.',
+                    'Bestätige gegebenenfalls die Verbindung am TV.'
+                ],
+                shortcut: true
+            },
+
+            mac: {
+                name: 'macOS · Apple AirPlay',
+                label: 'Apple Mac',
+                steps: [
+                    'Öffne das Kontrollzentrum in der Menüleiste.',
+                    'Wähle Bildschirmsynchronisierung.',
+                    'Wähle deinen AirPlay-kompatiblen Fernseher.'
+                ]
+            },
+
+            ios: {
+                name: 'iPhone / iPad · Apple AirPlay',
+                label: 'Apple iPhone / iPad',
+                steps: [
+                    'Öffne das Kontrollzentrum.',
+                    'Tippe auf Bildschirmsynchronisierung.',
+                    'Wähle deinen AirPlay-kompatiblen Fernseher.'
+                ]
+            },
+
+            samsung: {
+                name: 'Samsung · Smart View',
+                label: 'Samsung Android',
+                steps: [
+                    'Öffne die vollständigen Schnelleinstellungen.',
+                    'Tippe auf Smart View.',
+                    'Wähle deinen kompatiblen Fernseher aus.'
+                ]
+            },
+
+            android: {
+                name: 'Android · Bildschirmübertragung',
+                label: 'Android',
+                steps: [
+                    'Öffne die Schnelleinstellungen.',
+                    'Wähle Cast oder Bildschirm übertragen.',
+                    'Alternativ nutze Google Home bei kompatiblen Empfängern.'
+                ]
+            },
+
+            other: {
+                name: 'Bildschirmübertragung',
+                label: 'Anderes Gerät',
+                steps: [
+                    'Öffne die Bildschirmübertragung deines Betriebssystems.',
+                    'Wähle einen kompatiblen Fernseher aus.',
+                    'Bei unterstützten Desktop-Browsern kannst du auch das Browsermenü prüfen.'
+                ]
+            }
+        };
+
+        function create(tag, className, text) {
+
+            const element = document.createElement(tag);
+
+            if (className) element.className = className;
+
+            if (text !== undefined) element.textContent = text;
+
+            return element;
+        }
+
+        const panel = create('section');
+
+        panel.id = 'ppi-single-cast-panel';
+
+        panel.setAttribute('role', 'dialog');
+        panel.setAttribute('aria-modal', 'false');
+        panel.setAttribute('aria-labelledby', 'ppi-single-cast-title');
+        panel.setAttribute('aria-hidden', 'true');
+        panel.inert = true;
+
+        const header = create('div', 'ppi-cast-heading');
+
+        const title = create(
+            'strong', '', 'Auf TV übertragen'
+        );
+
+        title.id = 'ppi-single-cast-title';
+
+        const close = create(
+            'button', 'ppi-cast-close', '×'
+        );
+
+        close.type = 'button';
+        close.title = 'Schließen';
+        close.setAttribute('aria-label', 'Schließen');
+
+        header.append(title, close);
+
+        const platformLabel = create(
+            'div', 'ppi-cast-platform'
+        );
+
+        const shortcut = create(
+            'div', 'ppi-cast-shortcut'
+        );
+
+        shortcut.append(
+            create('kbd', '', '⊞ Win'),
+            create('span', '', '+'),
+            create('kbd', '', 'K')
+        );
+
+        const steps = create('ol', 'ppi-cast-steps');
+
+        const label = create(
+            'label',
+            'ppi-cast-device-label',
+            'Gerät auswählen'
+        );
+
+        label.htmlFor = 'ppi-single-cast-device-select';
+
+        const select = create('select');
+
+        select.id = 'ppi-single-cast-device-select';
+
+        Object.entries(devices).forEach(([key, value]) => {
+
+            const option = create(
+                'option', '', value.label
+            );
+
+            option.value = key;
+
+            select.append(option);
+        });
+
+        const note = create(
+            'p',
+            'ppi-cast-note',
+            'Die Verbindung wird über dein Betriebssystem hergestellt. Ein kompatibler Fernseher oder Empfänger ist erforderlich.'
+        );
+
+        panel.append(
+            header,
+            platformLabel,
+            shortcut,
+            steps,
+            label,
+            select,
+            note
+        );
+
+        root.append(panel);
+
+        let opened = false;
+        let activeTrigger = null;
+
+        function updateDevice() {
+
+            const device = devices[select.value]
+                || devices.other;
+
+            platformLabel.textContent = device.name;
+
+            shortcut.style.display =
+                device.shortcut ? 'flex' : 'none';
+
+            steps.replaceChildren();
+
+            device.steps.forEach(step => {
+                steps.append(create('li', '', step));
+            });
+        }
+
+        select.value = detectPlatform();
+
+        updateDevice();
+
+        select.addEventListener('change', updateDevice);
+
+        function positionPanel() {
+
+            if (!opened) return;
+
+            const rootRect = root.getBoundingClientRect();
+
+            const desktopVisible =
+                desktop.getClientRects().length > 0;
+
+            const anchor = desktopVisible
+                ? desktop
+                : activeTrigger;
+
+            const rect = anchor?.getBoundingClientRect();
+
+            const desiredTop = rect && rect.height
+                ? rect.bottom - rootRect.top + 10
+                : 76;
+
+            const availableHeight = root.clientHeight;
+
+            const maximumTop = Math.max(
+                12,
+                availableHeight - panel.offsetHeight - 12
+            );
+
+            panel.style.top = Math.max(
+                12,
+                Math.min(desiredTop, maximumTop)
+            ) + 'px';
+
+            panel.style.maxHeight =
+                Math.max(0, availableHeight - 24) + 'px';
+
+            if (desktopVisible) {
+
+                const right = rootRect.right
+                    - desktop.getBoundingClientRect().right;
+
+                panel.style.right =
+                    Math.max(12, right) + 'px';
+
+            } else {
+
+                panel.style.right = '12px';
+            }
+        }
+
+        function openPanel(trigger) {
+
+            closeAutoSettings(false);
+            guide.hidden=true;
+            clearTimer();
+            opened = true;
+            activeTrigger = trigger;
+
+            panel.inert = false;
+
+            panel.setAttribute('aria-hidden', 'false');
+            panel.classList.add('ppi-cast-open');
+
+            root.classList.add('ppi-cast-active');
+            root.classList.remove('ppi-cursor-hidden');
+
+            triggers.forEach(button => {
+                button.setAttribute('aria-expanded', 'true');
+            });
+
+            positionPanel();
+
+            close.focus({preventScroll:true});
+        }
+
+        function closePanel(restoreFocus = false) {
+
+            if (!opened) return;
+
+            opened = false;
+
+            if (restoreFocus && activeTrigger?.getClientRects().length) {
+                activeTrigger.focus({preventScroll:true});
+            } else if (panel.contains(document.activeElement)) {
+                document.activeElement.blur();
+            }
+
+            panel.classList.remove('ppi-cast-open');
+            panel.setAttribute('aria-hidden', 'true');
+            panel.inert = true;
+
+            root.classList.remove('ppi-cast-active');
+
+            triggers.forEach(button => {
+                button.setAttribute('aria-expanded', 'false');
+            });
+            scheduleClose();
+        }
+
+        triggers.forEach(button => {
+
+            button.addEventListener('click', event => {
+
+                event.preventDefault();
+                event.stopPropagation();
+
+                if (opened) {
+                    closePanel(true);
+                } else {
+                    openPanel(button);
+                }
+            });
+        });
+
+        close.addEventListener('click', event => {
+
+            event.preventDefault();
+            event.stopPropagation();
+
+            closePanel(true);
+        });
+
+        // Interaktion im Overlay darf das Panorama nicht bewegen.
+
+        [
+            'pointerdown',
+            'pointermove',
+            'pointerup',
+            'touchstart',
+            'touchmove',
+            'touchend',
+            'wheel',
+            'click',
+            'dblclick',
+            'keydown',
+            'keyup'
+        ].forEach(type => {
+
+            panel.addEventListener(type, event => {
+                event.stopPropagation();
+            });
+        });
+
+        document.addEventListener('pointerdown', event => {
+
+            if (!opened) return;
+
+            if (panel.contains(event.target)) return;
+
+            if (triggers.some(
+                button => button.contains(event.target)
+            )) return;
+
+            closePanel();
+
+        }, {capture:true,signal});
+
+        window.addEventListener('resize', positionPanel,{signal});
+
+        document.addEventListener(
+            'fullscreenchange',
+            positionPanel,{signal}
+        );
+        return {panel,close:closePanel,isOpen:()=>opened};
+    }
+
+
+    bindAutoControl(auto);
+    setAutoRotation(false);
+    castAssistant=initCastAssistant();
+    document.addEventListener('pointerdown',event=>{
+      if(autoPanelOpen&&!autoSettingsPanel.contains(event.target)&&!auto.contains(event.target))closeAutoSettings(false);
+    },{capture:true,signal});
+    window.addEventListener('resize',positionAutoSettings,{signal});
+    document.addEventListener('fullscreenchange',positionAutoSettings,{signal});
+    singleToolbarEscape=()=>{
+      if(autoPanelOpen){closeAutoSettings(true);return true;}
+      if(castAssistant?.isOpen()){castAssistant.close(true);return true;}
+      if(!guide.hidden){guide.hidden=true;scheduleClose();return true;}
+      return false;
+    };
 
     function syncFullscreen(){
 
@@ -2335,7 +3681,8 @@ function ensureOpenBadge() {
 
       }
 
-      scheduleClose();
+      if(mobile())setOpen(false);
+      else scheduleClose();
 
     },{signal});
 
@@ -2345,7 +3692,35 @@ function ensureOpenBadge() {
 
     close.addEventListener('click',closePanorama,{signal});
 
-    toolbar.addEventListener('click',scheduleClose,{signal});
+    toolbar.addEventListener('click',()=>scheduleClose(),{signal});
+    toolbar.addEventListener('keydown',()=>scheduleClose(),{signal});
+    toolbar.addEventListener('pointerdown',event=>{
+      toolbarPointers.add(event.pointerId);clearTimer();
+    },{capture:true,signal});
+    function releaseToolbarPointer(event){
+      if(toolbarPointers.delete(event.pointerId))scheduleClose();
+    }
+    window.addEventListener('pointerup',releaseToolbarPointer,{capture:true,signal});
+    window.addEventListener('pointercancel',releaseToolbarPointer,{capture:true,signal});
+    window.addEventListener('blur',()=>{
+      toolbarPointers.clear();autoSettingsPointers.clear();autoSelectBusy=false;
+      clearTimer();clearAutoSettingsIdle();
+    },{signal});
+    window.addEventListener('focus',()=>{scheduleClose();scheduleAutoSettingsIdle();},{signal});
+    gyroSwitch.addEventListener('click',()=>{if(mobile())setOpen(false);},{signal});
+    // Mobiles Bedienfeld wie in der Tour bei einer Wischbewegung einklappen.
+    const touchStarts=new Map();
+    const canvas=overlay.querySelector('canvas');
+    canvas?.addEventListener('pointerdown',event=>{
+      if(event.pointerType==='touch')touchStarts.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    },{signal});
+    canvas?.addEventListener('pointermove',event=>{
+      const start=touchStarts.get(event.pointerId);
+      if(mobile()&&opened&&start&&Math.hypot(event.clientX-start.x,event.clientY-start.y)>9){
+        setOpen(false);touchStarts.clear();
+      }
+    },{signal});
+    for(const type of ['pointerup','pointercancel','lostpointercapture'])canvas?.addEventListener(type,event=>touchStarts.delete(event.pointerId),{signal});
 
     overlay.addEventListener('ppi-image-ready',()=>{
 
@@ -2354,7 +3729,7 @@ function ensureOpenBadge() {
         if(disposed || !overlay.isConnected)return;
 
         setOpen(true);
-        scheduleClose();
+        scheduleClose(4000);
 
       },1500);
 
@@ -2362,8 +3737,10 @@ function ensureOpenBadge() {
 
     document.addEventListener('visibilitychange',()=>{
 
-      if(document.hidden)clearTimer();
-      else scheduleClose();
+      if(document.hidden){
+        clearTimer();clearAutoSettingsIdle();
+        toolbarPointers.clear();autoSettingsPointers.clear();autoSelectBusy=false;
+      }else{scheduleClose();scheduleAutoSettingsIdle();}
 
     },{signal});
 
@@ -2375,8 +3752,10 @@ function ensureOpenBadge() {
 
       clearTimer();
       clearTimeout(introTimer);
-
+      clearAutoSettingsIdle();
       controller.abort();
+      autoSettingsPanel?.remove();
+      castAssistant?.panel.remove();
 
       if(fullscreenOwned &&
          document.fullscreenElement===overlay){
@@ -2543,8 +3922,8 @@ function ensureOpenBadge() {
         status('Panoramabild konnte nicht geladen werden: ' + event.detail);
       }, { once: true });
       document.body.append(overlay);
-      createSingleToolbar(overlay);
       currentViewer = createPanoramaViewer(overlay, photo.source, xmp, watermarkOptions, zoomOptions);
+      createSingleToolbar(overlay);
 
       if (currentPanorama !== photo.source) closePanorama();
     } catch (error) {
