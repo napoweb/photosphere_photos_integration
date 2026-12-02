@@ -3622,6 +3622,29 @@ fieldset.ppi-global-social-fields > .ppi-social-help-top::before {
 
 /* END PPI SOCIAL PREVIEW HELP V5 */
 
+/* PPI SOCIAL PREVIEW HELP V6 */
+
+@media (min-width: 481px) {
+
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields
+    > .ppi-social-help-top::before {
+        display: none !important;
+    }
+
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields
+    .ppi-social-help-disclosure > summary {
+        box-shadow: 0 0 0 6px
+            var(--color-main-background, #fff) !important;
+        position: relative;
+        z-index: 102;
+    }
+}
+
+/* END PPI SOCIAL PREVIEW HELP V6 */
+
+
 
 
 
