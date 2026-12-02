@@ -357,6 +357,10 @@
   // PPI PANORAMA START ZOOM V3
   // PPI PANORAMA START ZOOM V4
   const startZoomDuration = 8500;
+
+  // PPI VERTICAL CENTER V1
+  // Fixed vertical reference in radians.
+  const standardPitch = 0;
   const startZoomYawRamp = 4500;
 
   let startZoom = null;
@@ -389,12 +393,21 @@
       return;
     }
 
-    const from = camera.getView().fov;
+    const initialView = camera.getView();
+    const from = initialView.fov;
     const to = camera.getDefaultFov();
+
+    const pitchFrom = initialView.pitch;
+    const pitchTo = standardPitch;
 
     if (!Number.isFinite(from) ||
         !Number.isFinite(to) ||
-        Math.abs(from - to) < .05) {
+        !Number.isFinite(pitchFrom)) {
+      return;
+    }
+
+    if (Math.abs(from - to) < .05 &&
+        Math.abs(pitchFrom - pitchTo) < 1e-6) {
       return;
     }
 
@@ -404,6 +417,8 @@
       token,
       from,
       to,
+      pitchFrom,
+      pitchTo,
       expected: camera.getView(),
       elapsed: 0,
       previousMotionMs: 0,
@@ -593,8 +608,15 @@
     state.previousMotionMs = motionMs;
 
     // Zoom slows down while rotation continues accelerating.
+    const targetPitch = progress >= 1
+      ? state.pitchTo
+      : state.pitchFrom +
+        (state.pitchTo - state.pitchFrom) * eased;
+
     state.camera.adjustCamera(
-      deltaYaw, 0, target - view.fov
+      deltaYaw,
+      targetPitch - view.pitch,
+      target - view.fov
     );
 
     state.expected = state.camera.getView();
@@ -683,18 +705,25 @@
     let deltaFov=0;
 
     if(autoSettings.mode==='horizontal'){
-      deltaPitch=-view.pitch*
+      deltaPitch=(standardPitch-view.pitch)*
         (1-Math.exp(-dt/2.5))*acceleration;
     }
 
     if(autoSettings.mode==='dynamic'){
       const upper=autoSettings.up*Math.PI/180;
-      const lower=-autoSettings.down*Math.PI/180;
-      const middle=(upper+lower)/2;
-      const amplitude=(upper-lower)/2;
+      const lower=autoSettings.down*Math.PI/180;
       const phase=autoElapsed/autoSettings.pitchCycle*2*Math.PI;
 
-      const target=middle+Math.sin(phase)*amplitude;
+      // Start exactly at the vertical reference.
+      // Smoothly approach the configured limits.
+      const wave=Math.sin(phase);
+      const smoothWave=wave*Math.abs(wave);
+
+      const target=cap(
+        standardPitch +
+          smoothWave*(smoothWave>=0 ? upper : lower),
+        -1.54,1.54
+      );
 
       const correction=(target-view.pitch)*
         (1-Math.exp(-dt/1.3))*acceleration;
