@@ -198,7 +198,7 @@
           if (message.startsWith('360°-Panorama geladen.')) finishSphereLoader(loadingVeil);
           else if (/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)) loadingVeil?.remove();
         }, targetId => previewUrl(targetId, 280, 165),
-        targetId => active.images.find(item => Number(item.id) === Number(targetId))?.name || 'Panorama', false, zoomOptions);
+        targetId => active.images.find(item => Number(item.id) === Number(targetId))?.name || 'Panorama', true, zoomOptions);
       // makeTourSphere keeps the loader attached; do not restart its animation.
     } catch (error) { status.textContent = '3D-Betrachter: ' + error.message; loadingVeil.remove(); }
     updateAvailableTargets();
@@ -332,21 +332,7 @@
   }
   byId('ppi-preview-close').addEventListener('click', closePreview);
   previewDialog.addEventListener('click', event => {if(event.target===previewDialog)closePreview();});
-  // Wheel scrolling always reaches the editor controls, even above WebGL.
-  // Ctrl + wheel is reserved for panorama zoom. Only this modal is affected.
-  previewDialog.addEventListener('wheel', event => {
-    if (event.ctrlKey || previewDialog.hidden) return;
-    // Let native scrolling work inside the target gallery and settings.
-    if (event.target.closest?.('.ppi-preview-target-gallery')) return;
-    // The WebGL canvas owns pointer gestures, but not ordinary wheel scrolling.
-    // Forward wheel events originating on the panorama to the dialog scroller.
-    if (!event.target.closest?.('.ppi-preview-sphere')) return;
-    const scroll=previewDialog.querySelector('.ppi-preview-window');
-    if (!scroll) return;
-    event.preventDefault();
-    const multiplier=event.deltaMode===1 ? 18 : event.deltaMode===2 ? scroll.clientHeight : 1;
-    scroll.scrollTop += event.deltaY*multiplier;
-  }, {capture:true,passive:false});
+  // Panorama wheel zoom is handled by the sphere canvas.
 
   window.addEventListener('keydown', event => {
     if (event.key==='Escape' && !previewDialog.hidden) {closePreview();event.stopImmediatePropagation();}
