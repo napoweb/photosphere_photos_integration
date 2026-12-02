@@ -699,6 +699,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       redraw();
     },
     getZoomLimits(){return {min:MIN_FOV,max:MAX_FOV};},
+    getDefaultFov(){return START_FOV;},
     adjustCamera(deltaYaw=0,deltaPitch=0,deltaFov=0){
       yaw+=Number.isFinite(deltaYaw)?deltaYaw:0;
       pitch=cap(pitch+(Number.isFinite(deltaPitch)?deltaPitch:0),-1.54,1.54);

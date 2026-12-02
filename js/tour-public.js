@@ -242,10 +242,217 @@
     autoRampStart=0;
   }
 
+
+  /* PPI PANORAMA START ZOOM V1 */
+
+  const startZoomDelay = 600;
+  const startZoomDuration = 3000;
+
+  let startZoom = null;
+
+  function cancelStartZoom(resume = false) {
+    const state = startZoom;
+
+    if (!state) return;
+
+    startZoom = null;
+
+    if (state.frame) {
+      cancelAnimationFrame(state.frame);
+    }
+
+    if (resume &&
+        state.token === loaderToken &&
+        state.camera === sphere &&
+        autoReady) {
+      autoBaseFov = null;
+      scheduleAutoRotation();
+    }
+  }
+
+  function prepareStartZoom(camera, veil, token) {
+    cancelStartZoom(false);
+
+    // Respect accessibility preferences.
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      return;
+    }
+
+    const from = camera.getView().fov;
+    const to = camera.getDefaultFov();
+
+    if (!Number.isFinite(from) ||
+        !Number.isFinite(to) ||
+        Math.abs(from - to) < .05) {
+      return;
+    }
+
+    startZoom = {
+      camera,
+      veil,
+      token,
+      from,
+      to,
+      expected: camera.getView(),
+      elapsed: 0,
+      waiting: 0,
+      previousTime: null,
+      frame: 0
+    };
+
+    stopAutoRotation();
+  }
+
+  function runStartZoom() {
+    const state = startZoom;
+
+    if (!state || state.frame) return;
+
+    state.frame = requestAnimationFrame(startZoomTick);
+  }
+
+  function startZoomTick(time) {
+    const state = startZoom;
+
+    if (!state) return;
+
+    state.frame = 0;
+
+    if (state.token !== loaderToken ||
+        state.camera !== sphere ||
+        !autoReady) {
+      cancelStartZoom(false);
+      return;
+    }
+
+    if (gyroEnabled ||
+        manualPointers.size ||
+        pressed.size ||
+        zoomPressed.size ||
+        matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cancelStartZoom(true);
+      return;
+    }
+
+    // Pause without a time jump in hidden browser tabs.
+    if (document.hidden) {
+      state.previousTime = null;
+      runStartZoom();
+      return;
+    }
+
+    const dt = state.previousTime === null
+      ? 0
+      : Math.min(50, Math.max(0, time - state.previousTime));
+
+    state.previousTime = time;
+
+    const view = state.camera.getView();
+
+    // Any external camera change cancels the animation.
+    if (['yaw','pitch','fov'].some(
+        key => Math.abs(view[key] - state.expected[key]) > 1e-6
+    )) {
+      cancelStartZoom(true);
+      return;
+    }
+
+    // Do not animate behind the panorama loading overlay.
+    if (state.veil?.isConnected) {
+      const style = getComputedStyle(state.veil);
+
+      if (style.display !== 'none' &&
+          style.visibility !== 'hidden' &&
+          Number(style.opacity) > .02) {
+
+        state.waiting += dt;
+
+        // Safety fallback for an unexpectedly stuck loader.
+        if (state.waiting > 6000) {
+          cancelStartZoom(true);
+          return;
+        }
+
+        runStartZoom();
+        return;
+      }
+    }
+
+    state.elapsed += dt;
+
+    if (state.elapsed < startZoomDelay) {
+      runStartZoom();
+      return;
+    }
+
+    const progress = cap(
+      (state.elapsed - startZoomDelay) / startZoomDuration,
+      0, 1
+    );
+
+    // Smooth acceleration and deceleration.
+    const eased = progress * progress * (3 - 2 * progress);
+
+    const target = state.from +
+      (state.to - state.from) * eased;
+
+    // Change only FOV. Preserve yaw and pitch.
+    state.camera.adjustCamera(
+      0, 0, target - view.fov
+    );
+
+    state.expected = state.camera.getView();
+
+    if (progress < 1) {
+      runStartZoom();
+      return;
+    }
+
+    // The dynamic autorotation starts from the Admin FOV.
+    autoBaseFov = state.expected.fov;
+
+    cancelStartZoom(false);
+
+    // The intro has already exceeded the normal autoDelay.
+    scheduleAutoRotation(0);
+  }
+
+  // Manual panorama interaction always takes precedence.
+  surface.addEventListener(
+    'pointerdown',
+    () => cancelStartZoom(true),
+    {capture:true, passive:true}
+  );
+
+  surface.addEventListener(
+    'wheel',
+    () => cancelStartZoom(true),
+    {capture:true, passive:true}
+  );
+
+  window.addEventListener('keydown', event => {
+    if (event.target?.closest?.(
+      'input,textarea,select,[contenteditable="true"]'
+    )) return;
+
+    if ([
+      'ArrowLeft','ArrowRight','ArrowUp','ArrowDown',
+      '+','-','=','Add','Subtract'
+    ].includes(event.key)) {
+      cancelStartZoom(true);
+    }
+  }, true);
+
+  document.addEventListener('visibilitychange', () => {
+    if (startZoom) startZoom.previousTime = null;
+  });
+
+  /* END PPI PANORAMA START ZOOM V1 */
+
   function autoRotationTick(time){
     autoFrame=0;
 
-    if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+    if(startZoom||!autoEnabled||!autoReady||!sphere||gyroEnabled||
        document.hidden||manualPointers.size||
        pressed.size||zoomPressed.size)return;
 
@@ -330,24 +537,24 @@
     autoFrame=requestAnimationFrame(autoRotationTick);
   }
 
-  function scheduleAutoRotation(){
+  function scheduleAutoRotation(delay=autoDelay){
     stopAutoRotation();
 
-    if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+    if(startZoom||!autoEnabled||!autoReady||!sphere||gyroEnabled||
        document.hidden||manualPointers.size||
        pressed.size||zoomPressed.size)return;
 
     autoTimer=setTimeout(()=>{
       autoTimer=0;
 
-      if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+      if(startZoom||!autoEnabled||!autoReady||!sphere||gyroEnabled||
          document.hidden||manualPointers.size||
          pressed.size||zoomPressed.size)return;
 
       autoRampStart=performance.now();
       autoPreviousTime=0;
       autoFrame=requestAnimationFrame(autoRotationTick);
-    },autoDelay);
+    },Number.isFinite(delay)?Math.max(0,delay):autoDelay);
   }
 
   function setAutoRotation(enabled){
@@ -1702,7 +1909,7 @@
       if(entry.status==='ready')entry.image.src='';
       neighbourCache.delete(cachedId);
     }
-    autoReady=false;stopAutoRotation();
+    cancelStartZoom(false);autoReady=false;stopAutoRotation();
     autoBaseFov=null;
     autoElapsed=0;
     stopGyro();stopGyroHint();
@@ -1751,10 +1958,11 @@
         () => tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
-          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;scheduleAutoRotation();
+          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;runStartZoom();scheduleAutoRotation();
             cinemaToggle.hidden=false;
             scheduleCinemaMode();}
           else if(/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)){
+            cancelStartZoom(false);
             preloadDebug('Panorama-Fehler',String(id));veil?.remove();
             if(requestedProfile==='desktop' && downgradePanorama('8192er-Panorama konnte nicht dargestellt werden')){
               queueMicrotask(()=>{if(token===loaderToken)showImage(id);});
@@ -1779,6 +1987,7 @@
           Number.isFinite(customStartView.pitch) &&
           Number.isFinite(customStartView.fov)) {
         sphere.setStartView(customStartView);
+        prepareStartZoom(sphere,veil,token);
       } else if (
         current === Number(display.startImageId || tour.images[0]?.id)
       ) {
@@ -1930,7 +2139,7 @@
   document.addEventListener('fullscreenchange',()=>{sphere?.refreshMarkers();});
   window.addEventListener('pagehide',()=>{
     clearCinemaTimer();
-    autoReady=false;stopAutoRotation();
+    cancelStartZoom(false);autoReady=false;stopAutoRotation();
     stopGyro();stopGyroHint();sphere?.destroy();clearTimeout(messageTimer);clearTimeout(preloadTimer);
     for(const entry of neighbourCache.values())disposePrepared(entry);neighbourCache.clear();
     for(const entry of neighbourCache.values()){
