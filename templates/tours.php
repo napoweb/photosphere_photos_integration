@@ -3604,6 +3604,25 @@ fieldset.ppi-global-social-fields > .ppi-social-help-top::before {
 
 /* END PPI SOCIAL PREVIEW HELP V4 */
 
+/* PPI SOCIAL PREVIEW HELP V5 */
+
+@media (min-width: 601px) {
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields > legend {
+        line-height: 20px !important;
+        white-space: nowrap;
+    }
+
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields > .ppi-social-help-top {
+        top: -10px !important;
+        transform: translateY(-50%);
+    }
+}
+
+/* END PPI SOCIAL PREVIEW HELP V5 */
+
+
 
 
 /* PPI STARTPAGE SHARE HELP 0.4.62.139 LOCAL */
