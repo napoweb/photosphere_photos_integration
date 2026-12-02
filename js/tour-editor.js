@@ -153,7 +153,7 @@
       return;
     }
 
-    const view = camera.getView();
+    const view = camera.getSavedStartView();
 
     if (!['yaw','pitch','fov'].every(
         key => Number.isFinite(view[key])
@@ -400,9 +400,11 @@
           }
         }, targetId => previewUrl(targetId, 280, 165),
         targetId => active.images.find(item => Number(item.id) === Number(targetId))?.name || 'Panorama', true, zoomOptions);
-      sphere.setStartView(
-        img.startView || ppiPreviewDefaultView(id)
-      );
+      if (img.startView) {
+        sphere.setSavedStartView(img.startView);
+      } else {
+        sphere.setStartView(ppiPreviewDefaultView(id));
+      }
 
       // makeTourSphere keeps the loader attached; do not restart its animation.
     } catch (error) { status.textContent = '3D-Betrachter: ' + error.message; loadingVeil.remove(); }

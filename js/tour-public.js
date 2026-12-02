@@ -2086,7 +2086,7 @@
           Number.isFinite(customStartView.yaw) &&
           Number.isFinite(customStartView.pitch) &&
           Number.isFinite(customStartView.fov)) {
-        sphere.setStartView(customStartView);
+        sphere.setSavedStartView(customStartView);
         prepareStartZoom(sphere,veil,token);
       } else if (
         current === Number(display.startImageId || tour.images[0]?.id)

@@ -3,6 +3,41 @@ const TOUR_ZOOM_DEFAULTS = Object.freeze({
   desktopMin: 60, desktopStart: 110, desktopMax: 135,
   mobileMin: 30, mobileStart: 75, mobileMax: 110
 });
+
+/* PPI PORTABLE START FOV V1 */
+
+function mapTourStartFov(value, source, target) {
+  const cap = (v, a, b) =>
+    Math.max(a, Math.min(b, v));
+
+  const fov = cap(value, source.min, source.max);
+
+  // Preserve the relative zoom position between
+  // minimum, default and maximum FOV.
+
+  if (fov <= source.start) {
+    const ratio = cap(
+      (fov - source.min) /
+      Math.max(.001, source.start - source.min),
+      0, 1
+    );
+
+    return target.min +
+      ratio * (target.start - target.min);
+  }
+
+  const ratio = cap(
+    (fov - source.start) /
+    Math.max(.001, source.max - source.start),
+    0, 1
+  );
+
+  return target.start +
+    ratio * (target.max - target.start);
+}
+
+/* END PPI PORTABLE START FOV V1 */
+
 let tourZoomSettingsRequest = null;
 function fetchTourZoomSettings() {
   if (!tourZoomSettingsRequest) {
@@ -81,6 +116,36 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   const MIN_FOV = zoomNumber('Min', mobileTouch ? 30 : 60);
   const MAX_FOV = zoomNumber('Max', mobileTouch ? 110 : 135);
   const START_FOV = cap(zoomNumber('Start', mobileTouch ? 75 : 110), MIN_FOV, MAX_FOV);
+
+  const deviceStartRange = {
+    min: MIN_FOV,
+    start: START_FOV,
+    max: MAX_FOV
+  };
+
+  const desktopZoomNumber = suffix => {
+    const key = 'desktop' + suffix;
+    const value = Number(zoomOptions?.[key]);
+
+    return Number.isFinite(value) && value > 0
+      ? value : TOUR_ZOOM_DEFAULTS[key];
+  };
+
+  let desktopStartRange = {
+    min: desktopZoomNumber('Min'),
+    start: desktopZoomNumber('Start'),
+    max: desktopZoomNumber('Max')
+  };
+
+  if (!(desktopStartRange.min < desktopStartRange.start &&
+        desktopStartRange.start < desktopStartRange.max)) {
+    desktopStartRange = {
+      min: TOUR_ZOOM_DEFAULTS.desktopMin,
+      start: TOUR_ZOOM_DEFAULTS.desktopStart,
+      max: TOUR_ZOOM_DEFAULTS.desktopMax
+    };
+  }
+
   let yaw=0,pitch=0,fov=START_FOV,ready=false,dead=false,raf=0,pending=null;
   const pointers=new Map();let prev=null, pinchStart=null, pinchFov=null, pointerDown=null;
   const markers=new Map();
@@ -683,6 +748,37 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(image.complete) queueMicrotask(()=>image.onerror?.());
   return {
     getView(){return {yaw,pitch,fov};},
+
+    getSavedStartView(){
+      return {
+        yaw,
+        pitch,
+        fov: mobileTouch
+          ? mapTourStartFov(
+              fov,
+              deviceStartRange,
+              desktopStartRange
+            )
+          : fov
+      };
+    },
+
+    setSavedStartView(view = {}){
+      if (!mobileTouch || !Number.isFinite(view?.fov)) {
+        this.setStartView(view);
+        return;
+      }
+
+      this.setStartView({
+        ...view,
+        fov: mapTourStartFov(
+          view.fov,
+          desktopStartRange,
+          deviceStartRange
+        )
+      });
+    },
+
     /* PPI PANORAMA START VIEW V1 */
     isReady(){return ready && !dead;},
     setStartView(view = {}){
