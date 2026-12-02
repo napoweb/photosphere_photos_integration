@@ -103,6 +103,9 @@
   const autoDefaults=Object.freeze({
     mode:'dynamic',
     speed:mobile()?3.3:2,
+    speedDynamic:false,
+    speedVariation:50,
+    speedCycle:60,
     up:5,
     down:10,
     pitchCycle:60,
@@ -116,6 +119,8 @@
 
   const autoRanges=[
     ['speed','Drehgeschwindigkeit',.5,5,.1,'°/s'],
+    ['speedVariation','Geschwindigkeitsvariation',0,75,5,'%'],
+    ['speedCycle','Geschwindigkeitszyklus',15,120,5,'s'],
     ['up','Neigung nach oben',0,45,1,'°'],
     ['down','Neigung nach unten',0,45,1,'°'],
     ['pitchCycle','Bewegungszyklus',15,120,5,'s'],
@@ -149,6 +154,10 @@
 
     if(typeof saved?.zoomEnabled==='boolean'){
       settings.zoomEnabled=saved.zoomEnabled;
+    }
+
+    if(typeof saved?.speedDynamic==='boolean'){
+      settings.speedDynamic=saved.speedDynamic;
     }
 
     for(const [key,label,min,max,step] of autoRanges){
@@ -326,6 +335,10 @@
   let autoEnabled=autoSavedPreferences.enabled;
   let autoReady=false;
   let autoYawCarry=false;
+
+  // PPI DYNAMIC SPEED V1
+  let autoSpeedPhase=0;
+  let autoSpeedOffset=0;
   let autoTimer=0,autoFrame=0,autoPreviousTime=0,autoRampStart=0;
 
   function updateAutoButtons(){
@@ -348,6 +361,8 @@
     autoPreviousTime=0;
     autoRampStart=0;
     autoYawCarry=false;
+    autoSpeedPhase=0;
+    autoSpeedOffset=0;
   }
 
 
@@ -675,6 +690,54 @@
 
   /* END PPI PANORAMA START ZOOM V1 */
 
+  function getAutoSpeedRange(){
+    const base=cap(autoSettings.speed,.5,5);
+    const variation=autoSettings.speedVariation/100;
+
+    return {
+      base,
+      low:cap(base*(1-variation),.5,5),
+      high:cap(base*(1+variation),.5,5)
+    };
+  }
+
+  function autoDynamicSpeed(dt,acceleration){
+    const {base,low,high}=getAutoSpeedRange();
+
+    let targetOffset=0;
+
+    if(autoSettings.speedDynamic){
+      const wave=Math.sin(autoSpeedPhase);
+      const smoothWave=wave*Math.abs(wave);
+
+      targetOffset=smoothWave*(
+        smoothWave>=0 ? high-base : base-low
+      );
+
+      // Phase advances independently of pitch and zoom.
+      // Keep phase continuity when the cycle is changed.
+      autoSpeedPhase=(
+        autoSpeedPhase+
+        dt*acceleration/autoSettings.speedCycle*
+          2*Math.PI
+      )%(2*Math.PI);
+    }else{
+      autoSpeedPhase=0;
+    }
+
+    // Smooth setting changes and activation/deactivation.
+    autoSpeedOffset+=
+      (targetOffset-autoSpeedOffset)*
+      (1-Math.exp(-dt/.7));
+
+    if(!autoSettings.speedDynamic &&
+       Math.abs(autoSpeedOffset)<1e-6){
+      autoSpeedOffset=0;
+    }
+
+    return cap(base+autoSpeedOffset,.5,5);
+  }
+
   function autoRotationTick(time){
     autoFrame=0;
 
@@ -698,8 +761,11 @@
 
     const yawAcceleration=autoYawCarry?1:acceleration;
 
+    const currentSpeed=
+      autoDynamicSpeed(dt,acceleration);
+
     const deltaYaw=
-      autoSettings.speed*Math.PI/180*yawAcceleration*dt;
+      currentSpeed*Math.PI/180*yawAcceleration*dt;
 
     let deltaPitch=0;
     let deltaFov=0;
@@ -831,6 +897,17 @@
         </select>
 
         <div data-auto-range="speed"></div>
+
+        <label class="ppi-auto-switch-row">
+          Dynamische Geschwindigkeit
+          <input type="checkbox" data-auto-speed-dynamic>
+        </label>
+
+        <div data-auto-speed-ranges>
+          <div data-auto-range="speedVariation"></div>
+          <div data-auto-range="speedCycle"></div>
+          <small data-auto-speed-summary></small>
+        </div>
       </div>
 
       <div class="ppi-auto-section" data-auto-pitch>
@@ -965,6 +1042,7 @@
         autoSettings[key]=cap(Number(input.value),min,max);
         saveAutoPreferences();
         refresh();
+        updateAutoSpeedRange();
       });
 
       row.append(name,value);
@@ -1012,10 +1090,40 @@
     });
     const zoom=panel.querySelector('[data-auto-zoom]');
 
+    const dynamicSpeed=panel.querySelector(
+      '[data-auto-speed-dynamic]'
+    );
+
+    function updateAutoSpeedRange(){
+      const summary=panel.querySelector(
+        '[data-auto-speed-summary]'
+      );
+
+      const {low,high}=getAutoSpeedRange();
+
+      const format=value=>value.toLocaleString(
+        'de-DE',{
+          minimumFractionDigits:1,
+          maximumFractionDigits:2
+        }
+      );
+
+      summary.textContent=
+        'Zielbereich: '+format(low)+' – '+
+        format(high)+' °/s';
+    }
+
     function refresh(){
       active.checked=autoEnabled;
       mode.value=autoSettings.mode;
       zoom.checked=autoSettings.zoomEnabled;
+
+      dynamicSpeed.checked=autoSettings.speedDynamic;
+
+      panel.querySelector('[data-auto-speed-ranges]').hidden=
+        !autoSettings.speedDynamic;
+
+      updateAutoSpeedRange();
 
       panel.querySelector('[data-auto-pitch]').hidden=
         autoSettings.mode!=='dynamic';
@@ -1033,6 +1141,12 @@
 
     mode.addEventListener('change',()=>{
       autoSettings.mode=mode.value;
+      saveAutoPreferences();
+      refresh();
+    });
+
+    dynamicSpeed.addEventListener('change',()=>{
+      autoSettings.speedDynamic=dynamicSpeed.checked;
       saveAutoPreferences();
       refresh();
     });
