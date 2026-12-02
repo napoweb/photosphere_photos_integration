@@ -874,8 +874,28 @@
       <div class="ppi-preview-body">
         <div id="ppi-preview-sphere" class="ppi-preview-sphere" hidden aria-label="Interaktives 360°-Panorama"></div>
         <img id="ppi-preview-image" alt="Panorama-Vorschau" />
-        <p id="ppi-preview-status" role="status">Panorama-Vorschau</p>
-        <details class="ppi-preview-help"><summary>Bedienung und Hinweise</summary><p>Mit Maus oder Finger drehen, mit Mausrad oder zwei Fingern zoomen. Zum Verknüpfen „Wechselpunkt im Bild setzen“ auswählen, eine Stelle im Panorama anklicken und anschließend unten ein Zielpanorama wählen. Vorhandene Pfeile öffnen das verknüpfte Panorama. Einzelbilder in Nextcloud Dateien bleiben ohne Wechselpunkte.</p></details>
+        <!-- PPI PREVIEW START VIEW EDITOR V1 -->
+        <div class="ppi-preview-info-row">
+          <div class="ppi-preview-info-text">
+            <p id="ppi-preview-status" role="status">Panorama-Vorschau</p>
+            <details class="ppi-preview-help"><summary>Bedienung und Hinweise</summary><p>Mit Maus oder Finger drehen, mit Mausrad oder zwei Fingern zoomen. Zum Verknüpfen „Wechselpunkt im Bild setzen“ auswählen, eine Stelle im Panorama anklicken und anschließend unten ein Zielpanorama wählen. Vorhandene Pfeile öffnen das verknüpfte Panorama. Einzelbilder in Nextcloud Dateien bleiben ohne Wechselpunkte.</p></details>
+          </div>
+          <div id="ppi-preview-start-view-actions"
+               class="ppi-preview-start-view-actions" hidden>
+            <div class="ppi-preview-start-view-buttons">
+              <button type="button"
+                      id="ppi-preview-start-view-reset"
+                      title="Standardansicht wiederherstellen"
+                      aria-label="Startansicht zurücksetzen"
+                      disabled>↶</button>
+              <button type="button"
+                      id="ppi-preview-start-view-save"
+                      disabled>Startansicht speichern</button>
+            </div>
+            <span id="ppi-preview-start-view-status"
+                  role="status" aria-live="polite"></span>
+          </div>
+        </div>
       </div>
       <div class="ppi-preview-action-footer">
         <div id="ppi-preview-link-controls" hidden class="ppi-preview-link-controls">
@@ -1309,6 +1329,98 @@
 #ppi-tour-preview .ppi-preview-help summary {cursor:pointer;color:var(--color-text-maxcontrast);}
 #ppi-tour-preview .ppi-preview-help p {margin:3px 0!important;}
 #ppi-tour-preview #ppi-preview-status {margin:3px 0!important;line-height:1.15!important;}
+
+/* PPI PREVIEW START VIEW EDITOR V1 */
+
+#ppi-tour-preview .ppi-preview-info-row {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto;
+    align-items: center;
+    gap: 8px 16px;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 4px 0;
+}
+
+#ppi-tour-preview .ppi-preview-info-text {
+    min-width: 0;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-actions {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    justify-content: center;
+    gap: 3px;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-actions[hidden] {
+    display: none !important;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-buttons {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-buttons button {
+    min-height: 34px;
+    margin: 0;
+    padding: 6px 12px;
+    border-radius: 8px;
+    font-size: 13px;
+    white-space: nowrap;
+    cursor: pointer;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save {
+    background: var(--color-background-dark,#e4eff5);
+    color: var(--color-main-text,#174e70);
+    border: 1px solid var(--color-border,#ccc);
+    font-weight: 600;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save:hover:not(:disabled) {
+    background: var(--color-background-hover,#d5e5ee);
+}
+
+#ppi-tour-preview #ppi-preview-start-view-reset {
+    min-width: 34px;
+    padding: 3px 7px;
+    font-size: 21px;
+    line-height: 1;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-buttons button:disabled {
+    opacity: .45;
+    cursor: default;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-status {
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: right;
+    color: var(--color-text-maxcontrast,#666);
+}
+
+#ppi-tour-preview #ppi-preview-start-view-status[data-state="success"] {
+    color: var(--color-success-text,#24853d);
+}
+
+#ppi-tour-preview #ppi-preview-start-view-status[data-state="error"] {
+    color: var(--color-error-text,#b3261e);
+}
+
+@media(max-width:620px) {
+    #ppi-tour-preview .ppi-preview-info-row {
+        grid-template-columns: minmax(0,1fr);
+        gap: 6px;
+    }
+}
+
+/* END PPI PREVIEW START VIEW EDITOR V1 */
+
 #ppi-tour-preview #ppi-preview-placement:not([hidden]) {flex-direction:row!important;flex-wrap:wrap!important;gap:6px!important;}
 @media(max-height:680px) {
   #ppi-tour-preview .ppi-preview-sphere {height:max(190px,calc(100dvh - 300px))!important;max-height:calc(100dvh - 300px)!important;}

@@ -1769,7 +1769,21 @@
         }, readyBitmap, requestedProfile==='mobile'?4096:8192);
       // The sphere preserves the active loading veil throughout construction.
       // No detach/reattach: that would reset the CSS animation.
-      if (current===Number(display.startImageId||tour.images[0]?.id)) sphere.setView(radians(display.startYaw));
+      /* PPI PANORAMA START VIEW V1 */
+      const customStartView = tour.images.find(
+        item => Number(item.id) === Number(current)
+      )?.startView;
+
+      if (customStartView &&
+          Number.isFinite(customStartView.yaw) &&
+          Number.isFinite(customStartView.pitch) &&
+          Number.isFinite(customStartView.fov)) {
+        sphere.setStartView(customStartView);
+      } else if (
+        current === Number(display.startImageId || tour.images[0]?.id)
+      ) {
+        sphere.setView(radians(display.startYaw));
+      }
     } catch(error) {preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }

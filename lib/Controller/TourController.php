@@ -1973,7 +1973,22 @@ final class TourController extends Controller {
         foreach ($tour['images'] ?? [] as $item) {
             if (!isset($item['id'])) { continue; }
             $valid = $this->image($found['owner'], (int)$item['id']);
-            if ($valid !== null) { $images[] = ['id' => $valid['id'], 'name' => $valid['name']]; }
+            if ($valid !== null) {
+                $entry = [
+                    'id' => $valid['id'],
+                    'name' => $valid['name'],
+                ];
+
+                $startView = $this->normalizePanoramaStartView(
+                    $item['startView'] ?? null
+                );
+
+                if ($startView !== null) {
+                    $entry['startView'] = $startView;
+                }
+
+                $images[] = $entry;
+            }
         }
         $ids = array_fill_keys(array_map(fn($x) => (string)$x['id'], $images), true);
         $links = [];
@@ -2120,6 +2135,43 @@ final class TourController extends Controller {
         return $this->error('Bild nicht verfügbar', 404);
     }
 
+    /**
+     * PPI PANORAMA START VIEW V1
+     * Camera orientation in radians, horizontal FOV in degrees.
+     */
+    private function normalizePanoramaStartView($value): ?array {
+        if (!is_array($value)) {
+            return null;
+        }
+
+        $result = [];
+
+        foreach (['yaw', 'pitch', 'fov'] as $key) {
+            $number = $value[$key] ?? null;
+
+            if (!is_int($number) && !is_float($number)) {
+                return null;
+            }
+
+            $number = (float)$number;
+
+            if (!is_finite($number)) {
+                return null;
+            }
+
+            $result[$key] = $number;
+        }
+
+        if (abs($result['yaw']) > M_PI ||
+            abs($result['pitch']) > 1.54 ||
+            $result['fov'] <= 0 ||
+            $result['fov'] >= 180) {
+            return null;
+        }
+
+        return $result;
+    }
+
     #[NoAdminRequired]
     public function save(string $id): JSONResponse {
         $uid = $this->userId();
@@ -2137,6 +2189,24 @@ final class TourController extends Controller {
                 || !is_array($links) || !array_is_list($links) || count($links) > 300) {
                 return $this->error('Ungültige Tourdaten oder Mengenlimit überschritten');
             }
+            $previousStartViews = [];
+
+            foreach ($tour['images'] ?? [] as $previousImage) {
+                if (!is_array($previousImage) ||
+                    !isset($previousImage['id'])) {
+                    continue;
+                }
+
+                $previousView = $this->normalizePanoramaStartView(
+                    $previousImage['startView'] ?? null
+                );
+
+                if ($previousView !== null) {
+                    $previousStartViews[(string)$previousImage['id']]
+                        = $previousView;
+                }
+            }
+
             $verified = [];
             foreach ($images as $image) {
                 if (!is_array($image) || !isset($image['id']) || !filter_var($image['id'], FILTER_VALIDATE_INT)) {
@@ -2145,6 +2215,25 @@ final class TourController extends Controller {
                 $node = $this->image($uid, (int)$image['id']);
                 if ($node === null) { return $this->error('Mindestens ein Bild ist nicht mehr zugänglich', 403); }
                 $key = (string)$node['id'];
+                if (array_key_exists('startView', $image)) {
+                    // Explicit null resets the custom start view.
+                    if ($image['startView'] !== null) {
+                        $startView = $this->normalizePanoramaStartView(
+                            $image['startView']
+                        );
+
+                        if ($startView === null) {
+                            return $this->error(
+                                'Ungültige Panorama-Startansicht'
+                            );
+                        }
+
+                        $node['startView'] = $startView;
+                    }
+                } elseif (isset($previousStartViews[$key])) {
+                    $node['startView'] = $previousStartViews[$key];
+                }
+
                 $verified[$key] = $node;
             }
             $verifiedLinks = [];

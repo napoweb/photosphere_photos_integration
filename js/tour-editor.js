@@ -72,6 +72,187 @@
   document.body.appendChild(previewDialog);
   let previewImageId = null, sphere = null, placeMode = false, pendingPoint = null;
   const sphereRoot = byId('ppi-preview-sphere');
+
+  /* PPI PREVIEW START VIEW EDITOR V1 */
+
+  let ppiPreviewLoadSerial = 0;
+  let ppiPreviewSaveBusy = false;
+
+  function ppiPreviewCurrentImage() {
+    return active?.images?.find(
+      item => Number(item.id) === Number(previewImageId)
+    );
+  }
+
+  function ppiPreviewDefaultView(id) {
+    const startId = Number(
+      active?.display?.startImageId ||
+      active?.images?.[0]?.id
+    );
+
+    return {
+      yaw: Number(id) === startId
+        ? (Number(active?.display?.startYaw) || 0) * Math.PI / 180
+        : 0,
+      pitch: 0
+    };
+  }
+
+  function ppiPreviewStartViewMessage(message, state = '') {
+    const status = byId('ppi-preview-start-view-status');
+    status.textContent = message;
+    status.dataset.state = state;
+  }
+
+  function ppiPreviewStartViewSync(visible =
+    !previewDialog.hidden &&
+    !sphereRoot.hidden &&
+    Boolean(ppiPreviewCurrentImage())
+  ) {
+    const ready = Boolean(
+      visible && sphere?.isReady?.() && !ppiPreviewSaveBusy
+    );
+
+    byId('ppi-preview-start-view-actions').hidden = !visible;
+    byId('ppi-preview-start-view-save').disabled = !ready;
+    byId('ppi-preview-start-view-reset').disabled = !ready;
+  }
+
+  function ppiStartViewsEqual(a, b) {
+    if (a == null || b == null) return a == null && b == null;
+
+    return ['yaw','pitch','fov'].every(key =>
+      Number.isFinite(a[key]) &&
+      Number.isFinite(b[key]) &&
+      Math.abs(a[key] - b[key]) <= 1e-8
+    );
+  }
+
+  async function ppiSavePreviewStartView(reset = false) {
+    const image = ppiPreviewCurrentImage();
+
+    if (!active || !image || !sphere?.isReady?.() ||
+        ppiPreviewSaveBusy || previewDialog.hidden) return;
+
+    const id = Number(image.id);
+    const tourId = String(active.id);
+    const camera = sphere;
+    const serial = ppiPreviewLoadSerial;
+
+    const samePreview = () =>
+      !previewDialog.hidden &&
+      ppiPreviewLoadSerial === serial &&
+      sphere === camera &&
+      Number(previewImageId) === id &&
+      String(active?.id) === tourId;
+
+    if (ppiTourAutoManual || String(ppiTourAutoId) !== tourId) {
+      ppiPreviewStartViewMessage(
+        'Speicherung momentan nicht verfügbar.', 'error'
+      );
+      return;
+    }
+
+    const view = camera.getView();
+
+    if (!['yaw','pitch','fov'].every(
+        key => Number.isFinite(view[key])
+    )) {
+      ppiPreviewStartViewMessage(
+        'Ungültige Kameraposition.', 'error'
+      );
+      return;
+    }
+
+    const next = reset ? null : {
+      yaw: Math.atan2(Math.sin(view.yaw), Math.cos(view.yaw)),
+      pitch: Math.max(-1.54, Math.min(1.54, view.pitch)),
+      fov: view.fov
+    };
+
+    ppiPreviewSaveBusy = true;
+    ppiPreviewStartViewSync();
+    ppiPreviewStartViewMessage('Speichere …');
+
+    try {
+      // Serialize with the existing autosave mechanism.
+      await ppiTourAutoWait();
+
+      if (!active || String(active.id) !== tourId ||
+          String(ppiTourAutoId) !== tourId ||
+          ppiTourAutoManual) {
+        throw new Error('Tour wurde gewechselt.');
+      }
+
+      const current = active.images.find(
+        item => Number(item.id) === id
+      );
+
+      if (!current) {
+        throw new Error('Panorama nicht mehr vorhanden.');
+      }
+
+      // Explicit null resets the custom view.
+      current.startView = next;
+
+      const signature = ppiTourAutoSignature(ppiTourAutoValues());
+
+      if (signature !== ppiTourAutoLast) {
+        await ppiTourAutoFlush();
+
+        if (String(ppiTourAutoId) !== tourId ||
+            ppiTourAutoFailed ||
+            ppiTourAutoLast !== signature) {
+          throw new Error('Server hat Speicherung nicht bestätigt.');
+        }
+      }
+
+      if (samePreview()) {
+        if (reset) {
+          camera.setStartView(ppiPreviewDefaultView(id));
+        }
+
+        ppiPreviewStartViewMessage(
+          reset
+            ? 'Standardansicht wiederhergestellt ✓'
+            : 'Startansicht gespeichert ✓',
+          'success'
+        );
+      }
+    } catch (error) {
+      if (samePreview()) {
+        ppiPreviewStartViewMessage(
+          'Nicht gespeichert. Bitte erneut versuchen.',
+          'error'
+        );
+      }
+
+      notify(
+        'Startansicht konnte nicht gespeichert werden: '
+        + error.message,
+        true
+      );
+    } finally {
+      ppiPreviewSaveBusy = false;
+      ppiPreviewStartViewSync();
+
+      if (active && String(active.id) === tourId &&
+          !ppiTourAutoFailed) {
+        ppiTourAutoSchedule();
+      }
+    }
+  }
+
+  byId('ppi-preview-start-view-save').addEventListener(
+    'click', () => void ppiSavePreviewStartView(false)
+  );
+
+  byId('ppi-preview-start-view-reset').addEventListener(
+    'click', () => void ppiSavePreviewStartView(true)
+  );
+
+  /* END PPI PREVIEW START VIEW EDITOR V1 */
+
   // Reuse the completed Files/Photos loading veil design in the tour editor.
   // The standalone tour sphere uses Image(), so download bytes are not observable:
   // show an indeterminate progress bar, never invented percentages.
@@ -151,6 +332,9 @@
     sphere?.setPlacementMode(false);
   }
   function closePreview() {
+    ++ppiPreviewLoadSerial;
+    ppiPreviewStartViewSync(false);
+    ppiPreviewStartViewMessage('');
     hideTargetHoverPreview();
     clearPlacement(); sphere?.destroy(); sphere = null;
     previewDialog.hidden = true; previewDialog.style.display = 'none';
@@ -158,6 +342,8 @@
     sphereRoot.hidden = true; sphereRoot.style.display = 'none';
   }
   async function openSphereImage(id) {
+    const loadSerial = ++ppiPreviewLoadSerial;
+    ppiPreviewStartViewMessage('');
     clearPlacement();
     sphere?.destroy(); sphere = null;
     previewImageId = id;
@@ -167,6 +353,7 @@
     byId('ppi-preview-title').textContent = img.name;
     const status = byId('ppi-preview-status');
     status.textContent = '360°-Panorama wird geladen …';
+    ppiPreviewStartViewSync(true);
     byId('ppi-preview-image').style.display = 'none';
     sphereRoot.hidden = false; sphereRoot.style.display = 'block';
     sphereRoot.style.setProperty('--ppi-svg-pin-color',/^#[0-9a-fA-F]{6}$/.test(active?.display?.svgPinColor||'')?active.display.svgPinColor:'#1687bc');
@@ -177,10 +364,10 @@
     sphereRoot.querySelectorAll('.ppi-sphere-loading').forEach(el=>el.remove());
     const loadingVeil = showSphereLoader(id);
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    if(previewImageId!==id||previewDialog.hidden){loadingVeil.remove();return;}
+    if(loadSerial!==ppiPreviewLoadSerial||previewImageId!==id||previewDialog.hidden){loadingVeil.remove();return;}
     try {
       const zoomOptions = await fetchTourZoomSettings();
-      if (previewImageId !== id || previewDialog.hidden) {loadingVeil.remove();return;}
+      if (loadSerial !== ppiPreviewLoadSerial || previewImageId !== id || previewDialog.hidden) {loadingVeil.remove();return;}
       sphereRoot._ppiEditorDeleteConnection = link => {
         if (previewDialog.hidden || previewImageId !== id) return false;
         return ppiRemoveTourConnection(link, true);
@@ -193,12 +380,30 @@
           byId('ppi-preview-coordinates').textContent = `Horizontal ${Math.round(point.yaw*180/Math.PI)}° · Vertikal ${Math.round(point.pitch*180/Math.PI)}°`;
           byId('ppi-preview-placement').hidden = false;
         }, message => {
-          if (previewImageId !== id || previewDialog.hidden) return;
+          if (loadSerial !== ppiPreviewLoadSerial ||
+              previewImageId !== id || previewDialog.hidden) return;
+
           status.textContent = message;
-          if (message.startsWith('360°-Panorama geladen.')) finishSphereLoader(loadingVeil);
-          else if (/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)) loadingVeil?.remove();
+
+          if (message.startsWith('360°-Panorama geladen.')) {
+            finishSphereLoader(loadingVeil);
+            ppiPreviewStartViewSync();
+
+            ppiPreviewStartViewMessage(
+              img.startView
+                ? 'Individuelle Startansicht aktiv'
+                : 'Standardansicht'
+            );
+          } else if (/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)) {
+            loadingVeil?.remove();
+            ppiPreviewStartViewSync();
+          }
         }, targetId => previewUrl(targetId, 280, 165),
         targetId => active.images.find(item => Number(item.id) === Number(targetId))?.name || 'Panorama', true, zoomOptions);
+      sphere.setStartView(
+        img.startView || ppiPreviewDefaultView(id)
+      );
+
       // makeTourSphere keeps the loader attached; do not restart its animation.
     } catch (error) { status.textContent = '3D-Betrachter: ' + error.message; loadingVeil.remove(); }
     updateAvailableTargets();
@@ -323,6 +528,11 @@
     if (included) {
       openSphereImage(id);
     } else {
+      ++ppiPreviewLoadSerial;
+      sphere?.destroy();
+      sphere = null;
+      ppiPreviewStartViewSync(false);
+      ppiPreviewStartViewMessage('');
       byId('ppi-preview-status').textContent = 'Panorama-Vorschau';
       const photo = byId('ppi-preview-image');
       photo.onerror = () => {byId('ppi-preview-status').textContent = 'Vorschau konnte nicht geladen werden.';};
@@ -458,6 +668,23 @@
         links:JSON.stringify(values.links),display:JSON.stringify(values.display)
       });
       if (!result?.tour) throw new Error('Server hat keine gespeicherte Tour zurückgegeben.');
+
+      for (const sent of values.images) {
+        if (!Object.prototype.hasOwnProperty.call(sent,'startView')) {
+          continue;
+        }
+
+        const saved = result.tour.images?.find(
+          item => Number(item.id) === Number(sent.id)
+        );
+
+        if (!saved ||
+            !ppiStartViewsEqual(sent.startView, saved.startView)) {
+          throw new Error(
+            'Server hat Startansicht nicht bestätigt.'
+          );
+        }
+      }
       if (active && String(active.id)===id) {
         ppiTourAutoLast=signature;
         ppiTourAutoFailed=false;

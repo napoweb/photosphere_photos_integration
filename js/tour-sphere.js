@@ -683,6 +683,21 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(image.complete) queueMicrotask(()=>image.onerror?.());
   return {
     getView(){return {yaw,pitch,fov};},
+    /* PPI PANORAMA START VIEW V1 */
+    isReady(){return ready && !dead;},
+    setStartView(view = {}){
+      const next = view || {};
+      yaw = Number.isFinite(next.yaw) ? next.yaw : 0;
+      pitch = cap(
+        Number.isFinite(next.pitch) ? next.pitch : 0,
+        -1.54, 1.54
+      );
+      fov = cap(
+        Number.isFinite(next.fov) ? next.fov : START_FOV,
+        MIN_FOV, MAX_FOV
+      );
+      redraw();
+    },
     getZoomLimits(){return {min:MIN_FOV,max:MAX_FOV};},
     adjustCamera(deltaYaw=0,deltaPitch=0,deltaFov=0){
       yaw+=Number.isFinite(deltaYaw)?deltaYaw:0;
