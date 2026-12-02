@@ -3391,6 +3391,220 @@
 
 /* END PPI SOCIAL PREVIEW HELP V2 */
 
+/* PPI SOCIAL PREVIEW HELP V4 */
+
+#ppi-global-settings-dialog
+fieldset.ppi-global-social-fields {
+    position: relative;
+    margin-top: 12px;
+    padding-top: 18px;
+    overflow: visible !important;
+}
+
+#ppi-global-settings-dialog
+fieldset.ppi-global-social-fields > legend {
+    max-width: calc(100% - 205px);
+    box-sizing: border-box;
+}
+
+#ppi-global-settings-dialog
+fieldset.ppi-global-social-fields > .ppi-social-help-top {
+    position: absolute !important;
+    top: 0;
+    left: 12px;
+    right: 12px;
+    width: auto;
+    margin: 0;
+    transform: translateY(-50%);
+    display: flex !important;
+    justify-content: flex-end;
+    align-items: center;
+    pointer-events: none;
+    z-index: 100;
+}
+
+#ppi-global-settings-dialog
+fieldset.ppi-global-social-fields > .ppi-social-help-top::before {
+    content: "";
+    position: absolute;
+    right: 0;
+    top: 50%;
+    transform: translateY(-50%);
+    width: max-content;
+    min-width: 182px;
+    height: 34px;
+    background: var(--color-main-background, #fff);
+    border-radius: 999px;
+    z-index: -1;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure {
+    position: relative;
+    margin-left: auto;
+    max-width: 100%;
+    pointer-events: auto;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    white-space: nowrap;
+    cursor: pointer;
+    padding: 6px 11px;
+    border-radius: 9px;
+    background: var(--color-background-dark,#e9eff4);
+    border: 1px solid var(--color-border,#d6dfe6);
+    color: var(--color-main-text,#1b2733);
+    font-weight: 650;
+    font-size: 13px;
+    list-style: none !important;
+    user-select: none;
+    box-sizing: border-box;
+    position: relative;
+    z-index: 2;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary::marker {
+    content: "";
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary:hover,
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary:focus-visible {
+    background: var(--color-background-hover,#dce9f3);
+    outline-offset: 3px;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure[open] {
+    width: auto !important;
+    margin-left: auto;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure[open] > .ppi-share-help-page {
+    position: absolute !important;
+    top: calc(100% + 10px) !important;
+    left: auto !important;
+    right: 0 !important;
+    width: min(100%, 920px) !important;
+    min-width: min(100%, 720px);
+    height: auto !important;
+    max-height: min(55dvh, 520px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    z-index: 101 !important;
+    margin: 0 !important;
+    padding: clamp(14px,2vw,22px);
+    border: 1px solid var(--color-border,#d6dfe6);
+    border-radius: 12px;
+    background: var(--color-main-background,#fff) !important;
+    color: var(--color-main-text,#1b2733);
+    box-shadow: 0 8px 20px rgba(0,0,0,.12);
+    font-size: 14px;
+    line-height: 1.6;
+    box-sizing: border-box;
+    isolation: isolate;
+    opacity: 1 !important;
+}
+
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) .ppi-global-social-fields {
+    position: relative;
+    overflow: visible !important;
+    z-index: 20;
+}
+
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) .ppi-global-settings-footer,
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) .ppi-global-social-option,
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) .ppi-global-social-note {
+    position: relative;
+    z-index: 0 !important;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure .ppi-share-help-page h4 {
+    font-size: 17px;
+    margin: 0 0 10px;
+    font-weight: 750;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure .ppi-share-help-tip {
+    padding: 10px 12px;
+    border-left: 3px solid var(--color-primary-element,#1768a1);
+    background: var(--color-background-hover,#edf3f7);
+    border-radius: 5px;
+}
+
+@media (max-width: 820px) {
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields > legend {
+        max-width: calc(100% - 170px);
+    }
+
+    #ppi-global-settings-dialog
+    .ppi-social-help-disclosure[open] > .ppi-share-help-page {
+        min-width: 0;
+        width: 100% !important;
+        right: 0 !important;
+        left: 0 !important;
+    }
+}
+
+@media (max-width: 480px) {
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields > legend {
+        max-width: 100%;
+    }
+
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields > .ppi-social-help-top {
+        position: relative !important;
+        top: auto;
+        left: auto;
+        right: auto;
+        transform: none;
+        margin: 0 0 6px;
+        pointer-events: auto;
+    }
+
+    #ppi-global-settings-dialog
+    fieldset.ppi-global-social-fields > .ppi-social-help-top::before {
+        display: none;
+    }
+
+    #ppi-global-settings-dialog
+    .ppi-social-help-disclosure[open] > .ppi-share-help-page {
+        position: static !important;
+        width: 100% !important;
+        max-height: 48dvh !important;
+        min-width: 0;
+        margin-top: 8px !important;
+    }
+}
+
+/* END PPI SOCIAL PREVIEW HELP V4 */
+
+
 
 /* PPI STARTPAGE SHARE HELP 0.4.62.139 LOCAL */
 #ppi-tours-app .ppi-share-help-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;position:relative;z-index:2}
