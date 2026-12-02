@@ -219,6 +219,7 @@
 
   let autoEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
   let autoReady=false;
+  let autoYawCarry=false;
   let autoTimer=0,autoFrame=0,autoPreviousTime=0,autoRampStart=0;
 
   function updateAutoButtons(){
@@ -240,14 +241,16 @@
     autoFrame=0;
     autoPreviousTime=0;
     autoRampStart=0;
+    autoYawCarry=false;
   }
 
 
   /* PPI PANORAMA START ZOOM V1 */
 
   const startZoomDelay = 600;
-  const startZoomDuration = 4500;
-  const startZoomMaxRotation = 5;
+  // PPI PANORAMA START ZOOM V3
+  const startZoomDuration = 6500;
+  const startZoomYawRamp = 4000;
 
   let startZoom = null;
 
@@ -296,7 +299,8 @@
       to,
       expected: camera.getView(),
       elapsed: 0,
-      previousEase: 0,
+      previousMotionMs: 0,
+      previousYawRate: 0,
       waiting: 0,
       previousTime: null,
       frame: 0
@@ -400,23 +404,40 @@
     const target = state.from +
       (state.to - state.from) * eased;
 
-    // Gentle rotation in the autorotation direction.
+    // Smoothly reach the configured autorotation speed
+    // before the zoom animation finishes.
+    const motionMs = cap(
+      state.elapsed - startZoomDelay,
+      0, startZoomDuration
+    );
+
+    const yawProgress = cap(
+      (motionMs - (startZoomDuration - startZoomYawRamp))
+        / startZoomYawRamp,
+      0, 1
+    );
+
+    const yawEase = yawProgress * yawProgress * yawProgress *
+      (yawProgress * (yawProgress * 6 - 15) + 10);
+
     const speed = Number(autoSettings.speed) || 0;
 
-    const rotationDegrees = autoEnabled
-      ? cap(
-          speed * 1.5,
-          -startZoomMaxRotation,
-          startZoomMaxRotation
-        )
+    const yawRate = autoEnabled
+      ? speed * Math.PI / 180 * yawEase
       : 0;
 
-    const deltaYaw = rotationDegrees * Math.PI / 180 *
-      (eased - state.previousEase);
+    const motionDt = Math.max(
+      0, motionMs - state.previousMotionMs
+    ) / 1000;
 
-    state.previousEase = eased;
+    const deltaYaw = autoEnabled
+      ? (state.previousYawRate + yawRate) / 2 * motionDt
+      : 0;
 
-    // Preserve vertical orientation during the intro.
+    state.previousYawRate = yawRate;
+    state.previousMotionMs = motionMs;
+
+    // Zoom slows down while rotation continues accelerating.
     state.camera.adjustCamera(
       deltaYaw, 0, target - view.fov
     );
@@ -433,8 +454,16 @@
 
     cancelStartZoom(false);
 
-    // The intro has already exceeded the normal autoDelay.
-    scheduleAutoRotation(0);
+    // Seamless handover: preserve horizontal velocity.
+    // Pitch and dynamic zoom retain their gentle ramp.
+    if(!autoEnabled||!autoReady||!sphere||gyroEnabled||
+       document.hidden||manualPointers.size||
+       pressed.size||zoomPressed.size)return;
+
+    autoYawCarry=true;
+    autoRampStart=time;
+    autoPreviousTime=time;
+    autoFrame=requestAnimationFrame(autoRotationTick);
   }
 
   // Manual panorama interaction always takes precedence.
@@ -490,8 +519,10 @@
 
     autoElapsed+=dt*acceleration;
 
+    const yawAcceleration=autoYawCarry?1:acceleration;
+
     const deltaYaw=
-      autoSettings.speed*Math.PI/180*acceleration*dt;
+      autoSettings.speed*Math.PI/180*yawAcceleration*dt;
 
     let deltaPitch=0;
     let deltaFov=0;
