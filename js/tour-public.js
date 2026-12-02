@@ -442,8 +442,21 @@
 
     const speed = Number(autoSettings.speed) || 0;
 
+    // PPI PANORAMA START ZOOM V5
+    // Additional smooth rotation in the second half.
+    const boostProgress = cap(
+      (motionMs / startZoomDuration - 0.4) / 0.6,
+      0, 1
+    );
+
+    const rotationBoost =
+      1.5 * Math.pow(
+        Math.sin(Math.PI * boostProgress), 2
+      );
+
     const yawRate = autoEnabled
-      ? speed * Math.PI / 180 * yawEase
+      ? speed * Math.PI / 180 *
+        (yawEase + rotationBoost)
       : 0;
 
     const motionDt = Math.max(
