@@ -3252,6 +3252,146 @@
 
 /* END PPI SOCIAL PREVIEW HELP V1 */
 
+/* PPI SOCIAL PREVIEW HELP V2 */
+
+#ppi-global-settings-dialog .ppi-social-help-top {
+    display: flex !important;
+    align-items: center;
+    justify-content: flex-end;
+    position: relative !important;
+    z-index: 100;
+    width: 100%;
+    box-sizing: border-box;
+    margin: 0 0 8px;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure {
+    margin-left: auto;
+    max-width: 100%;
+    position: static !important;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary {
+    display: inline-flex !important;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    padding: 9px 13px;
+    border-radius: 9px;
+    background: var(--color-background-dark,#e9eff4);
+    border: 1px solid var(--color-border,#d6dfe6);
+    color: var(--color-main-text,#1b2733);
+    font-weight: 650;
+    font-size: 13px;
+    list-style: none !important;
+    user-select: none;
+    box-sizing: border-box;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary::marker {
+    content: "";
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary::-webkit-details-marker {
+    display: none;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary:hover,
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure > summary:focus-visible {
+    background: var(--color-background-hover,#dce9f3);
+    outline-offset: 3px;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure[open] {
+    width: auto !important;
+    margin-left: auto;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure[open] > .ppi-share-help-page {
+    position: absolute !important;
+    top: calc(100% + 8px) !important;
+    left: 0 !important;
+    right: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    max-height: min(55dvh,520px) !important;
+    overflow-y: auto !important;
+    overflow-x: hidden !important;
+    overscroll-behavior: contain;
+    z-index: 101 !important;
+    margin: 0 !important;
+    padding: clamp(14px,2vw,22px);
+    border: 1px solid var(--color-border,#d6dfe6);
+    border-radius: 12px;
+    background: var(--color-main-background,#fff) !important;
+    color: var(--color-main-text,#1b2733);
+    box-shadow: 0 8px 20px rgba(0,0,0,.12);
+    font-size: 14px;
+    line-height: 1.6;
+    box-sizing: border-box;
+    isolation: isolate;
+    opacity: 1 !important;
+}
+
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) {
+    display: flex !important;
+    overflow-y: auto !important;
+}
+
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) .ppi-global-social-fields {
+    position: relative;
+    z-index: 100;
+    overflow: visible !important;
+}
+
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) .ppi-global-settings-footer {
+    z-index: 0 !important;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure .ppi-share-help-page h4 {
+    font-size: 17px;
+    margin: 0 0 10px;
+    font-weight: 750;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure .ppi-share-help-tip {
+    padding: 10px 12px;
+    border-left: 3px solid var(--color-primary-element,#1768a1);
+    background: var(--color-background-hover,#edf3f7);
+    border-radius: 5px;
+}
+
+@media(max-width:600px) {
+    #ppi-global-settings-dialog
+    .ppi-social-help-disclosure {
+        width: auto !important;
+    }
+
+    #ppi-global-settings-dialog
+    .ppi-social-help-disclosure[open] > .ppi-share-help-page {
+        max-height: 48dvh !important;
+    }
+}
+
+/* END PPI SOCIAL PREVIEW HELP V2 */
+
+
 /* PPI STARTPAGE SHARE HELP 0.4.62.139 LOCAL */
 #ppi-tours-app .ppi-share-help-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;position:relative;z-index:2}
 #ppi-tours-app .ppi-share-help-top h3{margin:0!important}
