@@ -193,7 +193,164 @@
       <label for="ppi-global-sort"><strong>Sortierung beider Übersichten</strong></label>
       <select id="ppi-global-sort"><option value="original">Bisherige Reihenfolge</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option><option value="newest">Zuletzt geändert zuerst</option><option value="oldest">Älteste Änderung zuerst</option></select>
       <fieldset class="ppi-global-social-fields"><legend>WhatsApp- und Social-Media-Linkvorschau</legend>
-        <small id="ppi-global-social-note">Die letzte Option zeigt Titel, Beschreibung und Vorschaubild auch ohne Passwort. Verwende dafür keine sensiblen Inhalte. Messenger können Vorschauen speichern.</small>
+
+<!-- PPI SOCIAL PREVIEW HELP V1 -->
+<div class="ppi-share-help-top ppi-social-help-top">
+  <details class="ppi-share-help-disclosure
+                  ppi-social-help-disclosure">
+    <summary aria-label="Hilfe zur Linkvorschau öffnen">
+      ⓘ Hilfe zur Linkvorschau
+    </summary>
+
+    <div class="ppi-share-help-page">
+      <h4>So funktioniert die Linkvorschau</h4>
+
+      <p>Beim Teilen eines Freigabelinks können Messenger
+      und soziale Netzwerke ein Bild, einen Titel und
+      eine Beschreibung anzeigen. Die folgenden Beispiele
+      zeigen die Unterschiede der vier Einstellungen.</p>
+
+      <div class="ppi-social-example-grid">
+
+    <article class="ppi-social-example">
+      <h5>1. Bildvorschau</h5>
+      <div class="ppi-social-example-card">
+        <div class="ppi-social-example-image">
+
+<svg viewBox="0 0 320 150"
+     xmlns="http://www.w3.org/2000/svg"
+     aria-hidden="true">
+  <rect width="320" height="150" fill="#9bd5ed"/>
+  <circle cx="264" cy="31" r="17" fill="#fff0b0"/>
+  <path d="M0 94L65 28L122 88L174 43L238 98Z"
+        fill="#728e91"/>
+  <path d="M0 106L65 63L135 113L220 76L320 112V150H0Z"
+        fill="#719b62"/>
+  <path d="M0 119Q85 100 160 123T320 112V150H0Z"
+        fill="#319cae"/>
+  <path d="M0 136Q80 120 160 139T320 128"
+        fill="none" stroke="#a9e2df" stroke-width="2"/>
+</svg>
+
+        </div>
+        <div class="ppi-social-example-text">
+          <strong>Meine 360°-Reise</strong>
+          <span>Entdecke eine virtuelle Landschaft.</span>
+          <small>cloud.example.de</small>
+        </div>
+      </div>
+
+      <p>Zeigt das Startpanorama oder das Startseiten-Hintergrundbild.</p>
+      <p class="ppi-social-example-extra">
+        Bei Passwortschutz werden Bild, Titel und Beschreibung durch neutrale Inhalte ersetzt.
+      </p>
+    </article>
+
+    <article class="ppi-social-example">
+      <h5>2. Neutrales Vorschaubild</h5>
+      <div class="ppi-social-example-card">
+        <div class="ppi-social-example-image">
+
+<img src="<?php p(image_path(
+    'photosphere_photos_integration',
+    'social-tour-neutral.png'
+)); ?>" alt="">
+
+        </div>
+        <div class="ppi-social-example-text">
+          <strong>Meine 360°-Reise</strong>
+          <span>Entdecke eine virtuelle Landschaft.</span>
+          <small>cloud.example.de</small>
+        </div>
+      </div>
+
+      <p>Verwendet das neutrale Photo-Sphere-Bild.</p>
+      <p class="ppi-social-example-extra">
+        Ohne Passwortschutz bleiben Titel und Beschreibung individuell. Bei Passwortschutz werden auch diese neutral dargestellt.
+      </p>
+    </article>
+
+<article class="ppi-social-example">
+  <h5>3. Keine eigenen Metadaten</h5>
+
+  <div class="ppi-social-example-card">
+    <div class="ppi-social-example-link">
+      <svg viewBox="0 0 24 24" width="30" height="30"
+           fill="none" stroke="currentColor"
+           stroke-width="1.7" stroke-linecap="round"
+           aria-hidden="true">
+        <path d="M10 13a5 5 0 0 0 7 0l3-3
+                 a5 5 0 0 0-7-7l-2 2"/>
+        <path d="M14 11a5 5 0 0 0-7 0l-3 3
+                 a5 5 0 0 0 7 7l2-2"/>
+      </svg>
+      <span>https://cloud.example.de/…</span>
+    </div>
+  </div>
+
+  <p>Photo Sphere liefert keine eigenen
+  Open-Graph-Metadaten.</p>
+
+  <p class="ppi-social-example-extra">
+    Der Messenger entscheidet selbst, ob und wie
+    eine Vorschau angezeigt wird.
+  </p>
+</article>
+
+    <article class="ppi-social-example">
+      <h5>4. Auch bei Passwortschutz</h5>
+      <div class="ppi-social-example-card">
+        <div class="ppi-social-example-image">
+
+<svg viewBox="0 0 320 150"
+     xmlns="http://www.w3.org/2000/svg"
+     aria-hidden="true">
+  <rect width="320" height="150" fill="#9bd5ed"/>
+  <circle cx="264" cy="31" r="17" fill="#fff0b0"/>
+  <path d="M0 94L65 28L122 88L174 43L238 98Z"
+        fill="#728e91"/>
+  <path d="M0 106L65 63L135 113L220 76L320 112V150H0Z"
+        fill="#719b62"/>
+  <path d="M0 119Q85 100 160 123T320 112V150H0Z"
+        fill="#319cae"/>
+  <path d="M0 136Q80 120 160 139T320 128"
+        fill="none" stroke="#a9e2df" stroke-width="2"/>
+</svg>
+
+        </div>
+        <div class="ppi-social-example-text">
+          <strong>Meine 360°-Reise</strong>
+          <span>Entdecke eine virtuelle Landschaft.</span>
+          <small>cloud.example.de</small>
+        </div>
+      </div>
+      <span class="ppi-social-example-lock">🔒 Passwortgeschützte Freigabe</span>
+      <p>Individuelles Bild, Titel und Beschreibung sind auch ohne Passwort sichtbar.</p>
+      <p class="ppi-social-example-extra">
+        Die eigentliche Tour oder Startseite bleibt weiterhin passwortgeschützt.
+      </p>
+    </article>
+
+      </div>
+
+      <p class="ppi-share-help-tip">
+        <strong>Datenschutz:</strong>
+        Verwende keine sensiblen Inhalte in öffentlichen
+        Linkvorschauen. Messenger können Bilder und Texte
+        zwischenspeichern. Änderungen werden deshalb
+        möglicherweise nicht sofort sichtbar.
+      </p>
+
+      <p class="ppi-social-example-extra">
+        Die Grafiken dienen der Veranschaulichung.
+        Die tatsächliche Darstellung hängt vom jeweiligen
+        Messenger oder sozialen Netzwerk ab.
+      </p>
+    </div>
+  </details>
+</div>
+<!-- END PPI SOCIAL PREVIEW HELP V1 -->
+<small id="ppi-global-social-note">Die letzte Option zeigt Titel, Beschreibung und Vorschaubild auch ohne Passwort. Verwende dafür keine sensiblen Inhalte. Messenger können Vorschauen speichern.</small>
         <label><input type="radio" name="ppi-global-social" value="cover" checked> <span>Bildvorschau: Startpanorama oder Startseiten-Hintergrundbild</span></label>
         <label><input type="radio" name="ppi-global-social" value="neutral"> <span>Neutrales Photo-Sphere-Vorschaubild <strong class="ppi-social-recommended">Empfohlen</strong></span></label>
         <label><input type="radio" name="ppi-global-social" value="off"> <span>Keine eigenen Open-Graph-Metadaten</span></label>
@@ -2958,6 +3115,142 @@
 #ppi-tours-app .ppi-preset-preview-save{display:flex;justify-content:flex-end;margin-bottom:12px}
 #ppi-tours-app .ppi-preset-preview-save[hidden]{display:none!important}
 #ppi-tours-app #ppi-startpage-preset-save{min-height:38px}
+
+
+/* PPI SOCIAL PREVIEW HELP V1 */
+
+#ppi-global-settings-dialog .ppi-social-help-top {
+    position: static;
+    justify-content: flex-end;
+    margin: 0 0 6px;
+    min-width: 0;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure[open] {
+    width: 100%;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-help-disclosure[open]
+.ppi-share-help-page {
+    position: static;
+    width: 100%;
+    max-height: min(45dvh, 460px);
+    margin-top: 8px;
+    box-shadow: 0 8px 20px rgba(0,0,0,.12);
+    overscroll-behavior: contain;
+}
+
+#ppi-global-settings-dialog:has(
+    .ppi-social-help-disclosure[open]
+) {
+    display: block;
+    overflow-y: auto;
+}
+
+#ppi-global-settings-dialog
+.ppi-social-example-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0,1fr));
+    gap: 12px;
+    margin: 12px 0 16px;
+}
+
+#ppi-global-settings-dialog .ppi-social-example {
+    min-width: 0;
+    padding: 10px;
+    border: 1px solid var(--color-border,#ddd);
+    border-radius: 10px;
+    background: var(--color-main-background,#fff);
+}
+
+#ppi-global-settings-dialog .ppi-social-example h5 {
+    margin: 0 0 8px;
+    font-size: 13px;
+}
+
+#ppi-global-settings-dialog .ppi-social-example-card {
+    border: 1px solid var(--color-border,#ddd);
+    border-radius: 8px;
+    overflow: hidden;
+    margin-bottom: 9px;
+    background: var(--color-background-dark,#edf0f2);
+}
+
+#ppi-global-settings-dialog .ppi-social-example-image {
+    aspect-ratio: 320 / 150;
+    overflow: hidden;
+}
+
+#ppi-global-settings-dialog .ppi-social-example-image img,
+#ppi-global-settings-dialog .ppi-social-example-image svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+
+#ppi-global-settings-dialog .ppi-social-example-text {
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    padding: 8px;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+#ppi-global-settings-dialog .ppi-social-example-text strong {
+    font-size: 12px;
+}
+
+#ppi-global-settings-dialog .ppi-social-example-text small {
+    color: var(--color-text-maxcontrast,#777);
+    font-size: 10px;
+}
+
+#ppi-global-settings-dialog .ppi-social-example p {
+    font-size: 12px;
+    line-height: 1.45;
+    margin: 0 0 6px;
+}
+
+#ppi-global-settings-dialog .ppi-social-example-extra {
+    font-size: 11px;
+    color: var(--color-text-maxcontrast,#666);
+}
+
+#ppi-global-settings-dialog .ppi-social-example-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 100px;
+    padding: 10px;
+    font-size: 11px;
+    overflow-wrap: anywhere;
+    color: var(--color-primary-element,#0075b9);
+}
+
+#ppi-global-settings-dialog .ppi-social-example-lock {
+    display: block;
+    font-size: 11px;
+    margin-bottom: 7px;
+}
+
+@media(max-width:600px) {
+    #ppi-global-settings-dialog .ppi-social-example-grid {
+        grid-template-columns: 1fr;
+    }
+
+    #ppi-global-settings-dialog
+    .ppi-social-help-disclosure {
+        width: 100%;
+    }
+}
+
+/* END PPI SOCIAL PREVIEW HELP V1 */
 
 /* PPI STARTPAGE SHARE HELP 0.4.62.139 LOCAL */
 #ppi-tours-app .ppi-share-help-top{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px;position:relative;z-index:2}
