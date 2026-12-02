@@ -942,10 +942,28 @@ function ensureOpenBadge() {
       }
     },{signal:autoAbort.signal});
 
+    // PPI SINGLE PANORAMA AUTOROTATION WINDOW FOCUS FIX V1
+    // A visible panorama keeps rotating when another window has focus.
     window.addEventListener('blur',()=>{
-      autoKeys.clear();autoPointers.clear();stopAutoRotation();
+      autoKeys.clear();
+      autoPointers.clear();
+
+      // Allow existing keyboard cleanup handlers to finish first.
+      queueMicrotask(()=>{
+        if(document.hidden){
+          stopAutoRotation();
+        }else if(!autoFrame && !autoTimer){
+          scheduleAutoRotation();
+        }
+      });
     },{signal:autoAbort.signal});
-    window.addEventListener('focus',scheduleAutoRotation,{signal:autoAbort.signal});
+
+    window.addEventListener('focus',()=>{
+      // Do not restart or interrupt an already running rotation.
+      if(!autoFrame && !autoTimer){
+        scheduleAutoRotation();
+      }
+    },{signal:autoAbort.signal});
 
 
     function cropValue() {

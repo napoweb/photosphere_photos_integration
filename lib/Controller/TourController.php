@@ -851,7 +851,7 @@ final class TourController extends Controller {
         return $this->error('Bild nicht verfügbar', 404);
     }
 
-    /** Public derivative only for active, explicitly unprotected start-page links. */
+    /** Resolve the start page's configured background for a social cover derivative. */
     private function socialStartPageImageFile(array $found): ?File {
         $id = (int)($found['page']['backgroundFileId'] ?? 0);
         if ($id <= 0) { return null; }
@@ -870,8 +870,10 @@ final class TourController extends Controller {
     #[NoCSRFRequired]
     public function publicStartPageSocialCover(string $token): Response {
         $found = $this->findPublicStartPage($token);
-        if ($found === null || !empty($found['page']['sharePasswordHash']) ||
-            $this->globalOptions($found['owner'])['socialPreview'] !== 'cover') {
+        if ($found === null || !$this->showsSocialCover(
+            $this->globalOptions($found['owner'])['socialPreview'],
+            !empty($found['page']['sharePasswordHash']),
+        )) {
             return $this->error('Vorschau nicht verfügbar', 404);
         }
         $file = $this->socialStartPageImageFile($found);
@@ -900,13 +902,14 @@ final class TourController extends Controller {
         $mode = $this->globalOptions($found['owner'])['socialPreview'];
         if ($mode !== 'off') {
             $protected = !empty($page['sharePasswordHash']);
+            $hideMetadata = $protected && $mode !== 'cover_protected';
             $imageUrl = $this->urlGenerator->getAbsoluteURL(
                 $this->urlGenerator->imagePath(self::APP_ID, 'social-tour-neutral.png')
             );
-            $title = $protected ? 'Passwortgeschützte 360°-Startseite' : mb_substr(trim((string)(($page['headline'] ?? '') ?: ($page['name'] ?? '360°-Startseite'))), 0, 100);
-            $desc = $protected ? 'Diese 360°-Startseite ist mit einem Passwort geschützt.' : mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($page['description'] ?? '')) ?? ''), 0, 250);
+            $title = $hideMetadata ? 'Passwortgeschützte 360°-Startseite' : mb_substr(trim((string)(($page['headline'] ?? '') ?: ($page['name'] ?? '360°-Startseite'))), 0, 100);
+            $desc = $hideMetadata ? 'Diese 360°-Startseite ist mit einem Passwort geschützt.' : mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($page['description'] ?? '')) ?? ''), 0, 250);
             if ($desc === '') { $desc = 'Entdecke diese interaktive 360°-Startseite.'; }
-            if (!$protected && $mode === 'cover' && $this->socialStartPageImageFile($found) !== null) {
+            if ($this->showsSocialCover($mode, $protected) && $this->socialStartPageImageFile($found) !== null) {
                 $imageUrl = $this->urlGenerator->getAbsoluteURL(
                     $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicStartPageSocialCover', ['token'=>$token])
                 );
@@ -1745,7 +1748,7 @@ final class TourController extends Controller {
 
         return [
             'appearance' => in_array($appearance, ['auto','light','dark'], true) ? $appearance : 'auto',
-            'socialPreview' => in_array($raw['socialPreview'] ?? null, ['cover','neutral','off'], true) ? $raw['socialPreview'] : 'cover',
+            'socialPreview' => in_array($raw['socialPreview'] ?? null, ['cover','neutral','off','cover_protected'], true) ? $raw['socialPreview'] : 'cover',
             'tileLayout' => in_array($raw['tileLayout'] ?? null, ['adaptive','compact'], true) ? $raw['tileLayout'] : 'adaptive',
             'tileSort' => in_array($raw['tileSort'] ?? null, ['original','name_asc','name_desc','newest','oldest'], true) ? $raw['tileSort'] : 'original',
         ];
@@ -1784,7 +1787,7 @@ final class TourController extends Controller {
         $social = $this->request->getParam('socialPreview', null);
         $layout = $this->request->getParam('tileLayout', null);
         $sort = $this->request->getParam('tileSort', null);
-        if (!is_string($social) || !in_array($social, ['cover','neutral','off'], true) ||
+        if (!is_string($social) || !in_array($social, ['cover','neutral','off','cover_protected'], true) ||
             !is_string($layout) || !in_array($layout, ['adaptive','compact'], true) ||
             !is_string($sort) || !in_array($sort, ['original','name_asc','name_desc','newest','oldest'], true)) {
             return $this->error('Ungültige globale Einstellungen');
@@ -1862,6 +1865,10 @@ final class TourController extends Controller {
         return null;
     }
 
+    private function showsSocialCover(string $mode, bool $protected): bool {
+        return $mode === 'cover_protected' || ($mode === 'cover' && !$protected);
+    }
+
     /** A public OG cover is a deliberately shared derivative, never the original panorama. */
     #[PublicPage]
     #[NoAdminRequired]
@@ -1870,7 +1877,7 @@ final class TourController extends Controller {
         $found = $this->publicTour($token);
         if ($found === null) { return $this->error('Vorschau nicht verfügbar', 404); }
         $mode = $this->globalOptions($found['owner'])['socialPreview'];
-        if ($mode !== 'cover' || !empty($found['tour']['sharePasswordHash'])) {
+        if (!$this->showsSocialCover($mode, !empty($found['tour']['sharePasswordHash']))) {
             return $this->error('Vorschau nicht verfügbar', 404);
         }
         $file = $this->socialCoverFile($found);
@@ -1906,7 +1913,7 @@ final class TourController extends Controller {
             $previewImage = $fallbackImage;
             $title = '360°-Tour';
             $description = 'Interaktive 360°-Tour';
-            if (!$protected) {
+            if (!$protected || $mode === 'cover_protected') {
                 $title = mb_substr(trim((string)($tour['name'] ?? '360°-Tour')), 0, 100);
                 $description = trim((string)($tour['display']['introText'] ?? ''));
                 // Social previews are plain text, not raw Markdown or icon shortcodes.
@@ -1915,7 +1922,7 @@ final class TourController extends Controller {
                 $description = preg_replace('/(?:^|\n)\s*(?:[-*]|\d+[.)])\s+/m', ' ', $description) ?? $description;
                 $description = mb_substr(trim(preg_replace('/\s+/u', ' ', $description) ?? $description), 0, 250);
                 if ($description === '') { $description = 'Entdecke diese interaktive 360°-Tour.'; }
-                if ($mode === 'cover' && $this->socialCoverFile($found) !== null) {
+                if ($this->showsSocialCover($mode, $protected) && $this->socialCoverFile($found) !== null) {
                     $previewImage = $this->urlGenerator->getAbsoluteURL(
                         $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.socialCover', ['token' => $token])
                     );

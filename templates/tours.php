@@ -193,10 +193,11 @@
       <label for="ppi-global-sort"><strong>Sortierung beider Übersichten</strong></label>
       <select id="ppi-global-sort"><option value="original">Bisherige Reihenfolge</option><option value="name_asc">Name A–Z</option><option value="name_desc">Name Z–A</option><option value="newest">Zuletzt geändert zuerst</option><option value="oldest">Älteste Änderung zuerst</option></select>
       <fieldset class="ppi-global-social-fields"><legend>WhatsApp- und Social-Media-Linkvorschau</legend>
-        <small>Passwortgeschützte Freigaben zeigen immer eine neutrale Vorschau. Messenger können frühere Vorschauen zwischenspeichern.</small>
+        <small id="ppi-global-social-note">Die letzte Option zeigt Titel, Beschreibung und Vorschaubild auch ohne Passwort. Verwende dafür keine sensiblen Inhalte. Messenger können Vorschauen speichern.</small>
         <label><input type="radio" name="ppi-global-social" value="cover" checked> <span>Bildvorschau: Startpanorama oder Startseiten-Hintergrundbild</span></label>
-        <label><input type="radio" name="ppi-global-social" value="neutral"> <span>Neutrales Photo-Sphere-Vorschaubild</span></label>
+        <label><input type="radio" name="ppi-global-social" value="neutral"> <span>Neutrales Photo-Sphere-Vorschaubild <strong class="ppi-social-recommended">Empfohlen</strong></span></label>
         <label><input type="radio" name="ppi-global-social" value="off"> <span>Keine eigenen Open-Graph-Metadaten</span></label>
+        <label><input type="radio" name="ppi-global-social" value="cover_protected" aria-describedby="ppi-global-social-note"> <span>Bild und Beschreibung auch bei Passwortschutz</span></label>
       </fieldset>
       <footer class="ppi-global-settings-footer">
         <span id="ppi-global-settings-status" role="status" aria-live="polite"></span>
@@ -3333,10 +3334,11 @@ label > input[type="checkbox"] {
 #ppi-global-settings-dialog>.ppi-global-settings-header~p{flex:0 0 auto;margin:0;padding:0 24px 12px;font-size:13px;line-height:1.45}
 #ppi-global-settings-dialog fieldset{margin:0 24px 14px;padding:11px 14px 12px;gap:7px;display:grid;min-width:0;flex-shrink:1}
 #ppi-global-settings-dialog fieldset legend{font-size:14px;padding:0 5px}
-#ppi-global-settings-dialog .ppi-global-social-fields{gap:7px}
+#ppi-global-settings-dialog .ppi-global-social-fields{gap:2px}
 #ppi-global-settings-dialog .ppi-global-social-fields>small{display:block;margin:0 0 4px;line-height:1.35;font-size:12px}
-#ppi-global-settings-dialog .ppi-global-social-fields>label{display:flex;align-items:center;min-height:25px;gap:10px;font-size:13px;line-height:1.35}
+#ppi-global-settings-dialog .ppi-global-social-fields>label{display:flex;align-items:center;min-height:28px;margin:0;padding:2px 0;box-sizing:border-box;gap:8px;font-size:13px;line-height:1.35}
 #ppi-global-settings-dialog .ppi-global-social-fields>label input{margin:0;flex-shrink:0}
+#ppi-global-settings-dialog .ppi-social-recommended{display:inline-block;margin-inline-start:4px;padding:1px 5px;border-radius:4px;background:var(--color-background-hover,#eee);font-size:11px}
 #ppi-global-settings-dialog .ppi-global-layout-fields{padding:9px 12px 11px}
 #ppi-global-settings-dialog .ppi-global-layout-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 #ppi-global-settings-dialog .ppi-global-layout-choice{position:relative;display:block;cursor:pointer;margin:0;min-width:0}

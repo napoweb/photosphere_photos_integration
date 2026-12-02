@@ -132,6 +132,7 @@
   const autoSettingsPointers=new Set();
 
   let autoSelectBusy=false;
+  let autoSettingsMouseInside=false;
 
   function clearMobileToolbarIdle(){
     clearTimeout(mobileToolbarIdleTimer);
@@ -186,14 +187,14 @@
     clearAutoSettingsIdle();
 
     if(!autoPanelOpen)return;
-    if(autoSettingsPointers.size || autoSelectBusy)return;
+    if(autoSettingsMouseInside || autoSettingsPointers.size || autoSelectBusy)return;
 
     autoSettingsIdleTimer=setTimeout(()=>{
 
       autoSettingsIdleTimer=0;
 
       if(!autoPanelOpen)return;
-      if(autoSettingsPointers.size || autoSelectBusy)return;
+      if(autoSettingsMouseInside || autoSettingsPointers.size || autoSelectBusy)return;
 
       closeAutoSettings(false);
 
@@ -422,6 +423,18 @@
     `;
 
     autoSettingsPanel=panel;
+
+    panel.addEventListener('pointerenter',event=>{
+      if(event.pointerType!=='mouse')return;
+      autoSettingsMouseInside=true;
+      clearAutoSettingsIdle();
+    });
+
+    panel.addEventListener('pointerleave',event=>{
+      if(event.pointerType!=='mouse')return;
+      autoSettingsMouseInside=false;
+      scheduleAutoSettingsIdle();
+    });
 
     panel.addEventListener('pointerdown',event=>{
 
@@ -695,6 +708,7 @@
     if(!autoPanelOpen || !autoSettingsPanel)return;
 
     autoPanelOpen=false;
+    autoSettingsMouseInside=false;
 
     clearAutoSettingsIdle();
 

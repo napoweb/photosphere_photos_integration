@@ -38,12 +38,13 @@
     return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
   }
   let tourWatermarks = [];
+  let tourWatermarksRequest = null;
   async function loadTourWatermarks() {
     try {
       const result = await request(root.dataset.watermarkLibraryUrl);
-      tourWatermarks = Array.isArray(result.images) ? result.images : [];
-    } catch (error) { tourWatermarks = []; }
-  } // populated by public sharing API response
+      return Array.isArray(result.images) ? result.images : [];
+    } catch (error) { return []; }
+  }
 
   let tours = [], active = null, browsing = {id: 0, path: '/', parentId: 0};
   const selectedFiles = new Map();
@@ -59,8 +60,8 @@
     return images.find(item => Number(item.id) === startId && startId > 0)
       || images[0] || null;
   }
-  function imageThumb(id, width=320, height=180) {
-    const img = node('img'); img.loading = 'eager'; img.decoding = 'async';
+  function imageThumb(id, width=320, height=180, loading='eager') {
+    const img = node('img'); img.loading = loading; img.decoding = 'async';
     img.src = previewUrl(id,width,height);
     img.alt = 'Panorama-Vorschaubild'; img.className='ppi-pano-thumb';
     img.addEventListener('error', () => {img.style.display = 'none'; img.parentElement?.classList.add('ppi-no-thumb');});
@@ -748,11 +749,7 @@
     byId('ppi-tour-save').hidden=share||design;
     byId('ppi-design-save').hidden=!design;
     if(design)renderDesign();
-    // The editor graph cannot be measured while its tab is hidden.
-    // Draw it only after its container becomes visible again.
-    if(!share && !design) requestAnimationFrame(() => {
-      if(active && !byId('ppi-step-edit').hidden) renderGraph();
-    });
+    if(!share && !design && active) renderGraph();
     for(const tab of root.querySelectorAll('.ppi-setup-tab')) {
       if (tab.dataset.step===step) tab.setAttribute('aria-current','step');
       else tab.removeAttribute('aria-current');
@@ -958,16 +955,22 @@
     byId('ppi-design-style').value=d.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(d.hotspotStyle)?d.hotspotStyle:'classic');
     byId('ppi-design-title').checked=Boolean(d.showTitle);
     byId('ppi-design-nav').checked=Boolean(d.showNavigation);
-    const wm = byId('ppi-design-watermark-id'); wm.replaceChildren();
-    wm.append(new Option('Wasserzeichen auswählen','none'));
-    for (const entry of tourWatermarks) wm.append(new Option(entry.label,entry.id));
-    const exists = tourWatermarks.some(item=>item.id===d.watermarkId);
-    if (d.watermarkId && d.watermarkId!=='none' && !exists) wm.append(new Option('Bisheriges Wasserzeichen – nicht mehr freigegeben',d.watermarkId));
-    wm.value=d.watermarkId||'none';
     byId('ppi-design-watermark-enabled').checked=Boolean(d.watermarkEnabled);
     byId('ppi-design-watermark-choice').hidden=!d.watermarkEnabled;
-    byId('ppi-design-watermark-info').textContent=tourWatermarks.length?'Nur vom Administrator freigegebene Wasserzeichen sind auswählbar.':'Aktuell wurden keine Wasserzeichen für Touren freigegeben.';
+    renderDesignWatermarks(d.watermarkId||'none');
     refreshDesignPreviews();
+  }
+  function renderDesignWatermarks(selectedId) {
+    const wm = byId('ppi-design-watermark-id'); wm.replaceChildren();
+    wm.disabled=Boolean(tourWatermarksRequest);
+    wm.append(new Option('Wasserzeichen auswählen','none'));
+    for (const entry of tourWatermarks) wm.append(new Option(entry.label,entry.id));
+    if (selectedId!=='none' && !tourWatermarks.some(item=>item.id===selectedId)) {
+      wm.append(new Option(tourWatermarksRequest?'Bisheriges Wasserzeichen':'Bisheriges Wasserzeichen – nicht mehr freigegeben',selectedId));
+    }
+    wm.value=selectedId;
+    byId('ppi-design-watermark-info').textContent=tourWatermarksRequest?'Wasserzeichen werden geladen …'
+      :tourWatermarks.length?'Nur vom Administrator freigegebene Wasserzeichen sind auswählbar.':'Aktuell wurden keine Wasserzeichen für Touren freigegeben.';
     refreshWatermarkThumbnail();
   }
   function refreshWatermarkThumbnail(){
@@ -983,7 +986,7 @@
       const url=endpoint + (endpoint.includes('?')?'&':'?')+'id='+encodeURIComponent(id);
       if(img.getAttribute('src')!==url)img.src=url;
     } else {img.removeAttribute('src');}
-    placeholder.textContent=!enabled?'Deaktiviert':id==='none'?'Kein Wasserzeichen':'Nicht freigegeben';
+    placeholder.textContent=!enabled?'Deaktiviert':id==='none'?'Kein Wasserzeichen':tourWatermarksRequest?'Vorschau wird geladen …':'Nicht freigegeben';
   }
   byId('ppi-design-watermark-enabled').addEventListener('change',()=>{
     byId('ppi-design-watermark-choice').hidden=!byId('ppi-design-watermark-enabled').checked;
@@ -1138,7 +1141,27 @@
     finally {ppiTourAutoManual=false;ppiTourAutoSchedule();}
   });
   root.querySelectorAll('.ppi-setup-tab:not(:disabled)').forEach(tab=>tab.addEventListener('click',()=>setSetupStep(tab.dataset.step)));
-  async function openTour(tour,step='edit') { ppiStartPickMode=false;ppiStartUpdatePickButton();active=clone(tour); ppiTourAutoId=null; await loadTourWatermarks(); show('editor'); render(); setSetupStep(step); ppiTourAutoReset(); }
+  async function openTour(tour,step='edit') {
+    ppiStartPickMode=false;
+    ppiStartUpdatePickButton();
+    active=clone(tour);
+    ppiTourAutoId=null;
+    tourWatermarks=[];
+    const watermarkRequest=loadTourWatermarks();
+    tourWatermarksRequest=watermarkRequest;
+    show('editor');
+    // The selected tab renders its own graph after becoming visible.
+    render(false);
+    setSetupStep(step);
+    ppiTourAutoReset();
+    const images=await watermarkRequest;
+    if (tourWatermarksRequest!==watermarkRequest) return;
+    tourWatermarksRequest=null;
+    tourWatermarks=images;
+    if (active && !byId('ppi-step-design').hidden) {
+      renderDesignWatermarks(byId('ppi-design-watermark-id').value);
+    }
+  }
   function renderExtraShareLinks() {
     const list=byId('ppi-extra-list');
     const expandedLinkIds = new Set(
@@ -1352,13 +1375,14 @@
     if(!active.images.length){const empty=node('p','Noch keine Panoramen: Tippe auf „Panorama hinzufügen“.');empty.style.padding='14px';container.append(empty);return;}
     const list=node('div',undefined,'ppi-mobile-graph');
     const names=new Map(active.images.map(i=>[Number(i.id),i.name]));
+    const startId=ppiStartSelectedId();
     active.images.forEach(img=>{
       const card=node('div',undefined,'ppi-mobile-pano');
-      card.classList.toggle('ppi-tour-start-selected', Number(img.id) === ppiStartSelectedId());
+      card.classList.toggle('ppi-tour-start-selected', Number(img.id) === startId);
       const photo=node('button',undefined,'ppi-mobile-pano-photo');photo.type='button';photo.title=ppiStartPickMode
         ? `Als Startpanorama festlegen: ${img.name}`
         : `Panorama öffnen: ${img.name}`;
-      photo.append(imageThumb(img.id,420,240));photo.addEventListener('click',()=>
+      photo.append(imageThumb(img.id,420,240,'lazy'));photo.addEventListener('click',()=>
         ppiHandleStartPanoramaClick(img));
       const title=node('div',img.name,'ppi-mobile-pano-title');
       const linksBox=node('div',undefined,'ppi-mobile-pano-links');
@@ -1529,6 +1553,8 @@
     const rectangles=[...positions].map(([id,p])=>({id,x1:p.x-113,y1:p.y-85,x2:p.x+113,y2:p.y+85}));
     const inside=(p,r)=>p.x>r.x1&&p.x<r.x2&&p.y>r.y1&&p.y<r.y2;
     const segmentCrossesRect=(a,b,r)=>{
+      if(Math.max(a.x,b.x)<=r.x1||Math.min(a.x,b.x)>=r.x2||
+        Math.max(a.y,b.y)<=r.y1||Math.min(a.y,b.y)>=r.y2)return false;
       // Liang-Barsky clipping, with open edges treated as blocked.
       let lo=0,hi=1;
       const dx=b.x-a.x,dy=b.y-a.y;
@@ -1549,33 +1575,71 @@
       const o1=orient(a,b,c),o2=orient(a,b,d),o3=orient(c,d,a),o4=orient(c,d,b);
       return o1*o2<-.0001&&o3*o4<-.0001;
     };
-    const plotted=[];
+    // Index already drawn segments so scoring only inspects local crossings and
+    // neighbours. Keep the same intersection tests and 16px proximity threshold.
+    const plottedCells=new Map();
+    const cellSize=64;
+    const cellIndex=value=>Math.floor(value/cellSize);
+    const visitNearbySegments=(x1,y1,x2,y2,visit)=>{
+      const left=cellIndex(x1),top=cellIndex(y1);
+      const right=cellIndex(x2),bottom=cellIndex(y2);
+      for(let y=top;y<=bottom;y++){
+        const row=plottedCells.get(y);
+        if(!row)continue;
+        for(let x=left;x<=right;x++){
+          const segments=row.get(x);
+          if(!segments)continue;
+          for(const segment of segments){
+            // Count a segment only in the first cell shared with the query.
+            if(x===Math.max(left,segment.left)&&y===Math.max(top,segment.top))visit(segment);
+          }
+        }
+      }
+    };
+    const indexPlottedSegments=points=>{
+      for(const [a,b] of getSegments(points)){
+        const left=cellIndex(Math.min(a.x,b.x)),top=cellIndex(Math.min(a.y,b.y));
+        const right=cellIndex(Math.max(a.x,b.x)),bottom=cellIndex(Math.max(a.y,b.y));
+        const segment={a,b,left,top};
+        for(let y=top;y<=bottom;y++){
+          if(!plottedCells.has(y))plottedCells.set(y,new Map());
+          const row=plottedCells.get(y);
+          for(let x=left;x<=right;x++){
+            if(!row.has(x))row.set(x,[]);
+            row.get(x).push(segment);
+          }
+        }
+      }
+    };
     // Penalize adjacent routes that run almost on top of each other. Ignore
     // the first/last short stretch: lines must still meet their own cards.
-    const pointSegDistance=(p,a,b)=>{
+    const pointSegDistanceSquared=(p,a,b)=>{
       const dx=b.x-a.x,dy=b.y-a.y,den=dx*dx+dy*dy;
       const t=den?Math.max(0,Math.min(1,((p.x-a.x)*dx+(p.y-a.y)*dy)/den)):0;
-      return Math.hypot(p.x-(a.x+t*dx),p.y-(a.y+t*dy));
+      const x=p.x-(a.x+t*dx),y=p.y-(a.y+t*dy);
+      return x*x+y*y;
     };
     const closePenalty=points=>{
-      if(!plotted.length || points.length<3)return 0;
+      if(!plottedCells.size || points.length<3)return 0;
       let cost=0;
       const segs=getSegments(points);
       for(let i=0;i<segs.length;i++){
         if(i===0 || i===segs.length-1)continue;
         const mid={x:(segs[i][0].x+segs[i][1].x)/2,y:(segs[i][0].y+segs[i][1].y)/2};
-        let nearest=Infinity;
-        for(const previous of plotted)for(const [a,b] of previous){
-          nearest=Math.min(nearest,pointSegDistance(mid,a,b));
-        }
-        if(nearest<16)cost+=(16-nearest)*(16-nearest)*.045;
+        let nearest=16*16;
+        visitNearbySegments(mid.x-16,mid.y-16,mid.x+16,mid.y+16,({a,b})=>{
+          nearest=Math.min(nearest,pointSegDistanceSquared(mid,a,b));
+        });
+        if(nearest<16*16)cost+=(16-Math.sqrt(nearest))**2*.045;
       }
       return cost;
     };
     const crossingPenalty=points=>{
       let intersections=0;
-      for(const [a,b] of getSegments(points))for(const prev of plotted)for(const [c,d] of prev){
-        if(segmentsIntersect(a,b,c,d))intersections++;
+      for(const [a,b] of getSegments(points)){
+        visitNearbySegments(Math.min(a.x,b.x),Math.min(a.y,b.y),Math.max(a.x,b.x),Math.max(a.y,b.y),segment=>{
+          if(segmentsIntersect(a,b,segment.a,segment.b))intersections++;
+        });
       }
       return intersections;
     };
@@ -1646,7 +1710,10 @@
       const end=points[points.length-1];
       return path+` L ${end.x} ${end.y}`;
     };
-    active.links.forEach((link,index)=>{
+    const links=active.links.slice();
+    const names=new Map(active.images.map(img=>[String(img.id),img.name]));
+    let focusedCard=null;
+    const drawConnection=(link,index)=>{
       const a=positions.get(String(link.from)),b=positions.get(String(link.to));
       if(!a||!b)return;
       const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<1)return;
@@ -1686,22 +1753,24 @@
       // Score later edges against the real smooth path, not the original
       // straight detour waypoints (these can differ substantially).
       const total=curve.getTotalLength();
-      const samples=Array.from({length:Math.max(25,Math.ceil(total/13))},(_,i)=>{
-        const pt=curve.getPointAtLength(total*i/(Math.max(25,Math.ceil(total/13))-1));
+      const sampleCount=Math.max(25,Math.ceil(total/13));
+      const samples=Array.from({length:sampleCount},(_,i)=>{
+        const pt=curve.getPointAtLength(total*i/(sampleCount-1));
         return {x:pt.x,y:pt.y};
       });
-      plotted.push(getSegments(samples));
+      indexPlottedSegments(samples);
       curve.dataset.from=String(link.from);
       curve.dataset.to=String(link.to);
+      curve.classList.toggle('ppi-edge-related',focusedCard===curve.dataset.from||focusedCard===curve.dataset.to);
       // Wide invisible hit stroke: only the hovered connection reveals its delete control.
       const hit=el('path',{d:dPath,fill:'none',stroke:'transparent','stroke-width':19,'pointer-events':'stroke'});
       hit.style.cursor='pointer';svg.append(hit);
       hit.dataset.from=String(link.from);hit.dataset.to=String(link.to);
       // Centre on the actual SVG path length, not at t=0.5 of the curve.
-      const center=curve.getPointAtLength(curve.getTotalLength()/2);
+      const center=curve.getPointAtLength(total/2);
       const midx=center.x,midy=center.y;
-      const source=active.images.find(img=>Number(img.id)===Number(link.from))?.name||'Panorama';
-      const target=active.images.find(img=>Number(img.id)===Number(link.to))?.name||'Panorama';
+      const source=names.get(String(link.from))||'Panorama';
+      const target=names.get(String(link.to))||'Panorama';
       const del=node('button',undefined,'ppi-tour-edge-delete');del.type='button';del.append(node('span','×','ppi-delete-glyph'));
       del.style.left=midx+'px';del.style.top=midy+'px';
       del.title=`Verbindung löschen: ${source} → ${target}`;
@@ -1714,20 +1783,22 @@
       hit.addEventListener('mouseenter',()=>activateEdge(del));
       hit.addEventListener('mouseleave',scheduleEdgeLeave);
       hit.addEventListener('click',()=>activateEdge(del));
-      edgeButtons.push({button:del,path:curve});board.append(del);
-    });
+      edgeButtons.push({button:del,path:curve});board.insertBefore(del,firstCard);
+    };
     board.prepend(svg);
     const focusConnections=id=>{
+      focusedCard=id;
       const focused=id!==null;
       svg.classList.toggle('ppi-arrows-card-focused',focused);
       for(const path of svg.querySelectorAll('.ppi-tour-edge-visible')){
         path.classList.toggle('ppi-edge-related',focused&&(path.dataset.from===id||path.dataset.to===id));
       }
     };
+    const startId=ppiStartSelectedId();
     active.images.forEach(img=>{
       const p=positions.get(String(img.id));
       const card=node('div',undefined,'ppi-tour-graph-card');
-      card.classList.toggle('ppi-tour-start-selected', Number(img.id) === ppiStartSelectedId());
+      card.classList.toggle('ppi-tour-start-selected', Number(img.id) === startId);
       const imageId=String(img.id);
       card.addEventListener('mouseenter',()=>focusConnections(imageId));
       card.addEventListener('mouseleave',()=>focusConnections(null));
@@ -1742,7 +1813,7 @@
         ? `Als Startpanorama festlegen: ${img.name}`
         : `Panorama öffnen: ${img.name}`;
       picture.setAttribute('aria-label',picture.title);
-      picture.append(imageThumb(img.id,420,240),node('span','🌐','ppi-thumb-fallback'));
+      picture.append(imageThumb(img.id,420,240,'lazy'),node('span','🌐','ppi-thumb-fallback'));
       picture.addEventListener('click',()=>
         ppiHandleStartPanoramaClick(img));
       const name=node('div',img.name,'ppi-tour-graph-name');name.title=img.path||img.name;
@@ -1760,8 +1831,22 @@
       board.append(card);
     });
     container.append(board);
+    const firstCard=svg.nextSibling;
+    const tourId=active.id;
+    let nextLink=0;
+    const drawConnectionBatch=()=>{
+      if(board.parentNode!==container||!active||active.id!==tourId||byId('ppi-step-edit').hidden)return;
+      const deadline=performance.now()+8;
+      do {
+        drawConnection(links[nextLink],nextLink);
+        nextLink++;
+      } while(nextLink<links.length&&performance.now()<deadline);
+      if(nextLink<links.length)requestAnimationFrame(drawConnectionBatch);
+    };
+    // Let the editor and cards paint before starting the first batch of arrows.
+    if(links.length)requestAnimationFrame(()=>requestAnimationFrame(drawConnectionBatch));
   }
-  function render() {
+  function render(drawGraph=true) {
     if(!active)return;
     ppiStartReconcileRemoved();
     // Keep the open panorama's available destinations synchronized after add/delete.
@@ -1774,7 +1859,7 @@
     selectOptions(byId('ppi-tour-to'),active.images);
     // Saving display settings calls render() while this tab is hidden.
     // A hidden graph has clientWidth=0 and would overlap all panorama cards.
-    if (!byId('ppi-step-edit').hidden) renderGraph();
+    if (drawGraph && !byId('ppi-step-edit').hidden) renderGraph();
     ppiTourAutoSchedule();
   }
 

@@ -1,3 +1,19 @@
+## 0.4.68
+
+### Neue Funktionen
+
+- Optionale Linkvorschau mit Titel, Beschreibung und Bild auch für passwortgeschützte Touren und Startseiten. Wer den Freigabelink hat, kann die Vorschau ohne Passwort abrufen. Für den Inhalt der Freigabe ist weiterhin das Passwort erforderlich.
+
+### Verbesserungen
+
+- Der Touren-Editor zeigt die Panoramakarten früher. Verbindungspfeile werden schrittweise gezeichnet und Vorschaubilder bei Bedarf geladen.
+- Kompaktere Einstellungen für Linkvorschauen. Die neutrale Vorschau ist als empfohlen gekennzeichnet.
+
+### Fehlerbehebungen
+
+- Das Autorotationsmenü bleibt offen, solange sich der Mauszeiger darüber befindet.
+- Sichtbare Einzelpanoramen können weiterdrehen, wenn ein anderes Fenster den Fokus erhält.
+
 ## 0.4.67
 
 ### Neue Funktionen
