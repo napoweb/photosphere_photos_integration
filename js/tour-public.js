@@ -246,7 +246,8 @@
   /* PPI PANORAMA START ZOOM V1 */
 
   const startZoomDelay = 600;
-  const startZoomDuration = 3000;
+  const startZoomDuration = 4500;
+  const startZoomMaxRotation = 5;
 
   let startZoom = null;
 
@@ -295,6 +296,7 @@
       to,
       expected: camera.getView(),
       elapsed: 0,
+      previousEase: 0,
       waiting: 0,
       previousTime: null,
       frame: 0
@@ -390,15 +392,33 @@
       0, 1
     );
 
-    // Smooth acceleration and deceleration.
-    const eased = progress * progress * (3 - 2 * progress);
+    // PPI PANORAMA START ZOOM V2
+    // Quintic smootherstep for gentle acceleration.
+    const eased = progress * progress * progress *
+      (progress * (progress * 6 - 15) + 10);
 
     const target = state.from +
       (state.to - state.from) * eased;
 
-    // Change only FOV. Preserve yaw and pitch.
+    // Gentle rotation in the autorotation direction.
+    const speed = Number(autoSettings.speed) || 0;
+
+    const rotationDegrees = autoEnabled
+      ? cap(
+          speed * 1.5,
+          -startZoomMaxRotation,
+          startZoomMaxRotation
+        )
+      : 0;
+
+    const deltaYaw = rotationDegrees * Math.PI / 180 *
+      (eased - state.previousEase);
+
+    state.previousEase = eased;
+
+    // Preserve vertical orientation during the intro.
     state.camera.adjustCamera(
-      0, 0, target - view.fov
+      deltaYaw, 0, target - view.fov
     );
 
     state.expected = state.camera.getView();
