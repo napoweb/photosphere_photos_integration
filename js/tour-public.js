@@ -249,8 +249,9 @@
 
   const startZoomDelay = 600;
   // PPI PANORAMA START ZOOM V3
-  const startZoomDuration = 6500;
-  const startZoomYawRamp = 4000;
+  // PPI PANORAMA START ZOOM V4
+  const startZoomDuration = 8500;
+  const startZoomYawRamp = 4500;
 
   let startZoom = null;
 
@@ -398,11 +399,31 @@
 
     // PPI PANORAMA START ZOOM V2
     // Quintic smootherstep for gentle acceleration.
-    const eased = progress * progress * progress *
-      (progress * (progress * 6 - 15) + 10);
+    // Seventh-order easing: gentle start and finish.
+    const eased = cap(
+      Math.pow(progress,4) *
+      (35 + progress * (-84 +
+        progress * (70 - 20 * progress))),
+      0, 1
+    );
 
-    const target = state.from +
-      (state.to - state.from) * eased;
+    // Interpolate optical magnification instead
+    // of directly interpolating the field of view.
+    const fromScale = Math.log(
+      Math.tan(state.from * Math.PI / 360)
+    );
+
+    const toScale = Math.log(
+      Math.tan(state.to * Math.PI / 360)
+    );
+
+    const target = progress >= 1
+      ? state.to
+      : Math.atan(
+          Math.exp(
+            fromScale + (toScale - fromScale) * eased
+          )
+        ) * 360 / Math.PI;
 
     // Smoothly reach the configured autorotation speed
     // before the zoom animation finishes.
@@ -412,8 +433,7 @@
     );
 
     const yawProgress = cap(
-      (motionMs - (startZoomDuration - startZoomYawRamp))
-        / startZoomYawRamp,
+      motionMs / startZoomYawRamp,
       0, 1
     );
 

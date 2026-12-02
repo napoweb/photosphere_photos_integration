@@ -624,7 +624,7 @@
     if (byId('ppi-step-design').hidden) return d;
     return {...d,
       startImageId:Number(byId('ppi-design-start').value)||0,
-      startYaw:Number(byId('ppi-design-yaw').value)||0,
+      startYaw:Number(d.startYaw)||0,
       hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',
       hotspotStyle:byId('ppi-design-style').value,
       svgPinColor:byId('ppi-design-pin-color').value,
@@ -713,7 +713,7 @@
     if (event.target?.closest('#ppi-step-design') && event.target.id!=='ppi-design-intro') ppiTourAutoSchedule();
   });
   root.addEventListener('input',event=>{
-    if (['ppi-design-yaw','ppi-design-size','ppi-design-pin-color'].includes(event.target?.id)) ppiTourAutoSchedule();
+    if (['ppi-design-size','ppi-design-pin-color'].includes(event.target?.id)) ppiTourAutoSchedule();
   });
   // Preset color buttons change the value programmatically; they need a trigger.
   /* PPI SVG COLOR AUTOSAVE ORDER V3 2026-11-24 */
@@ -1161,7 +1161,7 @@
     for(const img of active.images){const opt=node('option',img.name);opt.value=String(img.id);select.append(opt);}
     select.value=String(active.images.some(img=>Number(img.id)===Number(d.startImageId))?d.startImageId:(active.images[0]?.id||''));
     byId('ppi-tour-name').value=String(active.name||'');
-    byId('ppi-design-yaw').value=String(d.startYaw);byId('ppi-design-yaw-value').textContent=d.startYaw+'°';
+
     byId('ppi-design-intro').value=String(d.introText||'');
     byId('ppi-design-size').value=String(Math.max(0,sizeSteps.indexOf(d.hotspotSize)));
     byId('ppi-design-pin-color').value=/^#[0-9a-fA-F]{6}$/.test(d.svgPinColor||'')?d.svgPinColor:'#1687bc';
@@ -1244,7 +1244,7 @@
     ppiTourAutoSchedule();
   }));
   ['ppi-design-start','ppi-design-style','ppi-design-size'].forEach(id=>byId(id).addEventListener(id==='ppi-design-size'?'input':'change',refreshDesignPreviews));
-  byId('ppi-design-yaw').addEventListener('input',()=>{byId('ppi-design-yaw-value').textContent=byId('ppi-design-yaw').value+'°';});
+
   // Lightweight description formatting: store only text, not user HTML.
   const descriptionField=byId('ppi-design-intro');
   const insertDescriptionText=(replacement)=>{
@@ -1343,7 +1343,7 @@
     try{
       if(descriptionField.value.trim().length>300){notify('Beschreibung: maximal 300 Zeichen. Bitte vorhandenen Text kürzen.',true);descriptionField.focus();return;}
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
-      const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(byId('ppi-design-yaw').value),
+      const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
         introText:byId('ppi-design-intro').value.trim(),hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
         showNavigation:byId('ppi-design-nav').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
