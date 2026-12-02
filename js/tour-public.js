@@ -102,11 +102,11 @@
   // PPI DYNAMIC AUTOROTATION V1
   const autoDefaults=Object.freeze({
     mode:'dynamic',
-    speed:mobile()?3.3:2,
-    speedDynamic:false,
-    speedVariation:50,
+    speed:mobile()?3.3:3,
+    speedDynamic:true,
+    speedVariation:30,
     speedCycle:60,
-    up:5,
+    up:mobile()?5:3,
     down:10,
     pitchCycle:60,
     zoomEnabled:true,
