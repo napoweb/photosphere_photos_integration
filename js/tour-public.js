@@ -112,7 +112,113 @@
     zoomCycle:45
   });
 
-  const autoSettings={...autoDefaults};
+  /* PPI AUTOROTATION STORAGE V1 */
+
+  const autoRanges=[
+    ['speed','Drehgeschwindigkeit',.5,5,.1,'°/s'],
+    ['up','Neigung nach oben',0,45,1,'°'],
+    ['down','Neigung nach unten',0,45,1,'°'],
+    ['pitchCycle','Bewegungszyklus',15,120,5,'s'],
+    ['zoomIn','Zoom-in',0,25,1,'%'],
+    ['zoomOut','Zoom-out',0,25,1,'%'],
+    ['zoomCycle','Zoomzyklus',20,120,5,'s']
+  ];
+
+  const autoDefaultEnabled =
+    !matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const autoStorageScope =
+    window.location.pathname.match(
+      /^(.*?)\/(?:index\.php\/)?apps\/photosphere_photos_integration(?:\/|$)/
+    )?.[1] ?? window.OC?.webroot ?? '';
+
+  const autoStorageKey =
+    'photosphere_photos_integration:autorotation:v1:' +
+    autoStorageScope + ':' +
+    (mobile() ? 'mobile' : 'desktop');
+
+  let autoStorageAvailable=true;
+
+  function normalizeAutoPreferences(raw){
+    const settings={...autoDefaults};
+    const saved=raw?.settings;
+
+    if(['horizontal','free','dynamic'].includes(saved?.mode)){
+      settings.mode=saved.mode;
+    }
+
+    if(typeof saved?.zoomEnabled==='boolean'){
+      settings.zoomEnabled=saved.zoomEnabled;
+    }
+
+    for(const [key,label,min,max,step] of autoRanges){
+      const value=saved?.[key];
+
+      if(typeof value!=='number' ||
+         !Number.isFinite(value) ||
+         value<min || value>max)continue;
+
+      settings[key]=Number(
+        (min + Math.round((value-min)/step)*step)
+          .toFixed(8)
+      );
+    }
+
+    return {
+      enabled:typeof raw?.enabled==='boolean'
+        ? raw.enabled
+        : autoDefaultEnabled,
+      settings
+    };
+  }
+
+  function readAutoPreferences(){
+    try{
+      const raw=window.localStorage.getItem(autoStorageKey);
+
+      return normalizeAutoPreferences(
+        raw ? JSON.parse(raw) : null
+      );
+    }catch(error){
+      autoStorageAvailable=false;
+      return normalizeAutoPreferences(null);
+    }
+  }
+
+  function updateAutoStorageNote(){
+    const note=autoSettingsPanel?.querySelector('.ppi-auto-note');
+
+    if(!note)return;
+
+    note.textContent=autoStorageAvailable
+      ? 'Änderungen werden sofort übernommen und in diesem Browser gespeichert. Sie bleiben auch nach dem Neuladen erhalten.'
+      : 'Änderungen werden sofort übernommen. Eine dauerhafte Browserspeicherung ist momentan nicht verfügbar.';
+  }
+
+  function saveAutoPreferences(){
+    try{
+      const data=normalizeAutoPreferences({
+        enabled:autoEnabled,
+        settings:autoSettings
+      });
+
+      window.localStorage.setItem(
+        autoStorageKey,
+        JSON.stringify(data)
+      );
+
+      autoStorageAvailable=true;
+    }catch(error){
+      autoStorageAvailable=false;
+    }
+
+    updateAutoStorageNote();
+  }
+
+  const autoSavedPreferences=readAutoPreferences();
+  const autoSettings={...autoSavedPreferences.settings};
+
+  /* END PPI AUTOROTATION STORAGE V1 */
 
   let autoElapsed=0;
   let autoBaseFov=null;
@@ -217,7 +323,7 @@
   const autoRampDuration=4000;
   const manualPointers=new Set();
 
-  let autoEnabled=!matchMedia('(prefers-reduced-motion: reduce)').matches;
+  let autoEnabled=autoSavedPreferences.enabled;
   let autoReady=false;
   let autoYawCarry=false;
   let autoTimer=0,autoFrame=0,autoPreviousTime=0,autoRampStart=0;
@@ -659,6 +765,7 @@
 
   function setAutoRotation(enabled){
     autoEnabled=Boolean(enabled);
+    saveAutoPreferences();
     updateAutoButtons();
     scheduleAutoRotation();
   }
@@ -723,8 +830,7 @@
         </button>
 
         <p class="ppi-auto-note">
-          Änderungen werden sofort übernommen.<br>
-          Sie gelten für die aktuelle Tour.
+          Änderungen werden sofort übernommen und in diesem Browser gespeichert.
         </p>
       </div>
     `;
@@ -785,15 +891,7 @@
       scheduleAutoSettingsIdle();
     });
 
-    const ranges=[
-      ['speed','Drehgeschwindigkeit',.5,5,.1,'°/s'],
-      ['up','Neigung nach oben',0,45,1,'°'],
-      ['down','Neigung nach unten',0,45,1,'°'],
-      ['pitchCycle','Bewegungszyklus',15,120,5,'s'],
-      ['zoomIn','Zoom-in',0,25,1,'%'],
-      ['zoomOut','Zoom-out',0,25,1,'%'],
-      ['zoomCycle','Zoomzyklus',20,120,5,'s']
-    ];
+    const ranges=autoRanges;
 
     const refreshRanges=[];
 
@@ -836,6 +934,7 @@
 
       input.addEventListener('input',()=>{
         autoSettings[key]=cap(Number(input.value),min,max);
+        saveAutoPreferences();
         refresh();
       });
 
@@ -896,6 +995,7 @@
         !autoSettings.zoomEnabled;
 
       refreshRanges.forEach(fn=>fn());
+      updateAutoStorageNote();
     }
 
     active.addEventListener('change',()=>{
@@ -904,11 +1004,13 @@
 
     mode.addEventListener('change',()=>{
       autoSettings.mode=mode.value;
+      saveAutoPreferences();
       refresh();
     });
 
     zoom.addEventListener('change',()=>{
       autoSettings.zoomEnabled=zoom.checked;
+      saveAutoPreferences();
 
       if(zoom.checked && sphere &&
          !Number.isFinite(autoBaseFov)){
@@ -921,6 +1023,7 @@
     panel.querySelector('.ppi-auto-reset')
       .addEventListener('click',()=>{
         Object.assign(autoSettings,autoDefaults);
+        saveAutoPreferences();
         autoElapsed=0;
         refresh();
         scheduleAutoRotation();
