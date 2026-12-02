@@ -444,15 +444,31 @@
 
     // PPI PANORAMA START ZOOM V5
     // Additional smooth rotation in the second half.
-    const boostProgress = cap(
-      (motionMs / startZoomDuration - 0.4) / 0.6,
+    // PPI PANORAMA START ZOOM V6
+    // Asymmetric smootherstep rotation curve.
+    const motionProgress = cap(
+      motionMs / startZoomDuration,
       0, 1
     );
 
-    const rotationBoost =
-      1.5 * Math.pow(
-        Math.sin(Math.PI * boostProgress), 2
-      );
+    const boostStart = 0.30;
+    const boostPeak = 0.60;
+
+    const boostProgress = cap(
+      motionProgress <= boostPeak
+        ? (motionProgress - boostStart)
+          / (boostPeak - boostStart)
+        : (1 - motionProgress)
+          / (1 - boostPeak),
+      0, 1
+    );
+
+    const boostEase =
+      boostProgress * boostProgress * boostProgress *
+      (boostProgress *
+        (boostProgress * 6 - 15) + 10);
+
+    const rotationBoost = 1.5 * boostEase;
 
     const yawRate = autoEnabled
       ? speed * Math.PI / 180 *
