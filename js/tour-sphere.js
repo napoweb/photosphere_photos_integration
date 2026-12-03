@@ -635,6 +635,84 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       if(pos){button.style.left=pos.left;button.style.top=pos.top;button.style.opacity=String(pos.opacity);}
     }else if(existing){existing.remove();}
   }
+  /* PPI PANORAMA HIGHLIGHTS V1 */
+
+  let editorHighlightMarkers=[];
+
+  function setEditorHighlights(items, draft=false){
+    if(!editorMode || dead)return;
+
+    for(const entry of editorHighlightMarkers){
+      entry.element.remove();
+    }
+
+    editorHighlightMarkers=[];
+
+    function addMarker(point,label,isDraft){
+      const element=document.createElement('span');
+
+      element.className='ppi-editor-highlight-marker';
+      element.textContent='★';
+      element.setAttribute('aria-hidden','true');
+      element.title=label;
+
+      Object.assign(element.style,{
+        position:'absolute',
+        transform:'translate(-50%,-50%)',
+        width:'32px',
+        height:'32px',
+        lineHeight:'28px',
+        textAlign:'center',
+        borderRadius:'50%',
+        border:'2px solid white',
+        color:'#fff',
+        background:isDraft?'#e4a315':'#bd8b18',
+        fontSize:'21px',
+        fontWeight:'bold',
+        boxShadow:'0 2px 8px rgba(0,0,0,.65)',
+        pointerEvents:'none',
+        zIndex:'4'
+      });
+
+      element.hidden=true;
+
+      root.append(element);
+
+      editorHighlightMarkers.push({
+        point,element,isDraft
+      });
+    }
+
+    for(const item of items){
+      addMarker(item.view,item.label,false);
+    }
+
+    if(draft){
+      addMarker(null,'Highlight-Ziel',true);
+    }
+
+    redraw();
+  }
+
+  function drawEditorHighlights(){
+    if(!editorMode)return;
+
+    for(const entry of editorHighlightMarkers){
+      const point=entry.isDraft?{yaw,pitch}:entry.point;
+      const pos=toScreen(point);
+
+      entry.element.hidden=!pos;
+
+      if(pos){
+        entry.element.style.left=pos.left;
+        entry.element.style.top=pos.top;
+        entry.element.style.opacity=String(pos.opacity);
+      }
+    }
+  }
+
+  /* END PPI PANORAMA HIGHLIGHTS V1 */
+
   function draw(){
     raf=0;if(dead||!ready||!canvas.isConnected)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
@@ -642,7 +720,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     const h=Math.max(1,Math.floor(canvas.clientHeight*scale));
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
     gl.uniform1f(un.yaw,yaw);gl.uniform1f(un.pitch,pitch);gl.uniform1f(un.fov,fov*Math.PI/360);
-    gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawMarkers();
+    gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawMarkers();if(editorMode)drawEditorHighlights();
     if (typeof onViewChange === 'function') onViewChange({yaw,pitch,fov,ready, width:canvas.clientWidth,height:canvas.clientHeight});
   }
   const redraw=()=>{if(!dead&&!raf)raf=requestAnimationFrame(draw);};
@@ -748,6 +826,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(image.complete) queueMicrotask(()=>image.onerror?.());
   return {
     getView(){return {yaw,pitch,fov};},
+
+    setEditorHighlights(items,draft=false){
+      setEditorHighlights(items,draft);
+    },
 
     getSavedStartView(){
       return {

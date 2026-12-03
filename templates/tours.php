@@ -898,8 +898,42 @@
         </div>
       </div>
       <div class="ppi-preview-action-footer">
+        <!-- PPI PANORAMA HIGHLIGHTS V1 -->
+        <div id="ppi-preview-highlight-actions"
+             hidden
+             style="display:none;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-bottom:8px">
+          <button type="button" id="ppi-preview-place"
+                  class="primary">+ Wechselpunkt im Bild setzen</button>
+          <button type="button" id="ppi-preview-highlight-add"
+                  class="primary" disabled>★ Highlight im Bild setzen</button>
+        </div>
+
+        <div id="ppi-preview-highlight-panel"
+             hidden
+             style="display:none;padding:10px;margin-bottom:8px;border:1px solid var(--color-border);border-radius:8px">
+
+          <div id="ppi-preview-highlight-edit" hidden>
+            <strong>Highlight bearbeiten</strong>
+            <p id="ppi-preview-highlight-hint"></p>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+              <button type="button"
+                      id="ppi-preview-highlight-cancel">Abbrechen</button>
+              <button type="button"
+                      id="ppi-preview-highlight-save"
+                      class="primary">Highlight speichern</button>
+            </div>
+          </div>
+
+          <strong id="ppi-preview-highlight-heading"></strong>
+
+          <div id="ppi-preview-highlight-list"></div>
+
+          <p id="ppi-preview-highlight-status"
+             role="status" aria-live="polite"></p>
+        </div>
+
         <div id="ppi-preview-link-controls" hidden class="ppi-preview-link-controls">
-          <button type="button" id="ppi-preview-place" class="primary">+ Wechselpunkt im Bild setzen</button>
           <div class="ppi-preview-target-heading">Zielpanoramen dieser Tour</div>
           <div id="ppi-preview-target-gallery" class="ppi-preview-target-gallery" role="group" aria-label="Zielpanorama auswählen"></div>
           <label for="ppi-preview-link-target" class="ppi-preview-target-fallback">Zielpanorama</label>

@@ -116,6 +116,9 @@
     byId('ppi-preview-start-view-actions').hidden = !visible;
     byId('ppi-preview-start-view-save').disabled = !ready;
     byId('ppi-preview-start-view-reset').disabled = !ready;
+
+    ppiHighlightVisible=visible;
+    ppiHighlightRender();
   }
 
   function ppiStartViewsEqual(a, b) {
@@ -253,6 +256,357 @@
 
   /* END PPI PREVIEW START VIEW EDITOR V1 */
 
+  /* PPI PANORAMA HIGHLIGHTS V1 */
+
+  let ppiHighlightDraft=null;
+  let ppiHighlightPicking=false;
+  let ppiHighlightVisible=false;
+
+  const ppiHighlightLimit=20;
+
+  function ppiHighlightItems(){
+    const items=ppiPreviewCurrentImage()?.highlights;
+    return Array.isArray(items)?items:[];
+  }
+
+  function ppiHighlightStatus(message){
+    byId('ppi-preview-highlight-status').textContent=message;
+  }
+
+  function ppiHighlightReady(){
+    return Boolean(
+      !previewDialog.hidden &&
+      sphere?.isReady?.() &&
+      ppiPreviewCurrentImage() &&
+      !ppiPreviewSaveBusy
+    );
+  }
+
+  function ppiHighlightRender(){
+    const items=ppiHighlightItems();
+    const ready=ppiHighlightReady();
+    const draft=ppiHighlightDraft;
+    const actions=byId('ppi-preview-highlight-actions');
+    const panel=byId('ppi-preview-highlight-panel');
+    const edit=byId('ppi-preview-highlight-edit');
+    const add=byId('ppi-preview-highlight-add');
+    const list=byId('ppi-preview-highlight-list');
+
+    actions.hidden=!ppiHighlightVisible;
+    actions.style.display=ppiHighlightVisible?'grid':'none';
+
+    byId('ppi-preview-place').disabled=
+      !ready || (active?.images?.length||0)<2;
+
+    add.disabled=!ready || items.length>=ppiHighlightLimit;
+
+    add.textContent=ppiHighlightPicking
+      ? '★ Position im Bild anklicken …'
+      : '★ Highlight im Bild setzen';
+
+    edit.hidden=!draft;
+
+    byId('ppi-preview-highlight-save').disabled=
+      !ready || !draft || ppiHighlightPicking;
+
+    byId('ppi-preview-highlight-cancel').disabled=
+      ppiPreviewSaveBusy;
+
+    const showPanel=ppiHighlightVisible && Boolean(
+      items.length || draft ||
+      byId('ppi-preview-highlight-status').textContent
+    );
+
+    panel.hidden=!showPanel;
+    panel.style.display=showPanel?'block':'none';
+
+    byId('ppi-preview-highlight-heading').textContent=
+      'Highlights dieses Panoramas ('+items.length+')';
+
+    list.replaceChildren();
+
+    items.forEach((view,index)=>{
+      const row=document.createElement('div');
+
+      Object.assign(row.style,{
+        display:'flex',
+        alignItems:'center',
+        flexWrap:'wrap',
+        gap:'6px',
+        padding:'6px 0',
+        borderBottom:'1px solid var(--color-border)'
+      });
+
+      const label=document.createElement('span');
+
+      label.textContent='★ Highlight '+(index+1)+
+        ' · '+Number(view.fov).toFixed(0)+'°';
+
+      label.style.flex='1';
+
+      function button(title,icon,callback){
+        const b=document.createElement('button');
+        b.type='button';
+        b.title=title;
+        b.setAttribute('aria-label',title);
+        b.textContent=icon;
+        b.disabled=!ready;
+        b.addEventListener('click',callback);
+        return b;
+      }
+
+      row.append(
+        label,
+
+        button('Highlight anzeigen','◎',()=>{
+          clearPlacement();
+          sphere?.setSavedStartView(view);
+          ppiHighlightRender();
+        }),
+
+        button('Highlight bearbeiten','✎',()=>{
+          ppiHighlightBegin(index);
+        }),
+
+        button('Highlight löschen','×',()=>{
+          if(!confirm('Dieses Highlight löschen?'))return;
+
+          const next=ppiHighlightItems().filter(
+            (_,i)=>i!==index
+          );
+
+          void ppiHighlightPersist(next);
+        })
+      );
+
+      list.append(row);
+    });
+
+    sphere?.setEditorHighlights(
+      items
+        .map((view,index)=>({
+          view,
+          label:'Highlight '+(index+1),
+          index
+        }))
+        .filter(item=>!draft || item.index!==draft.index),
+      Boolean(draft && !ppiHighlightPicking)
+    );
+  }
+
+  function ppiHighlightReset(){
+    ppiHighlightDraft=null;
+    ppiHighlightPicking=false;
+    ppiHighlightStatus('');
+    sphere?.setEditorHighlights([]);
+  }
+
+  function ppiHighlightBegin(index=-1){
+    if(!ppiHighlightReady())return;
+
+    if(index<0 &&
+       ppiHighlightItems().length>=ppiHighlightLimit)return;
+
+    clearPlacement();
+
+    ppiHighlightDraft={index};
+
+    if(index>=0){
+      const view=ppiHighlightItems()[index];
+
+      if(!view){
+        ppiHighlightReset();
+        return;
+      }
+
+      sphere.setSavedStartView(view);
+
+      byId('ppi-preview-highlight-hint').textContent=
+        'Panorama drehen und zoomen. Der goldene Stern markiert die Zielposition.';
+
+    }else{
+      ppiHighlightPicking=true;
+      sphere.setPlacementMode(true);
+
+      byId('ppi-preview-highlight-hint').textContent=
+        'Die gewünschte Stelle im Panorama anklicken oder antippen.';
+    }
+
+    ppiHighlightRender();
+  }
+
+  function ppiHighlightSelect(point){
+    if(!ppiHighlightPicking || !ppiHighlightDraft ||
+       !ppiHighlightReady())return false;
+
+    ppiHighlightPicking=false;
+
+    sphere.setPlacementMode(false);
+    sphere.setPending(null);
+
+    sphere.setStartView({
+      ...sphere.getView(),
+      yaw:point.yaw,
+      pitch:point.pitch
+    });
+
+    byId('ppi-preview-highlight-hint').textContent=
+      'Jetzt drehen und zoomen, bis das Highlight genau im goldenen Stern liegt.';
+
+    ppiHighlightRender();
+
+    return true;
+  }
+
+  async function ppiHighlightPersist(next){
+    const image=ppiPreviewCurrentImage();
+
+    if(!image || !ppiHighlightReady())return;
+
+    const id=Number(image.id);
+    const tourId=String(active.id);
+    const serial=ppiPreviewLoadSerial;
+    const camera=sphere;
+
+    const samePreview=()=>
+      !previewDialog.hidden &&
+      ppiPreviewLoadSerial===serial &&
+      sphere===camera &&
+      Number(previewImageId)===id &&
+      String(active?.id)===tourId;
+
+    if(ppiTourAutoManual ||
+       String(ppiTourAutoId)!==tourId){
+
+      ppiHighlightStatus('Speicherung momentan nicht verfügbar.');
+      ppiHighlightRender();
+      return;
+    }
+
+    ppiPreviewSaveBusy=true;
+    ppiHighlightStatus('Speichere Highlights …');
+    ppiPreviewStartViewSync();
+
+    try{
+      await ppiTourAutoWait();
+
+      if(!samePreview() ||
+         ppiTourAutoManual ||
+         String(ppiTourAutoId)!==tourId){
+        throw new Error('Panorama oder Tour wurde gewechselt.');
+      }
+
+      const current=ppiPreviewCurrentImage();
+
+      if(!current){
+        throw new Error('Panorama nicht mehr vorhanden.');
+      }
+
+      current.highlights=next;
+
+      ppiHighlightDraft=null;
+      ppiHighlightPicking=false;
+
+      camera.setPlacementMode(false);
+      camera.setPending(null);
+
+      const signature=
+        ppiTourAutoSignature(ppiTourAutoValues());
+
+      if(signature!==ppiTourAutoLast){
+        await ppiTourAutoFlush();
+
+        if(String(ppiTourAutoId)!==tourId ||
+           ppiTourAutoFailed ||
+           ppiTourAutoLast!==signature){
+
+          throw new Error(
+            'Server hat Speicherung nicht bestätigt.'
+          );
+        }
+      }
+
+      if(samePreview()){
+        ppiHighlightStatus('Highlights gespeichert ✓');
+      }
+
+    }catch(error){
+
+      if(samePreview()){
+        ppiHighlightStatus(
+          'Speicherung nicht bestätigt. Bitte Tour-Speicherung prüfen.'
+        );
+      }
+
+      notify(
+        'Highlights konnten nicht bestätigt werden: '+error.message,
+        true
+      );
+
+    }finally{
+      ppiPreviewSaveBusy=false;
+      ppiPreviewStartViewSync();
+
+      if(active &&
+         String(active.id)===tourId &&
+         !ppiTourAutoFailed){
+        ppiTourAutoSchedule();
+      }
+    }
+  }
+
+  function ppiHighlightSave(){
+    if(!ppiHighlightDraft ||
+       ppiHighlightPicking ||
+       !ppiHighlightReady())return;
+
+    const view=sphere.getSavedStartView();
+
+    if(!['yaw','pitch','fov'].every(
+      key=>Number.isFinite(view[key])
+    ))return;
+
+    const item={
+      yaw:Math.atan2(
+        Math.sin(view.yaw),Math.cos(view.yaw)
+      ),
+      pitch:Math.max(-1.54,Math.min(1.54,view.pitch)),
+      fov:view.fov
+    };
+
+    const next=[...ppiHighlightItems()];
+    const index=ppiHighlightDraft.index;
+
+    if(index>=0){
+      if(index>=next.length)return;
+      next[index]=item;
+    }else{
+      if(next.length>=ppiHighlightLimit)return;
+      next.push(item);
+    }
+
+    void ppiHighlightPersist(next);
+  }
+
+  byId('ppi-preview-highlight-add').addEventListener(
+    'click',()=>ppiHighlightBegin()
+  );
+
+  byId('ppi-preview-highlight-save').addEventListener(
+    'click',ppiHighlightSave
+  );
+
+  byId('ppi-preview-highlight-cancel').addEventListener(
+    'click',()=>{
+      clearPlacement();
+      ppiHighlightRender();
+    }
+  );
+
+  /* END PPI PANORAMA HIGHLIGHTS V1 */
+
+
+
   // Reuse the completed Files/Photos loading veil design in the tour editor.
   // The standalone tour sphere uses Image(), so download bytes are not observable:
   // show an indeterminate progress bar, never invented percentages.
@@ -325,11 +679,14 @@
   }
 
   function clearPlacement() {
+    ppiHighlightReset();
+
     placeMode = false; pendingPoint = null;
     byId('ppi-preview-placement').hidden = true;
     byId('ppi-preview-place').textContent = '+ Wechselpunkt im Bild setzen';
     sphere?.setPending(null);
     sphere?.setPlacementMode(false);
+    ppiHighlightRender();
   }
   function closePreview() {
     ++ppiPreviewLoadSerial;
@@ -374,6 +731,8 @@
       };
       sphere = makeTourSphere(sphereRoot, url, () => active.links.filter(l=>Number(l.from)===id),
         targetId => openSphereImage(targetId), point => {
+          if (ppiHighlightSelect(point)) return;
+
           if (!placeMode) return;
           pendingPoint = point;
           sphere?.setPending(point);
@@ -550,6 +909,9 @@
     if (event.key==='Escape' && !previewDialog.hidden) {closePreview();event.stopImmediatePropagation();}
   }, true);
   byId('ppi-preview-place').addEventListener('click',()=>{
+
+    ppiHighlightReset();
+    ppiHighlightRender();
     if (!sphere) return;
     placeMode = true; pendingPoint = null;
     sphere.setPlacementMode(true);

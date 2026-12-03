@@ -2172,6 +2172,29 @@ final class TourController extends Controller {
         return $result;
     }
 
+    /** PPI PANORAMA HIGHLIGHTS V1 */
+    private function normalizePanoramaHighlights($value): ?array {
+        if (!is_array($value) ||
+            !array_is_list($value) ||
+            count($value) > 20) {
+            return null;
+        }
+
+        $result = [];
+
+        foreach ($value as $item) {
+            $view = $this->normalizePanoramaStartView($item);
+
+            if ($view === null) {
+                return null;
+            }
+
+            $result[] = $view;
+        }
+
+        return $result;
+    }
+
     #[NoAdminRequired]
     public function save(string $id): JSONResponse {
         $uid = $this->userId();
@@ -2190,6 +2213,7 @@ final class TourController extends Controller {
                 return $this->error('Ungültige Tourdaten oder Mengenlimit überschritten');
             }
             $previousStartViews = [];
+            $previousHighlights = [];
 
             foreach ($tour['images'] ?? [] as $previousImage) {
                 if (!is_array($previousImage) ||
@@ -2200,6 +2224,15 @@ final class TourController extends Controller {
                 $previousView = $this->normalizePanoramaStartView(
                     $previousImage['startView'] ?? null
                 );
+
+                $oldHighlights = $this->normalizePanoramaHighlights(
+                    $previousImage['highlights'] ?? []
+                );
+
+                if ($oldHighlights !== null) {
+                    $previousHighlights[(string)$previousImage['id']]
+                        = $oldHighlights;
+                }
 
                 if ($previousView !== null) {
                     $previousStartViews[(string)$previousImage['id']]
@@ -2232,6 +2265,23 @@ final class TourController extends Controller {
                     }
                 } elseif (isset($previousStartViews[$key])) {
                     $node['startView'] = $previousStartViews[$key];
+                }
+
+                if (array_key_exists('highlights', $image)) {
+                    $highlights = $this->normalizePanoramaHighlights(
+                        $image['highlights']
+                    );
+
+                    if ($highlights === null) {
+                        return $this->error(
+                            'Ungültige Panorama-Highlights'
+                        );
+                    }
+
+                    $node['highlights'] = $highlights;
+
+                } elseif (!empty($previousHighlights[$key])) {
+                    $node['highlights'] = $previousHighlights[$key];
                 }
 
                 $verified[$key] = $node;
