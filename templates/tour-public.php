@@ -2529,5 +2529,32 @@
 
 /* END PPI TOWN SIGN HIGHLIGHT V3 */
 
+/* PPI TOWN SIGN FADE V3.6 */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight {
+  transition:
+    opacity 500ms ease-in-out,
+    visibility 0s linear 500ms;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight[data-visible="true"] {
+  transition:
+    opacity 450ms ease-in-out,
+    visibility 0s;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  #ppi-public-tour[data-highlight-style="town-sign"]
+  #ppi-anchored-highlight {
+    transition:none!important;
+  }
+}
+
+/* END PPI TOWN SIGN FADE V3.6 */
+
+
+
 
 </style>

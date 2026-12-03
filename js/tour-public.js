@@ -3281,13 +3281,36 @@
     return best;
   }
 
-  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false){
+  /* PPI TOWN SIGN ZOOM V3.6 */
+
+  function ppiTownSignStem(w,fov,limits){
+    const near=w<600?60:80;
+    const far=w<600?24:32;
+
+    const min=limits?.min;
+    const max=limits?.max;
+
+    if(![fov,min,max].every(Number.isFinite) ||
+       max<=min)return near;
+
+    const t=Math.max(
+      0,Math.min(1,(fov-min)/(max-min))
+    );
+
+    return near+(far-near)*t;
+  }
+
+  /* END PPI TOWN SIGN ZOOM V3.6 */
+
+  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false,townFov=NaN,townLimits=null){
     const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
     const left=8,right=Math.max(left,w-8);
     const t=Math.max(8,Math.min(top,h-8));
     const b=Math.max(t,h-Math.max(8,bottom));
     const x=point.x,y=point.y;
-    const stem=townSign?(w<600?60:80):22;
+    const stem=townSign
+      ? ppiTownSignStem(w,townFov,townLimits)
+      : 22;
 
     // Die Tafel folgt der Kamera mit einer anderen
     // Verschiebung als der fest projizierte Anker.
@@ -3428,7 +3451,9 @@
 
     const layout=ppiAnchorLayout(
       chosen,view.width,view.height,
-      lw,lh,cw,ch,top,bottom,townSign
+      lw,lh,cw,ch,top,bottom,townSign,
+      townSign?view.fov:NaN,
+      townSign?sphere?.getZoomLimits?.():null
     );
     const move=(element,x,y)=>{element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;};
     move(n.dot,chosen.x-6,chosen.y-6);
