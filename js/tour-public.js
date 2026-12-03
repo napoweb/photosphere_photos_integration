@@ -3221,6 +3221,9 @@
 
 
   /* PPI TOWN SIGN HIGHLIGHT V3 */
+  // PPI SHARED ANCHOR V4.0
+  // Gemeinsame Geometrie und Animation fuer
+  // Objektgebunden und Ortsschild.
   function ppiUsesAnchoredHighlight(){
     return display.highlightStyle==='anchored' ||
            display.highlightStyle==='town-sign';
@@ -3378,7 +3381,7 @@
     ppiAnchorState=null;
     ppiAnchorLastView=null;
     const n=ppiAnchorNodes();
-    const hard=display.highlightStyle==='town-sign';
+    const hard=ppiUsesAnchoredHighlight();
     if(!n||(!hard&&n.layer.dataset.visible!=='true'))return;
     if(hard)n.layer.dataset.immediate='true';
     if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
@@ -3424,7 +3427,7 @@
     const image=tour?.images?.find(item=>Number(item.id)===Number(current));
     /* PPI TOWN SIGN FADE TRACK V3.7 */
 
-    const trackFade=display.highlightStyle==='town-sign';
+    const trackFade=ppiUsesAnchoredHighlight();
     const now=performance.now();
 
     let prior=ppiAnchorState?.token===loaderToken
@@ -3509,7 +3512,7 @@
     const open=ppiAnchorState.open;
     const lw=n.label.offsetWidth,lh=n.label.offsetHeight;
     const cw=open?n.card.offsetWidth:0,ch=open?n.card.offsetHeight:0;
-    const townSign=display.highlightStyle==='town-sign';
+    const townSign=ppiUsesAnchoredHighlight();
 
     const layout=ppiAnchorLayout(
       chosen,view.width,view.height,

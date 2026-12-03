@@ -2518,7 +2518,7 @@
 
 /* Laengerer metallischer Verbindungsstab */
 
-#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
 #ppi-anchored-highlight .ppi-anchor-label-line {
   stroke:#c5cccf;
   stroke-width:2.5;
@@ -2531,14 +2531,14 @@
 
 /* PPI TOWN SIGN FADE V3.6 */
 
-#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
 #ppi-anchored-highlight {
   transition:
     opacity 600ms cubic-bezier(.16,1,.30,1),
     visibility 0s linear 600ms;
 }
 
-#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
 #ppi-anchored-highlight[data-visible="true"] {
   transition:
     opacity 650ms cubic-bezier(.42,0,.50,1),
@@ -2546,7 +2546,7 @@
 }
 
 @media(prefers-reduced-motion:reduce) {
-  #ppi-public-tour[data-highlight-style="town-sign"]
+  #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
   #ppi-anchored-highlight {
     transition:none!important;
   }
@@ -2556,14 +2556,14 @@
 
 /* PPI TOWN SIGN FADE TRACK V3.7 */
 
-#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
 #ppi-anchored-highlight[data-immediate="true"] {
   transition:none!important;
   opacity:0!important;
   visibility:hidden!important;
 }
 
-#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
 #ppi-anchored-highlight :is(
   .ppi-anchor-dot,
   .ppi-anchor-label,

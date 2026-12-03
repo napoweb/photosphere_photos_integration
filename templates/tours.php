@@ -6662,17 +6662,35 @@ label > input[type="checkbox"] {
 
 /* PPI ANCHORED HIGHLIGHT V2 */
 #ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] {
-  position:relative;overflow:hidden;padding-bottom:24px;
+  position:relative;overflow:hidden;padding-bottom:48px;
 }
 #ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] .ppi-highlight-design-sample {
   position:relative;overflow:visible;border-radius:14px;max-width:100%;
 }
 #ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] .ppi-highlight-design-sample::before {
-  content:"";position:absolute;top:100%;left:50%;width:1px;height:13px;background:#fff;
+  content:"";
+  position:absolute;
+  top:100%;
+  left:calc(50% - 18px);
+  width:20px;
+  height:38px;
+  background:#d5dcdf;
+  clip-path:polygon(
+    90% 0,100% 0,35% 54%,
+    12% 100%,0 100%,22% 53%
+  );
 }
 #ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] .ppi-highlight-design-sample::after {
-  content:"";position:absolute;top:calc(100% + 13px);left:50%;width:7px;height:7px;
-  transform:translateX(-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 2px #17242c;
+  content:"";
+  position:absolute;
+  top:calc(100% + 35px);
+  left:calc(50% - 16px);
+  width:7px;
+  height:7px;
+  transform:translateX(-50%);
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 0 2px #17242c;
 }
 /* END PPI ANCHORED HIGHLIGHT V2 */
 
