@@ -43,6 +43,22 @@
       <svg class="ppi-anchor-lines" aria-hidden="true" focusable="false">
         <path class="ppi-anchor-label-line"/>
         <path class="ppi-anchor-card-line" hidden/>
+
+        <!-- PPI ANCHOR JOINT V1.1 -->
+        <g class="ppi-anchor-joint"
+           aria-hidden="true"
+           pointer-events="none">
+
+          <circle cx="0" cy="0" r="3.3"
+                  fill="#263541"
+                  stroke="#dce4e8"
+                  stroke-width="1.4"/>
+
+          <circle cx="0" cy="0" r="1.3"
+                  fill="#ffffff"
+                  stroke="none"/>
+
+        </g>
       </svg>
       <span class="ppi-anchor-dot" aria-hidden="true"></span>
       <button type="button" class="ppi-anchor-label" aria-expanded="false" aria-controls="ppi-anchor-description-card">

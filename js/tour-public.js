@@ -3229,7 +3229,7 @@
            display.highlightStyle==='town-sign';
   }
 
-  function ppiTownSignPath(point,rect){
+  function ppiTownSignPath(point,rect,joint=null){
     const x=rect.x+rect.w/2;
     const y=rect.y+rect.h/2<point.y
       ? rect.y+rect.h : rect.y;
@@ -3239,6 +3239,17 @@
 
     const bendX=point.x+dx*.18;
     const bendY=point.y+dy*.55;
+
+    /* PPI ANCHOR JOINT V1.1 */
+
+    if(joint){
+      joint.setAttribute(
+        'transform',
+        `translate(${bendX} ${bendY})`
+      );
+    }
+
+    /* END PPI ANCHOR JOINT V1.1 */
 
     return `M ${point.x} ${point.y}
             L ${bendX} ${bendY}
@@ -3401,6 +3412,7 @@
       close:q('.ppi-anchor-close'),
       dot:q('.ppi-anchor-dot'),
       labelLine:q('.ppi-anchor-label-line'),
+      joint:q('.ppi-anchor-joint'),
       cardLine:q('.ppi-anchor-card-line'),
       svg:q('svg'),
       name:q('.ppi-anchor-name'),
@@ -3884,7 +3896,7 @@
 
       n.labelLine.setAttribute(
         'd',
-        ppiTownSignPath(point,layout.label)
+        ppiTownSignPath(point,layout.label,n.joint)
       );
 
       if(layout.card){
