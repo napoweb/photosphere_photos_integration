@@ -339,7 +339,7 @@
   let autoReady=false;
   let autoYawCarry=false;
 
-  // PPI HIGHLIGHT AUTOROTATION V7
+  // PPI HIGHLIGHT AUTOROTATION V8
   let autoHighlightPlan=null;
 
   const highlightCircle=2*Math.PI;
@@ -670,6 +670,10 @@
        document.hidden||manualPointers.size||
        pressed.size||zoomPressed.size)return;
 
+    // Start the normal cycles only
+    // after the cinematic intro.
+    autoElapsed=0;
+
     autoYawCarry=true;
     autoRampStart=time;
     autoPreviousTime=time;
@@ -756,7 +760,7 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
-  /* PPI HIGHLIGHT AUTOROTATION V7 */
+  /* PPI HIGHLIGHT AUTOROTATION V8 */
 
   function highlightModulo(value){
     return (
@@ -816,7 +820,11 @@
       points,
       defaultFov:sphere.getDefaultFov(),
       base:null,
-      strength:0
+      strength:0,
+      firstPoint:null,
+      startYaw:null,
+      firstYaw:null,
+      pitchElapsed:0
     };
 
     return autoHighlightPlan;
@@ -849,10 +857,35 @@
         pitch:actual.pitch,
         fov:actual.fov
       };
+
+      // Only future highlights belong to
+      // a newly started rotation.
+      let distance=Infinity;
+
+      for(const point of plan.points){
+
+        let ahead=highlightModulo(
+          point.yaw-actual.yaw
+        );
+
+        if(ahead<1e-8 ||
+           highlightCircle-ahead<1e-8){
+
+          ahead=highlightCircle;
+        }
+
+        if(ahead<distance){
+          distance=ahead;
+          plan.firstPoint=point;
+        }
+      }
+
+      plan.startYaw=actual.yaw;
+      plan.firstYaw=actual.yaw+distance;
     }
 
-    // Normal pitch and zoom continue in the background,
-    // independently of the visible highlight adjustment.
+    // Virtual normal view.
+    // Pitch has its own phase in V8.
     return {
       yaw:actual.yaw,
       pitch:plan.base.pitch,
@@ -892,8 +925,10 @@
   function highlightAxisTarget(
     a,b,standard,normal,
     behind,ahead,rate,speed,
-    preferredOut,preferredIn
+    preferredOut,preferredIn,control=null
   ){
+
+    if(control)control.weight=0;
 
     const gap=behind+ahead;
 
@@ -989,18 +1024,66 @@
       )-5*Math.PI/180
     );
 
+    const weight=highlightEase(
+      clearance/(20*Math.PI/180)
+    );
+
+    if(control)control.weight=weight;
+
+    return mix(standard,normal,weight);
+  }
+
+  // First approach:
+  // no imaginary previous highlight.
+  function highlightFirstAxis(
+    standard,target,normal,ahead,available,
+    rate,speed,preferred,control=null
+  ){
+
+    const required=
+      (4/3)*Math.abs(target-standard)/
+      rate*speed;
+
+    const span=Math.min(
+      available,
+      Math.max(preferred,required)
+    );
+
+    const mix=(a,b,t)=>a+(b-a)*t;
+
+    if(span>0 && ahead<=span){
+
+      if(control)control.weight=0;
+
+      return mix(
+        standard,
+        target,
+        highlightZoomEase(
+          1-ahead/span
+        )
+      );
+    }
+
+    const clearance=Math.max(
+      0,ahead-span-5*Math.PI/180
+    );
+
+    const weight=highlightEase(
+      clearance/(20*Math.PI/180)
+    );
+
+    if(control)control.weight=weight;
+
     return mix(
-      standard,
-      normal,
-      highlightEase(
-        clearance/(20*Math.PI/180)
-      )
+      standard,normal,weight
     );
   }
 
   function highlightReturnView(
-    plan,yaw,normal,strength=1
+    plan,yaw,normal,strength=1,control=null
   ){
+
+    if(control)control.weight=1;
 
     if(!plan.points.length || strength<=0){
       return {...normal};
@@ -1023,6 +1106,81 @@
       )
     });
 
+    const range=getAutoSpeedRange();
+
+    const speed=(
+      autoSettings.speedDynamic
+        ? range.high
+        : range.base
+    )*Math.PI/180;
+
+    if(!Number.isFinite(speed) || speed<=0){
+      return {...normal};
+    }
+
+    const pitchStandard=
+      autoSettings.pitchEnabled!==false &&
+      autoSettings.mode==='free'
+        ? normal.pitch
+        : standardPitch;
+
+    // Independent vertical highlight timing.
+    const pitchAngle=highlightBlendAngle;
+
+    // Later zoom-in, longer zoom-out.
+    // Preserve timing from the existing zoom cycle.
+    const zoomInAngle=Math.min(
+      Math.PI,
+      Math.max(
+        50*Math.PI/180,
+        speed*autoSettings.zoomCycle/3
+      )
+    );
+
+    const zoomOutAngle=Math.min(
+      Math.PI,
+      Math.max(
+        60*Math.PI/180,
+        speed*autoSettings.zoomCycle*.4
+      )
+    );
+
+    // First rotation:
+    // only approach the first future highlight.
+    if(plan.firstPoint && yaw<plan.firstYaw){
+
+      const remaining=plan.firstYaw-yaw;
+
+      const available=
+        plan.firstYaw-plan.startYaw;
+
+      return blend({
+
+        pitch:highlightFirstAxis(
+          pitchStandard,
+          plan.firstPoint.pitch,
+          normal.pitch,
+          remaining,
+          available,
+          highlightPitchMaxRate,
+          speed,
+          pitchAngle,
+          control
+        ),
+
+        fov:highlightFirstAxis(
+          plan.defaultFov,
+          plan.firstPoint.fov,
+          normal.fov,
+          remaining,
+          available,
+          autoZoomMaxRate,
+          speed,
+          zoomInAngle
+        )
+      });
+    }
+
     // Find the surrounding highlights.
     // Circular search across the panorama seam.
     for(const point of plan.points){
@@ -1031,6 +1189,9 @@
       const d2=highlightModulo(point.yaw-yaw);
 
       if(Math.min(d1,d2)<1e-9){
+
+        if(control)control.weight=0;
+
         return blend(point);
       }
 
@@ -1051,55 +1212,6 @@
       return {...normal};
     }
 
-    const range=getAutoSpeedRange();
-
-    const speed=(
-      autoSettings.speedDynamic
-        ? range.high
-        : range.base
-    )*Math.PI/180;
-
-    if(!Number.isFinite(speed) || speed<=0){
-      return {...normal};
-    }
-
-    const pitchStandard=
-      autoSettings.pitchEnabled!==false &&
-      autoSettings.mode==='free'
-        ? normal.pitch
-        : standardPitch;
-
-    // Earlier vertical camera movement.
-    const pitchAngle=Math.min(
-      Math.PI,
-      Math.max(
-        highlightBlendAngle,
-
-        autoSettings.pitchEnabled!==false &&
-        autoSettings.mode==='dynamic'
-          ? speed*autoSettings.pitchCycle/2
-          : 0
-      )
-    );
-
-    // Later zoom-in, longer zoom-out.
-    // Preserve timing from the existing zoom cycle.
-    const zoomInAngle=Math.min(
-      Math.PI,
-      Math.max(
-        50*Math.PI/180,
-        speed*autoSettings.zoomCycle/3
-      )
-    );
-
-    const zoomOutAngle=Math.min(
-      Math.PI,
-      Math.max(
-        60*Math.PI/180,
-        speed*autoSettings.zoomCycle*.4
-      )
-    );
-
     return blend({
 
       // Independent vertical camera movement.
@@ -1113,7 +1225,8 @@
         highlightPitchMaxRate,
         speed,
         pitchAngle,
-        pitchAngle
+        pitchAngle,
+        control
       ),
 
       // Independent optical zoom movement.
@@ -1199,7 +1312,7 @@
     );
   }
 
-  /* END PPI HIGHLIGHT AUTOROTATION V7 */
+  /* END PPI HIGHLIGHT AUTOROTATION V8 */
 
   function autoRotationTick(time){
     autoFrame=0;
@@ -1264,7 +1377,53 @@
        autoSettings.mode==='dynamic'){
       const upper=autoSettings.up*Math.PI/180;
       const lower=autoSettings.down*Math.PI/180;
-      const phase=autoElapsed/autoSettings.pitchCycle*2*Math.PI;
+      let pitchTime=autoElapsed;
+
+      if(highlightPlan?.points.length){
+
+        const control={weight:1};
+
+        highlightReturnView(
+          highlightPlan,
+          actualView.yaw+deltaYaw,
+          view,
+          1,
+          control
+        );
+
+        const weight=cap(
+          control.weight,0,1
+        );
+
+        if(weight<=1e-8){
+
+          // Do not continue a hidden vertical cycle.
+          highlightPlan.pitchElapsed=0;
+
+          // Reset the virtual normal pitch only
+          // when fully hidden by the highlight.
+          if(highlightPlan.strength>=1){
+
+            highlightPlan.base.pitch=
+              standardPitch;
+
+            view.pitch=standardPitch;
+          }
+
+        }else{
+
+          // Fade the normal cycle back in
+          // from its neutral starting phase.
+          highlightPlan.pitchElapsed+=
+            dt*acceleration*weight;
+        }
+
+        pitchTime=highlightPlan.pitchElapsed;
+      }
+
+      const phase=
+        pitchTime/autoSettings.pitchCycle*
+        2*Math.PI;
 
       // Start exactly at the vertical reference.
       // Smoothly approach the configured limits.
