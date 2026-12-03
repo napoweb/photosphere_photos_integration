@@ -336,7 +336,7 @@
   let autoReady=false;
   let autoYawCarry=false;
 
-  // PPI HIGHLIGHT AUTOROTATION V4
+  // PPI HIGHLIGHT AUTOROTATION V5
   let autoHighlightPlan=null;
 
   const highlightCircle=2*Math.PI;
@@ -752,7 +752,7 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
-  /* PPI HIGHLIGHT AUTOROTATION V4 */
+  /* PPI HIGHLIGHT AUTOROTATION V5 */
 
   function highlightModulo(value){
     return (
@@ -1000,6 +1000,32 @@
     };
   }
 
+  // Smooth acceleration, constant middle speed
+  // and smooth deceleration. Maximum slope: 4/3.
+  function highlightZoomEase(value){
+
+    const t=cap(value,0,1);
+    const ramp=.25;
+
+    if(t>=1)return 1;
+    if(t<=0)return 0;
+
+    if(t>1-ramp){
+      return 1-highlightZoomEase(1-t);
+    }
+
+    if(t<ramp){
+
+      const x=t/ramp;
+
+      return ramp*(
+        x*x*x-.5*x*x*x*x
+      )/(1-ramp);
+    }
+
+    return (t-ramp/2)/(1-ramp);
+  }
+
   function highlightReturnZoom(
     plan,yaw,normalFov,strength=1
   ){
@@ -1052,86 +1078,142 @@
         : speedRange.base
     )*Math.PI/180;
 
-    // Required space for a smooth quintic
-    // transition at the configured zoom rate.
+    const curvePeak=4/3;
+
+    const a=previous.fov;
+    const b=following.fov;
+
+    // Available FOV movement within this angular gap.
+    const budget=
+      gap/maxSpeed*
+      autoZoomMaxRate/curvePeak;
+
+    const single=previous===following;
+
+    let returnFov=standard;
+
+    if(!single){
+
+      // If even direct travel is too short,
+      // use the direct transition and rate limit.
+      if(budget<Math.abs(a-b)){
+
+        const direct=mix(
+          a,b,
+          highlightZoomEase(behind/gap)
+        );
+
+        return mix(normalFov,direct,strength);
+      }
+
+      // Find the closest reachable value to the
+      // standard zoom instead of skipping the
+      // return completely.
+      const lower=(a+b-budget)/2;
+      const upper=(a+b+budget)/2;
+
+      returnFov=cap(
+        standard,lower,upper
+      );
+    }
+
+    // A single highlight must NEVER be connected
+    // directly to itself. Always aim for standard.
     const requiredOut=
-      1.875*Math.abs(previous.fov-standard)/
+      curvePeak*Math.abs(a-returnFov)/
       autoZoomMaxRate*maxSpeed;
 
     const requiredIn=
-      1.875*Math.abs(following.fov-standard)/
+      curvePeak*Math.abs(b-returnFov)/
       autoZoomMaxRate*maxSpeed;
 
-    let target=standard;
+    const required=requiredOut+requiredIn;
 
-    if(requiredOut+requiredIn>gap){
+    let outAngle;
+    let inAngle;
 
-      // Close highlights: avoid a forced,
-      // excessively fast return to standard zoom.
-      target=mix(
-        previous.fov,
-        following.fov,
-        highlightEase(behind/gap)
-      );
+    if(required>gap){
+
+      // Extreme zoom differences: use all
+      // available angular space for the return.
+      outAngle=gap*requiredOut/required;
+      inAngle=gap-outAngle;
 
     }else{
 
-      // Allocate enough space to both transitions.
       const spare=Math.max(
-        0,gap-requiredOut-requiredIn
+        0,gap-required
       );
 
-      const availableOut=requiredOut+spare/2;
-      const availableIn=requiredIn+spare/2;
+      const availableOut=
+        requiredOut+spare/2;
 
-      const preferred=highlightZoomBlendAngle(plan);
+      const availableIn=
+        requiredIn+spare/2;
 
-      const outAngle=Math.min(
+      // Preserve timing from the existing
+      // autorotation zoom cycle.
+      const preferred=
+        highlightZoomBlendAngle(plan);
+
+      outAngle=Math.min(
         availableOut,
         Math.max(preferred,requiredOut)
       );
 
-      const inAngle=Math.min(
+      inAngle=Math.min(
         availableIn,
         Math.max(preferred,requiredIn)
       );
+    }
 
-      if(outAngle>0 && behind<outAngle){
+    let target=returnFov;
 
-        target=mix(
-          previous.fov,
-          standard,
-          highlightEase(behind/outAngle)
-        );
+    if(outAngle>0 && behind<outAngle){
 
-      }else if(inAngle>0 && ahead<inAngle){
+      target=mix(
+        a,
+        returnFov,
+        highlightZoomEase(
+          behind/outAngle
+        )
+      );
 
-        target=mix(
-          standard,
-          following.fov,
-          highlightEase(1-ahead/inAngle)
-        );
+    }else if(inAngle>0 && ahead<inAngle){
 
-      }else{
+      target=mix(
+        returnFov,
+        b,
+        highlightZoomEase(
+          1-ahead/inAngle
+        )
+      );
 
-        // Reach the fixed standard first, then
-        // smoothly restore the normal zoom cycle.
-        const fadeAngle=15*Math.PI/180;
+    }else if(
+      Math.abs(returnFov-standard)<1e-7
+    ){
 
-        const clearance=Math.max(
-          0,
-          Math.min(
-            behind-outAngle,
-            ahead-inAngle
-          )
-        );
+      // Reach the standard zoom first.
+      // Give it a small stable angular area,
+      // then resume the normal zoom cycle.
+      const stableAngle=5*Math.PI/180;
+      const fadeAngle=15*Math.PI/180;
 
-        target=mix(
-          standard,
-          normalFov,
-          highlightEase(clearance/fadeAngle)
-        );
-      }
+      const clearance=Math.max(
+        0,
+        Math.min(
+          behind-outAngle,
+          ahead-inAngle
+        )-stableAngle
+      );
+
+      target=mix(
+        standard,
+        normalFov,
+        highlightEase(
+          clearance/fadeAngle
+        )
+      );
     }
 
     return mix(normalFov,target,strength);
@@ -1203,7 +1285,7 @@
     );
   }
 
-  /* END PPI HIGHLIGHT AUTOROTATION V4 */
+  /* END PPI HIGHLIGHT AUTOROTATION V5 */
 
   function autoRotationTick(time){
     autoFrame=0;
