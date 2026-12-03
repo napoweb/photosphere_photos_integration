@@ -3233,7 +3233,7 @@
     const offset=w<600?22:34;
 
     // Gegenlaeufige Bewegung relativ zur Bildschirmmitte.
-    const delta=(x-w/2)*-.45;
+    const delta=(x-w/2)*.45;
 
     return w/2+offset+
       Math.max(-limit,Math.min(limit,delta));
