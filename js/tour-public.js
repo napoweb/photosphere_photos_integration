@@ -109,6 +109,8 @@
     up:mobile()?2:3,
     down:mobile()?20:10,
     pitchCycle:60,
+    // PPI VERTICAL MOVEMENT SWITCH V1
+    pitchEnabled:true,
     zoomEnabled:true,
     zoomIn:5,
     zoomOut:10,
@@ -154,6 +156,7 @@
 
     if(typeof saved?.zoomEnabled==='boolean'){
       settings.zoomEnabled=saved.zoomEnabled;
+      settings.pitchEnabled=saved.pitchEnabled;
     }
 
     if(typeof saved?.speedDynamic==='boolean'){
@@ -1327,12 +1330,27 @@
     let deltaPitch=0;
     let deltaFov=0;
 
-    if(autoSettings.mode==='horizontal'){
+    // PPI VERTICAL MOVEMENT SWITCH V1
+    if(!autoSettings.pitchEnabled){
+
+      // Return smoothly to the vertical center.
+      const correction=(standardPitch-view.pitch)*
+        (1-Math.exp(-dt/2.5))*acceleration;
+
+      const maxStep=
+        3*Math.PI/180*dt*acceleration;
+
+      deltaPitch=cap(
+        correction,-maxStep,maxStep
+      );
+
+    }else if(autoSettings.mode==='horizontal'){
       deltaPitch=(standardPitch-view.pitch)*
         (1-Math.exp(-dt/2.5))*acceleration;
     }
 
-    if(autoSettings.mode==='dynamic'){
+    if(autoSettings.pitchEnabled &&
+       autoSettings.mode==='dynamic'){
       const upper=autoSettings.up*Math.PI/180;
       const lower=autoSettings.down*Math.PI/180;
       const phase=autoElapsed/autoSettings.pitchCycle*2*Math.PI;
@@ -1493,10 +1511,16 @@
       </div>
 
       <div class="ppi-auto-section" data-auto-pitch>
-        <strong>Vertikale Bewegung</strong>
-        <div data-auto-range="up"></div>
-        <div data-auto-range="down"></div>
-        <div data-auto-range="pitchCycle"></div>
+        <label class="ppi-auto-switch-row">
+          <strong>Vertikale Bewegung</strong>
+          <input type="checkbox" data-auto-pitch-enabled>
+        </label>
+
+        <div data-auto-pitch-ranges>
+          <div data-auto-range="up"></div>
+          <div data-auto-range="down"></div>
+          <div data-auto-range="pitchCycle"></div>
+        </div>
       </div>
 
       <div class="ppi-auto-section">
@@ -1672,6 +1696,14 @@
     });
     const zoom=panel.querySelector('[data-auto-zoom]');
 
+    const pitchEnabled=panel.querySelector(
+      '[data-auto-pitch-enabled]'
+    );
+
+    const pitchRanges=panel.querySelector(
+      '[data-auto-pitch-ranges]'
+    );
+
     const dynamicSpeed=panel.querySelector(
       '[data-auto-speed-dynamic]'
     );
@@ -1707,8 +1739,25 @@
 
       updateAutoSpeedRange();
 
-      panel.querySelector('[data-auto-pitch]').hidden=
-        autoSettings.mode!=='dynamic';
+      pitchEnabled.checked=
+        autoSettings.pitchEnabled;
+
+      const pitchRangesActive=
+        autoSettings.pitchEnabled &&
+        autoSettings.mode==='dynamic';
+
+      panel.querySelector(
+        '[data-auto-pitch]'
+      ).hidden=false;
+
+      pitchRanges.style.opacity=
+        pitchRangesActive?'1':'.4';
+
+      pitchRanges.querySelectorAll(
+        'input'
+      ).forEach(input=>{
+        input.disabled=!pitchRangesActive;
+      });
 
       panel.querySelector('[data-auto-zoom-ranges]').hidden=
         !autoSettings.zoomEnabled;
@@ -1741,6 +1790,14 @@
          !Number.isFinite(autoBaseFov)){
         autoBaseFov=sphere.getView().fov;
       }
+
+      refresh();
+    });
+
+    pitchEnabled.addEventListener('change',()=>{
+      autoSettings.pitchEnabled=pitchEnabled.checked;
+      saveAutoPreferences();
+
 
       refresh();
     });
