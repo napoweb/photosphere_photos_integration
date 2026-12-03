@@ -1678,7 +1678,452 @@
     if (!byId('ppi-step-edit').hidden) renderGraph();
   });
   ppiStartUpdatePickButton();
+
+  /* PPI HIGHLIGHT DESCRIPTIONS V1 */
+
+  function ppiHighlightDescription(value){
+
+    if(typeof value!=='string')return null;
+
+    const text=value.replace(/\r\n?/g,'\n');
+
+    if(Array.from(text).length>500 ||
+       /[\p{Cc}\p{Cs}]/u.test(
+         text.replace(/[\n\t]/g,'')
+       )){
+      return null;
+    }
+
+    return text.replace(/^[ \t\n]+|[ \t\n]+$/g,'');
+  }
+
+  function ppiHighlightWithDescription(view,value){
+
+    const description=ppiHighlightDescription(value);
+
+    if(description===null)return null;
+
+    const result={...view};
+
+    if(description){
+      result.description=description;
+    }else{
+      delete result.description;
+    }
+
+    return result;
+  }
+
+  function ppiHighlightInfoSignature(tour){
+
+    return JSON.stringify(
+      (tour?.images||[]).map(image=>({
+        id:image.id,
+        name:image.name,
+        highlights:image.highlights||[]
+      }))
+    );
+  }
+
+  // Reuse the existing serialized tour autosave.
+  async function ppiHighlightInfoSave(
+    tour,image,index,expected,value
+  ){
+
+    if(ppiHighlightInfoSave.busy){
+      throw new Error(
+        'Eine Highlight-Beschreibung wird bereits gespeichert.'
+      );
+    }
+
+    const updated=ppiHighlightWithDescription(
+      expected,value
+    );
+
+    if(!updated){
+      throw new Error('Ungültiger Beschreibungstext.');
+    }
+
+    const tourId=String(tour.id);
+
+    const valid=()=>
+      active===tour &&
+      String(ppiTourAutoId)===tourId &&
+      !ppiTourAutoManual &&
+      active.images.includes(image) &&
+      image.highlights?.[index]===expected;
+
+    if(!valid()){
+      throw new Error(
+        'Highlight wurde geändert. Bitte Darstellung erneut öffnen.'
+      );
+    }
+
+    ppiHighlightInfoSave.busy=true;
+
+    let applied=false;
+
+    try{
+
+      await ppiTourAutoWait();
+
+      if(!valid() ||
+         byId('ppi-step-design').hidden){
+
+        throw new Error(
+          'Tour oder Darstellung wurde gewechselt.'
+        );
+      }
+
+      image.highlights[index]=updated;
+      applied=true;
+
+      const signature=
+        ppiTourAutoSignature(ppiTourAutoValues());
+
+      if(signature!==ppiTourAutoLast){
+
+        await ppiTourAutoFlush();
+
+        if(String(ppiTourAutoId)!==tourId ||
+           ppiTourAutoFailed ||
+           ppiTourAutoLast!==signature){
+
+          throw new Error(
+            'Server hat die Speicherung nicht bestätigt.'
+          );
+        }
+      }
+
+      return updated;
+
+    }catch(error){
+
+      // Restore only the affected item after a failed save.
+      if(applied &&
+         active===tour &&
+         image.highlights?.[index]===updated){
+
+        image.highlights[index]=expected;
+      }
+
+      throw error;
+
+    }finally{
+
+      ppiHighlightInfoSave.busy=false;
+
+      if(active &&
+         !ppiTourAutoFailed &&
+         !ppiTourAutoManual){
+
+        ppiTourAutoSchedule();
+      }
+    }
+  }
+
+
+  function ppiRenderHighlightInformation(){
+
+    const design=byId('ppi-step-design');
+
+    if(!design || !active)return;
+
+    const tour=active;
+
+    const signature=ppiHighlightInfoSignature(tour);
+
+    let panel=byId('ppi-design-highlight-information');
+
+    // Keep unsaved input when the same list is rendered again.
+    if(panel &&
+       panel.ppiTour===tour &&
+       panel.ppiSignature===signature){
+
+      return;
+    }
+
+    const wasOpen=panel ? panel.open : true;
+
+    panel?.remove();
+
+    panel=document.createElement('details');
+
+    panel.id='ppi-design-highlight-information';
+    panel.className='ppi-design-field';
+    panel.open=wasOpen;
+
+    panel.ppiTour=tour;
+    panel.ppiSignature=signature;
+
+    Object.assign(panel.style,{
+      display:'block',
+      boxSizing:'border-box',
+      width:'100%',
+      gridColumn:'1 / -1',
+      marginTop:'12px',
+      padding:'12px',
+      border:'1px solid var(--color-border)',
+      borderRadius:'8px'
+    });
+
+    const heading=document.createElement('summary');
+
+    heading.textContent='Highlight-Informationen';
+
+    Object.assign(heading.style,{
+      cursor:'pointer',
+      fontWeight:'600',
+      padding:'6px 0'
+    });
+
+    panel.append(heading);
+
+    const panoramas=(tour.images||[]).filter(
+      image=>Array.isArray(image.highlights) &&
+             image.highlights.length>0
+    );
+
+    const total=panoramas.reduce(
+      (sum,image)=>sum+image.highlights.length,0
+    );
+
+    const hint=document.createElement('p');
+
+    hint.textContent=total
+      ? total+' Highlights in '+panoramas.length+
+        ' Panoramen. Individuelle Informationstexte hinzufügen.'
+      : 'Diese Tour enthält noch keine Highlights.';
+
+    hint.style.opacity='.8';
+
+    panel.append(hint);
+
+    function createButton(label,primary=false){
+
+      const button=document.createElement('button');
+
+      button.type='button';
+      button.textContent=label;
+
+      if(primary)button.classList.add('primary');
+
+      return button;
+    }
+
+    for(const image of panoramas){
+
+      const group=document.createElement('section');
+
+      Object.assign(group.style,{
+        marginTop:'12px',
+        padding:'10px',
+        border:'1px solid var(--color-border)',
+        borderRadius:'8px'
+      });
+
+      const title=document.createElement('strong');
+
+      title.textContent=(image.name||'Panorama')+
+        ' ('+image.highlights.length+' Highlights)';
+
+      title.style.overflowWrap='anywhere';
+
+      group.append(title);
+
+      image.highlights.forEach((initial,index)=>{
+
+        let view=initial;
+
+        const item=document.createElement('details');
+
+        Object.assign(item.style,{
+          borderTop:'1px solid var(--color-border)',
+          marginTop:'8px',
+          paddingTop:'6px'
+        });
+
+        const summary=document.createElement('summary');
+
+        summary.style.cursor='pointer';
+        summary.style.padding='6px 0';
+        summary.style.overflowWrap='anywhere';
+
+        const label=document.createElement('strong');
+
+        label.textContent=
+          '★ '+ppiHighlightName(view,index)+
+          ' · '+Number(view.fov).toFixed(0)+'°';
+
+        const state=document.createElement('span');
+
+        state.style.display='block';
+        state.style.fontSize='12px';
+        state.style.opacity='.75';
+
+        const refreshState=()=>{
+
+          state.textContent=view.description
+            ? 'Beschreibung vorhanden'
+            : 'Keine Beschreibung';
+        };
+
+        refreshState();
+
+        summary.append(label,state);
+        item.append(summary);
+
+        const field=document.createElement('textarea');
+
+        field.rows=4;
+        field.maxLength=1000;
+        field.value=view.description||'';
+
+        field.placeholder=
+          'Informationstext für dieses Highlight eingeben …';
+
+        field.setAttribute(
+          'aria-label',
+          'Beschreibung: '+ppiHighlightName(view,index)
+        );
+
+        Object.assign(field.style,{
+          display:'block',
+          width:'100%',
+          boxSizing:'border-box',
+          resize:'vertical',
+          minHeight:'90px',
+          margin:'6px 0'
+        });
+
+        const footer=document.createElement('div');
+
+        Object.assign(footer.style,{
+          display:'flex',
+          alignItems:'center',
+          flexWrap:'wrap',
+          gap:'8px'
+        });
+
+        const counter=document.createElement('span');
+
+        counter.style.flex='1';
+        counter.style.fontSize='12px';
+
+        const clear=createButton('Leeren');
+        const save=createButton('Speichern',true);
+
+        const status=document.createElement('p');
+
+        status.setAttribute('role','status');
+        status.setAttribute('aria-live','polite');
+        status.style.margin='4px 0';
+
+        let busy=false;
+
+        function updateCounter(){
+
+          const count=Array.from(field.value).length;
+
+          counter.textContent=count+' / 500 Zeichen';
+
+          counter.style.color=count>500
+            ? 'var(--color-error,#b3261e)'
+            : '';
+
+          save.disabled=busy ||
+            ppiHighlightDescription(field.value)===null;
+
+          if(!busy){
+            status.textContent=
+              field.value!==(view.description||'')
+                ? 'Nicht gespeicherte Änderungen'
+                : '';
+          }
+        }
+
+        field.addEventListener('input',updateCounter);
+
+        // Text input is saved only by the explicit button.
+        field.addEventListener('change',event=>{
+          event.stopPropagation();
+        });
+
+        clear.addEventListener('click',()=>{
+
+          field.value='';
+          updateCounter();
+          field.focus();
+        });
+
+        save.addEventListener('click',async()=>{
+
+          if(busy)return;
+
+          busy=true;
+
+          field.disabled=true;
+          clear.disabled=true;
+          save.disabled=true;
+
+          status.textContent='Speichere Beschreibung …';
+
+          try{
+
+            view=await ppiHighlightInfoSave(
+              tour,image,index,view,field.value
+            );
+
+            field.value=view.description||'';
+
+            panel.ppiSignature=
+              ppiHighlightInfoSignature(tour);
+
+            refreshState();
+
+            item.open=false;
+
+            busy=false;
+            updateCounter();
+
+            status.textContent='Beschreibung gespeichert ✓';
+
+          }catch(error){
+
+            status.textContent=
+              'Nicht bestätigt: '+error.message;
+
+          }finally{
+
+            busy=false;
+            field.disabled=false;
+            clear.disabled=false;
+
+            save.disabled=
+              ppiHighlightDescription(field.value)===null;
+          }
+        });
+
+        updateCounter();
+
+        footer.append(counter,clear,save);
+
+        item.append(field,footer,status);
+
+        group.append(item);
+      });
+
+      panel.append(group);
+    }
+
+    design.append(panel);
+  }
+
+  /* END PPI HIGHLIGHT DESCRIPTIONS V1 */
+
   function renderDesign(){
+
+    ppiRenderHighlightInformation();
     const d=currentDesign();const select=byId('ppi-design-start');select.replaceChildren();
     for(const img of active.images){const opt=node('option',img.name);opt.value=String(img.id);select.append(opt);}
     select.value=String(active.images.some(img=>Number(img.id)===Number(d.startImageId))?d.startImageId:(active.images[0]?.id||''));

@@ -1993,7 +1993,15 @@ final class TourController extends Controller {
                 );
 
                 if (!empty($highlights)) {
-                    $entry['highlights'] = $highlights;
+                    // Descriptions remain editor-only
+                    // until the public information UI is implemented.
+                    $entry['highlights'] = array_map(
+                        static function (array $highlight): array {
+                            unset($highlight['description']);
+                            return $highlight;
+                        },
+                        $highlights
+                    );
                 }
 
                 $images[] = $entry;
@@ -2218,6 +2226,40 @@ final class TourController extends Controller {
 
                 if ($name !== '') {
                     $view['name'] = $name;
+                }
+            }
+
+            // PPI HIGHLIGHT DESCRIPTIONS V1
+            if (array_key_exists('description', $item)) {
+
+                $description = $item['description'];
+
+                if (!is_string($description) ||
+                    !mb_check_encoding($description, 'UTF-8')) {
+                    return null;
+                }
+
+                $description = str_replace(
+                    ["\r\n", "\r"], "\n", $description
+                );
+
+                if (mb_strlen($description, 'UTF-8') > 500 ||
+                    preg_match(
+                        '/\p{Cc}/u',
+                        str_replace(
+                            ["\n", "\t"], '', $description
+                        )
+                    ) !== 0) {
+
+                    return null;
+                }
+
+                $description = trim(
+                    $description, " \t\n"
+                );
+
+                if ($description !== '') {
+                    $view['description'] = $description;
                 }
             }
 
