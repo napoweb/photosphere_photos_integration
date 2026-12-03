@@ -2656,4 +2656,66 @@
 
 /* END PPI MULTI ANCHOR FADE V4.2 */
 
+
+
+/* PPI TOWN SIGN SHADOW V4.3 */
+
+/* Gesamtes Ortsschild inklusive Metallrahmen,
+   Schildflaeche und kleiner Verbindungsstreben. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label {
+    box-shadow:inset 0 0 0 1px #c5cbcd;
+    filter:drop-shadow(
+        1px 2px 2.5px rgba(0,0,0,.60)
+    );
+}
+
+/* Hauptverbindungsstab und Beschreibungslinie. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label-line,
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-card-line {
+    filter:drop-shadow(
+        1px 1.5px 1.3px rgba(0,0,0,.65)
+    );
+}
+
+/* Gelenk: Ring und Innenpunkt gemeinsam. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-joint {
+    filter:drop-shadow(
+        1px 1.5px 1.3px rgba(0,0,0,.65)
+    );
+}
+
+/* Highlight-Ankerpunkt.
+   Vorhandene weisse Umrandung erhalten. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-dot {
+    box-shadow:
+        0 0 0 1px #fff,
+        1px 1.5px 2px rgba(0,0,0,.65);
+}
+
+/* Ausklappbare Beschreibungskarte. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-card {
+    box-shadow:
+        1px 3px 8px rgba(0,0,0,.55);
+}
+
+/* END PPI TOWN SIGN SHADOW V4.3 */
+
 </style>
