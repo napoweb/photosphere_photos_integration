@@ -3432,7 +3432,7 @@
 
     // Erst nach vollstaendigem Ausblenden entfernen.
     if(trackFade&&Number.isFinite(prior?.fadeSince)&&
-       now-prior.fadeSince>=500){
+       now-prior.fadeSince>=750){
       ppiAnchorHide();
       prior=null;
     }

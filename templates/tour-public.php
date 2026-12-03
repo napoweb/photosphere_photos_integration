@@ -2534,14 +2534,14 @@
 #ppi-public-tour[data-highlight-style="town-sign"]
 #ppi-anchored-highlight {
   transition:
-    opacity 500ms ease-in-out,
-    visibility 0s linear 500ms;
+    opacity 750ms cubic-bezier(.42,0,.50,1),
+    visibility 0s linear 750ms;
 }
 
 #ppi-public-tour[data-highlight-style="town-sign"]
 #ppi-anchored-highlight[data-visible="true"] {
   transition:
-    opacity 450ms ease-in-out,
+    opacity 650ms cubic-bezier(.42,0,.50,1),
     visibility 0s;
 }
 
