@@ -727,8 +727,25 @@
       <h2>Darstellung der Tour konfigurieren</h2>
       <p class="ppi-step-help">Bestimme, wie Besucher deine Tour erleben. Die Einstellungen gelten für die öffentliche Tour und bleiben beim Bearbeiten erhalten.</p>
       <div class="ppi-design-name-row"><div class="ppi-design-field ppi-design-name"><label for="ppi-tour-name">Name der Tour</label><input id="ppi-tour-name" maxlength="100" placeholder="Zum Beispiel: Gartenrundgang" required><p>In der Tourenübersicht und optional auf der öffentlichen Startseite sichtbar.</p></div></div>
+      <!-- Internal start-panorama synchronization; selection lives in the graph. -->
+      <div hidden style="display:none!important">
+        <select id="ppi-design-start" aria-label="Startpanorama"></select>
+      </div>
       <div class="ppi-design-top">
-        <div class="ppi-design-mini"><label for="ppi-design-start">Startpanorama</label><div class="ppi-design-mini-image"><img id="ppi-design-start-preview" alt="Vorschau des ausgewählten Startpanoramas"></div><select id="ppi-design-start" aria-label="Startpanorama auswählen"></select></div>
+        <div class="ppi-design-mini">
+          <!-- PPI HIGHLIGHT DESIGN V1 -->
+          <label for="ppi-design-highlight-style">Highlight-Design</label>
+          <div class="ppi-design-mini-image" id="ppi-highlight-design-preview" data-highlight-style="glass" aria-hidden="true">
+            <div class="ppi-highlight-design-sample">
+              <span class="ppi-highlight-design-symbol">ⓘ</span><span>Highlight</span><span class="ppi-highlight-design-arrow">⌃</span>
+            </div>
+          </div>
+          <select id="ppi-design-highlight-style" aria-label="Highlight-Design auswählen">
+            <option value="glass">Transparent</option>
+            <option value="minimal">Minimalistisch</option>
+            <option value="card">Infokarte</option>
+          </select>
+        </div>
         <div class="ppi-design-mini ppi-design-watermark" aria-label="Wasserzeichen der Tour">
           <div class="ppi-design-watermark-heading">
             <label for="ppi-design-watermark-id" title="Nur vom Administrator für Touren freigegebene Wasserzeichen">Wasserzeichen <span class="ppi-design-info-mark" aria-label="Nur freigegebene Wasserzeichen" title="Nur vom Administrator freigegebene Wasserzeichen sind auswählbar">ⓘ</span></label>
@@ -6614,5 +6631,28 @@ label > input[type="checkbox"] {
 }
 
 /* END PPI HIGHLIGHT SIDEBAR OVERFLOW V2.2 */
+
+
+/* PPI HIGHLIGHT DESIGN V1 */
+#ppi-tours-app #ppi-highlight-design-preview {
+  background:linear-gradient(160deg,#9db9ca 0%,#819c9f 40%,#526850 41%,#727e59 100%)!important;
+  padding:6px;box-sizing:border-box;
+}
+#ppi-tours-app #ppi-highlight-design-preview .ppi-highlight-design-sample {
+  display:flex;align-items:center;justify-content:center;gap:6px;
+  max-width:100%;box-sizing:border-box;
+  padding:6px 10px;border:1px solid rgba(255,255,255,.28);
+  border-radius:20px;background:rgba(7,20,31,.65);color:#fff;
+  box-shadow:0 3px 14px rgba(0,0,0,.32);font:600 11px/1.3 system-ui,sans-serif;
+  white-space:nowrap;overflow:hidden;
+}
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="minimal"] .ppi-highlight-design-sample {
+  border:0;border-radius:4px;background:rgba(0,0,0,.72);padding:4px 8px;box-shadow:none;
+}
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="minimal"] .ppi-highlight-design-arrow {display:none}
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="card"] .ppi-highlight-design-sample {
+  border-radius:9px;border-left:3px solid #fff;background:rgba(7,20,31,.85);padding:9px 10px;
+}
+/* END PPI HIGHLIGHT DESIGN V1 */
 
 </style>

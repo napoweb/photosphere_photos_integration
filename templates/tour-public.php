@@ -2317,4 +2317,26 @@
 
 
 
+
+/* PPI HIGHLIGHT DESIGN V1 */
+#ppi-public-tour[data-highlight-style="minimal"] #ppi-public-highlight-info-button,
+#ppi-public-tour[data-highlight-style="minimal"] #ppi-public-highlight-info[data-has-description="false"] #ppi-public-highlight-info-button:disabled {
+  border:0!important;border-radius:4px;background:rgba(0,0,0,.72);
+  padding-inline:12px;box-shadow:none;backdrop-filter:none;
+}
+#ppi-public-tour[data-highlight-style="minimal"] #ppi-public-highlight-info-button:hover:not(:disabled) {background:rgba(0,0,0,.9)}
+#ppi-public-tour[data-highlight-style="minimal"] .ppi-highlight-info-arrow {display:none}
+#ppi-public-tour[data-highlight-style="minimal"] #ppi-public-highlight-info-card {
+  border:0;border-radius:6px;background:rgba(0,0,0,.83);backdrop-filter:none;box-shadow:none;
+}
+#ppi-public-tour[data-highlight-style="card"] #ppi-public-highlight-info-button,
+#ppi-public-tour[data-highlight-style="card"] #ppi-public-highlight-info[data-has-description="false"] #ppi-public-highlight-info-button:disabled {
+  border-radius:9px;border-left:3px solid #fff;background:rgba(7,20,31,.85);
+  padding-inline:16px;
+}
+#ppi-public-tour[data-highlight-style="card"] #ppi-public-highlight-info-card {
+  border-radius:9px;border-left:3px solid #fff;background:rgba(7,20,31,.90);
+}
+/* END PPI HIGHLIGHT DESIGN V1 */
+
 </style>

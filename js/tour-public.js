@@ -3333,7 +3333,11 @@
       const response=await fetch(api,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
       if(!response.ok)throw new Error('Tour ist nicht verfügbar (HTTP '+response.status+').');
       const data=await response.json();if(!data.success||!data.tour)throw new Error('Tour konnte nicht geladen werden.');
-      tour=data.tour;display=tour.display||{};byId('ppi-public-title').textContent=tour.name;
+      tour=data.tour;display=tour.display||{};
+      // PPI HIGHLIGHT DESIGN V1: presentation only.
+      root.dataset.highlightStyle=['glass','minimal','card'].includes(display.highlightStyle)
+        ? display.highlightStyle : 'glass';
+      byId('ppi-public-title').textContent=tour.name;
       applyTourWatermark(display);
       // Enabled in tour settings means available, not automatically expanded.
       setNavigationOpen(false);

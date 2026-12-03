@@ -2403,6 +2403,11 @@ final class TourController extends Controller {
                     // Legacy per-tour socialPreviewMode is superseded by global owner settings.
                     'showTitle' => filter_var($input['showTitle'] ?? true, FILTER_VALIDATE_BOOLEAN),
                     'showNavigation' => filter_var($input['showNavigation'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                    // PPI HIGHLIGHT DESIGN V1
+                    'highlightStyle' => in_array(
+                        $input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass'),
+                        ['glass', 'minimal', 'card'], true
+                    ) ? ($input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass')) : 'glass',
 
                     // PPI HIGHLIGHT VISIBILITY V1
                     'showHighlights' => filter_var(

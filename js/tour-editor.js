@@ -1152,6 +1152,7 @@
       svgPinColor:byId('ppi-design-pin-color').value,
       showTitle:byId('ppi-design-title').checked,
       showNavigation:byId('ppi-design-nav').checked,
+      highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showHighlights:byId('ppi-design-highlights').checked,
       showFullscreen:true,
       watermarkEnabled:byId('ppi-design-watermark-enabled').checked,
@@ -1520,13 +1521,17 @@
   }
   const sizeSteps=['xsmall','small','medium','large','xlarge'];
   const sizeNames=['Extra klein','Klein','Mittel','Groß','Extra groß'];
+  // PPI HIGHLIGHT DESIGN V1
+  function ppiNormalizeHighlightStyle(value){
+    return ['glass','minimal','card'].includes(value)?value:'glass';
+  }
+  function ppiRefreshHighlightStyle(){
+    byId('ppi-highlight-design-preview').dataset.highlightStyle=
+      ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value);
+  }
   function refreshDesignPreviews(){
     if(!active)return;
-    const id=Number(byId('ppi-design-start').value);
-    const img=byId('ppi-design-start-preview');
-    if(id && active.images.some(p=>Number(p.id)===id)){
-      img.hidden=false;img.src=previewUrl(id,460,260);
-    }else{img.removeAttribute('src');img.hidden=true;}
+    ppiRefreshHighlightStyle();
     const blueImg=byId('ppi-design-style-preview');
     if(!blueImg.getAttribute('src'))blueImg.src=window.OC?.filePath ? window.OC.filePath('photosphere_photos_integration','img','hotspot-guide-blue.png') : '/custom_apps/photosphere_photos_integration/img/hotspot-guide-blue.png';
     const style=byId('ppi-design-style').value;
@@ -1554,7 +1559,7 @@
     byId('ppi-design-size-label').textContent=sizeNames[n];
     root.querySelector('.ppi-design-hotspot-preview')?.style.setProperty('--ppi-mini-scale',String([.72,.8,1,1.2,1.28][n]));
   }
-  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
+  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,highlightStyle:'glass',showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
   function currentDesign(){return {...designDefault,...(active?.display||{})};}
   /* PPI START PANORAMA CARD PICKER V1 2026-11-24 */
   // One persisted property for both editing tabs; no separate data model.
@@ -2367,6 +2372,13 @@
     }
   );
 
+  byId('ppi-design-highlight-style').addEventListener('change',()=>{
+    if(!active)return;
+    const highlightStyle=ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value);
+    active.display={...currentDesign(),highlightStyle};
+    ppiRefreshHighlightStyle();
+    ppiTourAutoSchedule();
+  });
   function renderDesign(){
     const d=currentDesign();const select=byId('ppi-design-start');select.replaceChildren();
     for(const img of active.images){const opt=node('option',img.name);opt.value=String(img.id);select.append(opt);}
@@ -2379,6 +2391,7 @@
     byId('ppi-design-style').value=d.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(d.hotspotStyle)?d.hotspotStyle:'classic');
     byId('ppi-design-title').checked=Boolean(d.showTitle);
     byId('ppi-design-nav').checked=Boolean(d.showNavigation);
+    byId('ppi-design-highlight-style').value=ppiNormalizeHighlightStyle(d.highlightStyle);
     byId('ppi-design-highlights').checked=d.showHighlights!==false;
     byId('ppi-design-watermark-enabled').checked=Boolean(d.watermarkEnabled);
     byId('ppi-design-watermark-choice').hidden=!d.watermarkEnabled;
@@ -2558,6 +2571,7 @@
       const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
         introText:byId('ppi-design-intro').value.trim(),hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
         showNavigation:byId('ppi-design-nav').checked,
+      highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showHighlights:byId('ppi-design-highlights').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
       const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
