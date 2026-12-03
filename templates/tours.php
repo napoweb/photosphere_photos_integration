@@ -6573,4 +6573,46 @@ label > input[type="checkbox"] {
 /* END PPI HIGHLIGHT MANAGEMENT V2 */
 
 
+
+
+/* PPI HIGHLIGHT SIDEBAR OVERFLOW V2.2 */
+
+#ppi-tours-app #ppi-highlight-management-sidebar {
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+}
+
+#ppi-tours-app #ppi-highlight-panorama-list {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+
+    overflow-x:hidden;
+    overflow-y:auto;
+
+    padding:3px;
+}
+
+#ppi-tours-app #ppi-highlight-panorama-list
+.ppi-highlight-panorama-card {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    box-sizing:border-box;
+
+    margin:0;
+    flex-shrink:0;
+    height:auto;
+}
+
+#ppi-tours-app #ppi-highlight-panorama-list
+.ppi-highlight-panorama-card-text {
+    min-width:0;
+    overflow-wrap:anywhere;
+}
+
+/* END PPI HIGHLIGHT SIDEBAR OVERFLOW V2.2 */
+
 </style>
