@@ -1987,6 +1987,15 @@ final class TourController extends Controller {
                     $entry['startView'] = $startView;
                 }
 
+                // PPI HIGHLIGHT AUTOROTATION V1
+                $highlights = $this->normalizePanoramaHighlights(
+                    $item['highlights'] ?? []
+                );
+
+                if (!empty($highlights)) {
+                    $entry['highlights'] = $highlights;
+                }
+
                 $images[] = $entry;
             }
         }

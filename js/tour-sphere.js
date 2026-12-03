@@ -877,6 +877,20 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       redraw();
     },
     getZoomLimits(){return {min:MIN_FOV,max:MAX_FOV};},
+
+    getDeviceFovForSavedView(value){
+      if(!Number.isFinite(value))return START_FOV;
+
+      const mapped=mobileTouch
+        ? mapTourStartFov(
+            value,
+            desktopStartRange,
+            deviceStartRange
+          )
+        : value;
+
+      return cap(mapped,MIN_FOV,MAX_FOV);
+    },
     getDefaultFov(){return START_FOV;},
     adjustCamera(deltaYaw=0,deltaPitch=0,deltaFov=0){
       yaw+=Number.isFinite(deltaYaw)?deltaYaw:0;

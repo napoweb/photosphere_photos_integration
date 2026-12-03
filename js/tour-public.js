@@ -336,6 +336,15 @@
   let autoReady=false;
   let autoYawCarry=false;
 
+  // PPI HIGHLIGHT AUTOROTATION V1
+  let autoHighlightPlan=null;
+  let autoHighlightRun=null;
+
+  const highlightApproachSeconds=4;
+  const highlightHoldSeconds=3;
+  const highlightReleaseSeconds=4;
+  const highlightCircle=2*Math.PI;
+
   // PPI DYNAMIC SPEED V1
   let autoSpeedPhase=0;
   let autoSpeedOffset=0;
@@ -354,6 +363,8 @@
   }
 
   function stopAutoRotation(){
+    autoHighlightRun=null;
+
     if(autoTimer)clearTimeout(autoTimer);
     if(autoFrame)cancelAnimationFrame(autoFrame);
     autoTimer=0;
@@ -738,6 +749,329 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
+  /* PPI HIGHLIGHT AUTOROTATION V1 */
+
+  function highlightModulo(value){
+    return (
+      (value%highlightCircle)+highlightCircle
+    )%highlightCircle;
+  }
+
+  function highlightEase(value){
+    const t=cap(value,0,1);
+
+    return t*t*t*(t*(t*6-15)+10);
+  }
+
+  function highlightFovBetween(from,to,t){
+    if(t<=0)return from;
+    if(t>=1)return to;
+
+    const a=Math.log(
+      Math.tan(from*Math.PI/360)
+    );
+
+    const b=Math.log(
+      Math.tan(to*Math.PI/360)
+    );
+
+    return Math.atan(
+      Math.exp(a+(b-a)*t)
+    )*360/Math.PI;
+  }
+
+  function highlightSetCamera(yaw,pitch,fov){
+    const view=sphere.getView();
+
+    sphere.adjustCamera(
+      yaw-view.yaw,
+      pitch-view.pitch,
+      fov-view.fov
+    );
+  }
+
+  function getAutoHighlightPlan(){
+    if(autoHighlightPlan?.camera===sphere){
+      return autoHighlightPlan;
+    }
+
+    const image=tour?.images?.find(
+      item=>Number(item.id)===Number(current)
+    );
+
+    const items=Array.isArray(image?.highlights)
+      ? image.highlights.slice(0,20)
+      : [];
+
+    const view=sphere.getView();
+
+    const points=items
+      .filter(item=>
+        Number.isFinite(item?.yaw) &&
+        Number.isFinite(item?.pitch) &&
+        Number.isFinite(item?.fov) &&
+        Math.abs(item.yaw)<=Math.PI &&
+        Math.abs(item.pitch)<=1.54 &&
+        item.fov>0 &&
+        item.fov<180
+      )
+      .map(item=>({
+        pitch:item.pitch,
+
+        fov:sphere.getDeviceFovForSavedView(
+          item.fov
+        ),
+
+        nextYaw:view.yaw+highlightModulo(
+          item.yaw-view.yaw
+        )
+      }));
+
+    autoHighlightPlan={
+      camera:sphere,
+      points
+    };
+
+    return autoHighlightPlan;
+  }
+
+  function getNextAutoHighlight(view){
+    const plan=getAutoHighlightPlan();
+
+    let best=null;
+
+    for(const point of plan.points){
+
+      // After a manual forward movement, do not
+      // turn backwards towards a passed target.
+      if(point.nextYaw<view.yaw-1e-7){
+
+        point.nextYaw+=highlightCircle*Math.ceil(
+          (view.yaw-point.nextYaw)/highlightCircle
+        );
+      }
+
+      // Rebase after a manual backward movement.
+      if(point.nextYaw-view.yaw>highlightCircle+1e-7){
+
+        point.nextYaw-=highlightCircle*Math.floor(
+          (point.nextYaw-view.yaw)/highlightCircle
+        );
+      }
+
+      const distance=Math.max(
+        0,point.nextYaw-view.yaw
+      );
+
+      if(!best || distance<best.distance){
+        best={point,distance};
+      }
+    }
+
+    return best;
+  }
+
+  function beginAutoHighlight(view,yawRate,restore=null){
+    if(matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches)return false;
+
+    const next=getNextAutoHighlight(view);
+
+    if(!next)return false;
+
+    const lead=Math.max(
+      .5*Math.PI/180,
+      yawRate*highlightApproachSeconds/2
+    );
+
+    if(next.distance>lead)return false;
+
+    if(!Number.isFinite(autoBaseFov)){
+      autoBaseFov=view.fov;
+    }
+
+    const targetYaw=view.yaw+next.distance;
+
+    autoHighlightRun={
+      camera:sphere,
+      point:next.point,
+      phase:'approach',
+      elapsed:0,
+
+      start:{...view},
+
+      target:{
+        yaw:targetYaw,
+        pitch:next.point.pitch,
+        fov:next.point.fov
+      },
+
+      restore:restore || {
+        pitch:view.pitch,
+        fov:view.fov
+      },
+
+      // Monotone Hermite curve:
+      // enter with the current angular velocity,
+      // arrive at the target with zero velocity.
+      entryRate:Math.min(
+        Math.max(0,yawRate),
+        3*next.distance/highlightApproachSeconds
+      ),
+
+      releaseRate:0
+    };
+
+    return true;
+  }
+
+  function tickAutoHighlight(dt){
+    const state=autoHighlightRun;
+
+    if(!state)return false;
+
+    if(state.camera!==sphere ||
+       matchMedia(
+         '(prefers-reduced-motion: reduce)'
+       ).matches){
+
+      autoHighlightRun=null;
+      return false;
+    }
+
+    if(state.phase==='approach'){
+
+      state.elapsed+=dt;
+
+      const t=cap(
+        state.elapsed/highlightApproachSeconds,
+        0,1
+      );
+
+      const eased=highlightEase(t);
+
+      const distance=
+        state.target.yaw-state.start.yaw;
+
+      const yaw=t>=1
+        ? state.target.yaw
+        : state.start.yaw+
+          distance*(3*t*t-2*t*t*t)+
+          state.entryRate*highlightApproachSeconds*
+          (t*t*t-2*t*t+t);
+
+      const pitch=state.start.pitch+
+        (state.target.pitch-state.start.pitch)*eased;
+
+      const fov=highlightFovBetween(
+        state.start.fov,
+        state.target.fov,
+        eased
+      );
+
+      highlightSetCamera(yaw,pitch,fov);
+
+      if(t>=1){
+
+        // Schedule this point for its next revolution.
+        state.point.nextYaw=
+          state.target.yaw+highlightCircle;
+
+        state.phase='hold';
+        state.elapsed=0;
+      }
+
+      return true;
+    }
+
+    if(state.phase==='hold'){
+
+      highlightSetCamera(
+        state.target.yaw,
+        state.target.pitch,
+        state.target.fov
+      );
+
+      state.elapsed+=dt;
+
+      if(state.elapsed>=highlightHoldSeconds){
+
+        state.phase='release';
+        state.elapsed=0;
+        state.releaseRate=0;
+        state.releaseStart=sphere.getView();
+      }
+
+      return true;
+    }
+
+    if(state.phase==='release'){
+
+      const view=sphere.getView();
+
+      // Closely spaced highlights must not be skipped.
+      // Keep the original restoration view.
+      if(beginAutoHighlight(
+        view,
+        state.releaseRate,
+        state.restore
+      )){
+        return true;
+      }
+
+      state.elapsed+=dt;
+
+      const t=cap(
+        state.elapsed/highlightReleaseSeconds,
+        0,1
+      );
+
+      const eased=highlightEase(t);
+
+      const exitSpeed=cap(
+        autoSettings.speed+autoSpeedOffset,
+        .5,5
+      )*Math.PI/180;
+
+      const nextRate=exitSpeed*
+        (t*t*(3-2*t));
+
+      const deltaYaw=
+        (state.releaseRate+nextRate)/2*dt;
+
+      const pitch=state.releaseStart.pitch+
+        (state.restore.pitch-
+         state.releaseStart.pitch)*eased;
+
+      const fov=highlightFovBetween(
+        state.releaseStart.fov,
+        state.restore.fov,
+        eased
+      );
+
+      highlightSetCamera(
+        view.yaw+deltaYaw,
+        pitch,
+        fov
+      );
+
+      state.releaseRate=nextRate;
+
+      if(t>=1){
+        autoHighlightRun=null;
+        autoYawCarry=true;
+      }
+
+      return true;
+    }
+
+    autoHighlightRun=null;
+    return false;
+  }
+
+  /* END PPI HIGHLIGHT AUTOROTATION V1 */
+
   function autoRotationTick(time){
     autoFrame=0;
 
@@ -749,6 +1083,13 @@
       Math.min(.05,Math.max(0,(time-autoPreviousTime)/1000)):0;
 
     autoPreviousTime=time;
+
+    // Exclusive camera control during highlight focus.
+    // Normal pitch, zoom and speed cycles are paused.
+    if(autoHighlightRun && tickAutoHighlight(dt)){
+      autoFrame=requestAnimationFrame(autoRotationTick);
+      return;
+    }
 
     const progress=cap(
       (time-autoRampStart)/autoRampDuration,0,1
@@ -764,8 +1105,15 @@
     const currentSpeed=
       autoDynamicSpeed(dt,acceleration);
 
-    const deltaYaw=
-      currentSpeed*Math.PI/180*yawAcceleration*dt;
+    const yawRate=
+      currentSpeed*Math.PI/180*yawAcceleration;
+
+    if(beginAutoHighlight(view,yawRate)){
+      autoFrame=requestAnimationFrame(autoRotationTick);
+      return;
+    }
+
+    const deltaYaw=yawRate*dt;
 
     let deltaPitch=0;
     let deltaFov=0;
