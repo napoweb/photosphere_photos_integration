@@ -336,7 +336,7 @@
   let autoReady=false;
   let autoYawCarry=false;
 
-  // PPI HIGHLIGHT AUTOROTATION V3
+  // PPI HIGHLIGHT AUTOROTATION V4
   let autoHighlightPlan=null;
 
   const highlightCircle=2*Math.PI;
@@ -752,7 +752,7 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
-  /* PPI HIGHLIGHT AUTOROTATION V3 */
+  /* PPI HIGHLIGHT AUTOROTATION V4 */
 
   function highlightModulo(value){
     return (
@@ -816,6 +816,7 @@
     autoHighlightPlan={
       camera:sphere,
       points,
+      defaultFov:sphere.getDefaultFov(),
       base:null,
       strength:0
     };
@@ -836,9 +837,7 @@
     // Half a normal zoom cycle for each side.
     const cycleSeconds=autoSettings.zoomCycle/2;
 
-    const referenceFov=Number.isFinite(autoBaseFov)
-      ? autoBaseFov
-      : plan.base.fov;
+    const referenceFov=plan.defaultFov;
 
     const maxDifference=plan.points.reduce(
       (largest,point)=>Math.max(
@@ -1001,6 +1000,143 @@
     };
   }
 
+  function highlightReturnZoom(
+    plan,yaw,normalFov,strength=1
+  ){
+
+    if(!plan.points.length || strength<=0){
+      return normalFov;
+    }
+
+    const standard=plan.defaultFov;
+
+    const mix=(a,b,t)=>a+(b-a)*t;
+
+    let previous=null;
+    let following=null;
+
+    let behind=Infinity;
+    let ahead=Infinity;
+
+    for(const point of plan.points){
+
+      const d1=highlightModulo(yaw-point.yaw);
+      const d2=highlightModulo(point.yaw-yaw);
+
+      if(Math.min(d1,d2)<1e-9){
+        return mix(normalFov,point.fov,strength);
+      }
+
+      if(d1<behind){
+        behind=d1;
+        previous=point;
+      }
+
+      if(d2<ahead){
+        ahead=d2;
+        following=point;
+      }
+    }
+
+    const gap=behind+ahead;
+
+    if(!previous || !following || gap<=0){
+      return normalFov;
+    }
+
+    const speedRange=getAutoSpeedRange();
+
+    const maxSpeed=(
+      autoSettings.speedDynamic
+        ? speedRange.high
+        : speedRange.base
+    )*Math.PI/180;
+
+    // Required space for a smooth quintic
+    // transition at the configured zoom rate.
+    const requiredOut=
+      1.875*Math.abs(previous.fov-standard)/
+      autoZoomMaxRate*maxSpeed;
+
+    const requiredIn=
+      1.875*Math.abs(following.fov-standard)/
+      autoZoomMaxRate*maxSpeed;
+
+    let target=standard;
+
+    if(requiredOut+requiredIn>gap){
+
+      // Close highlights: avoid a forced,
+      // excessively fast return to standard zoom.
+      target=mix(
+        previous.fov,
+        following.fov,
+        highlightEase(behind/gap)
+      );
+
+    }else{
+
+      // Allocate enough space to both transitions.
+      const spare=Math.max(
+        0,gap-requiredOut-requiredIn
+      );
+
+      const availableOut=requiredOut+spare/2;
+      const availableIn=requiredIn+spare/2;
+
+      const preferred=highlightZoomBlendAngle(plan);
+
+      const outAngle=Math.min(
+        availableOut,
+        Math.max(preferred,requiredOut)
+      );
+
+      const inAngle=Math.min(
+        availableIn,
+        Math.max(preferred,requiredIn)
+      );
+
+      if(outAngle>0 && behind<outAngle){
+
+        target=mix(
+          previous.fov,
+          standard,
+          highlightEase(behind/outAngle)
+        );
+
+      }else if(inAngle>0 && ahead<inAngle){
+
+        target=mix(
+          standard,
+          following.fov,
+          highlightEase(1-ahead/inAngle)
+        );
+
+      }else{
+
+        // Reach the fixed standard first, then
+        // smoothly restore the normal zoom cycle.
+        const fadeAngle=15*Math.PI/180;
+
+        const clearance=Math.max(
+          0,
+          Math.min(
+            behind-outAngle,
+            ahead-inAngle
+          )
+        );
+
+        target=mix(
+          standard,
+          normalFov,
+          highlightEase(clearance/fadeAngle)
+        );
+      }
+    }
+
+    return mix(normalFov,target,strength);
+  }
+
   function applyAutoHighlightBlend(
     plan,actual,deltaYaw,deltaPitch,deltaFov,dt,
     acceleration
@@ -1044,17 +1180,16 @@
       highlightBlendAngle
     );
 
-    const zoomTarget=blendHighlightView(
-      plan.points,
+    const zoomTarget=highlightReturnZoom(
+      plan,
       nextYaw,
-      plan.base,
-      strength,
-      highlightZoomBlendAngle(plan)
+      plan.base.fov,
+      strength
     );
 
     const zoomStep=limitHighlightZoom(
       actual.fov,
-      zoomTarget.fov,
+      zoomTarget,
       dt,
       acceleration
     );
@@ -1068,7 +1203,7 @@
     );
   }
 
-  /* END PPI HIGHLIGHT AUTOROTATION V3 */
+  /* END PPI HIGHLIGHT AUTOROTATION V4 */
 
   function autoRotationTick(time){
     autoFrame=0;
@@ -1149,13 +1284,17 @@
 
       const limits=sphere.getZoomLimits();
 
+      const zoomReference=highlightPlan?.points.length
+        ? highlightPlan.defaultFov
+        : autoBaseFov;
+
       const near=cap(
-        autoBaseFov*(1-autoSettings.zoomIn/100),
+        zoomReference*(1-autoSettings.zoomIn/100),
         limits.min,limits.max
       );
 
       const far=cap(
-        autoBaseFov*(1+autoSettings.zoomOut/100),
+        zoomReference*(1+autoSettings.zoomOut/100),
         limits.min,limits.max
       );
 
@@ -1171,6 +1310,19 @@
       const maxStep=autoZoomMaxRate*dt*acceleration;
 
       deltaFov=cap(correction,-maxStep,maxStep);
+
+    }else if(highlightPlan?.points.length){
+
+      const correction=(
+        highlightPlan.defaultFov-view.fov
+      )*(1-Math.exp(-dt/1.5))*acceleration;
+
+      const maxStep=
+        autoZoomMaxRate*dt*acceleration;
+
+      deltaFov=cap(
+        correction,-maxStep,maxStep
+      );
     }
 
     applyAutoHighlightBlend(
