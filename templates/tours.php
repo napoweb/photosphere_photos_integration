@@ -691,7 +691,12 @@
              hidden
              aria-label="Highlights verwalten">
 
-      <h2>Highlights verwalten</h2>
+      <!-- PPI HIGHLIGHT AUTOSAVE STATUS V3.1 -->
+      <div id="ppi-highlight-autosave-heading"
+           class="ppi-tour-autosave-heading-row"
+           style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <h2>Highlights verwalten</h2>
+      </div>
 
       <p class="ppi-step-help"
          id="ppi-highlight-management-summary">

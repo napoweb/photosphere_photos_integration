@@ -1187,6 +1187,7 @@
     const id=ppiTourAutoId;
     ppiTourAutoBusy=true;
     try {
+      ppiTourAutoMessage('Speichere …');
       const result=await request(`${api}/${encodeURIComponent(id)}`,'POST',{
         name:values.name,images:JSON.stringify(values.images),
         links:JSON.stringify(values.links),display:JSON.stringify(values.display)
@@ -1463,11 +1464,27 @@
   // Test that the target is present and connected before moving the node.
   function ppiPlaceTourAutoStatus(step) {
     const status = ppiTourAutoStatus[0];
-    if (!status || !status.isConnected) return;
+    if (!status) return;
     const panel = byId('ppi-step-' + step);
     if (!panel || panel.hidden) return;
 
-    if (step === 'edit') {
+    /* PPI HIGHLIGHT AUTOSAVE STATUS V3.1 */
+
+    if (step === 'highlights') {
+
+      const row=byId(
+        'ppi-highlight-autosave-heading'
+      );
+
+      if(!row || !panel.contains(row))return;
+
+      if(status.parentElement!==row ||
+         status!==row.lastElementChild){
+
+        row.append(status);
+      }
+
+    } else if (step === 'edit') {
       const add = byId('ppi-tour-add');
       const row = add?.parentElement;
       if (!row || !panel.contains(row) || !row.querySelector('h2')) return;
@@ -1505,26 +1522,34 @@
   // The autosave node exists once. Move it to the panel that is ACTUALLY visible.
   // This also covers tab changes outside setSetupStep and delayed DOM updates.
   function ppiSyncTourAutoStatusToVisibleTab() {
-    if (!ppiTourAutoStatus[0]) return;
-    const design = byId('ppi-step-design');
-    const share = byId('ppi-step-share');
-    const edit = byId('ppi-step-edit');
-    if (!design || !share || !edit) return;
-    const highlights=byId('ppi-step-highlights');
 
-    const step =
-      highlights && !highlights.hidden ? 'highlights' :
-      !design.hidden ? 'design' :
-      !share.hidden ? 'share' :
-      !edit.hidden ? 'edit' :
-      null;
-    if (!step) return;
-    ppiPlaceTourAutoStatus(step);
+    if(!ppiTourAutoStatus[0])return;
+
+    for(const step of [
+      'highlights',
+      'design',
+      'share',
+      'edit'
+    ]){
+
+      const panel=byId('ppi-step-'+step);
+
+      if(panel && !panel.hidden){
+
+        ppiPlaceTourAutoStatus(step);
+
+        return;
+      }
+    }
   }
   // React to any source of panel visibility changes without observing DOM children:
   // moving the status itself cannot trigger a feedback loop.
-  const ppiTourStatusPanels = ['ppi-step-edit','ppi-step-highlights',
-     'ppi-step-design','ppi-step-share']
+  const ppiTourStatusPanels = [
+    'ppi-step-edit',
+    'ppi-step-highlights',
+    'ppi-step-design',
+    'ppi-step-share'
+  ]
     .map(byId).filter(Boolean);
   const ppiTourStatusVisibilityObserver = new MutationObserver(() => {
     ppiSyncTourAutoStatusToVisibleTab();
