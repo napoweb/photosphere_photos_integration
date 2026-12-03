@@ -2554,6 +2554,31 @@
 
 /* END PPI TOWN SIGN FADE V3.6 */
 
+/* PPI TOWN SIGN FADE TRACK V3.7 */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight[data-immediate="true"] {
+  transition:none!important;
+  opacity:0!important;
+  visibility:hidden!important;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight :is(
+  .ppi-anchor-dot,
+  .ppi-anchor-label,
+  .ppi-anchor-card,
+  .ppi-anchor-lines,
+  .ppi-anchor-lines path
+) {
+  transition:none!important;
+  animation:none!important;
+}
+
+/* END PPI TOWN SIGN FADE TRACK V3.7 */
+
+
+
 
 
 

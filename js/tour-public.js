@@ -3378,7 +3378,9 @@
     ppiAnchorState=null;
     ppiAnchorLastView=null;
     const n=ppiAnchorNodes();
-    if(!n||n.layer.dataset.visible!=='true')return;
+    const hard=display.highlightStyle==='town-sign';
+    if(!n||(!hard&&n.layer.dataset.visible!=='true'))return;
+    if(hard)n.layer.dataset.immediate='true';
     if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
     n.layer.dataset.visible='false';
     n.layer.inert=true;
@@ -3420,9 +3422,69 @@
       return;
     }
     const image=tour?.images?.find(item=>Number(item.id)===Number(current));
-    const prior=ppiAnchorState?.token===loaderToken?ppiAnchorState:null;
-    const chosen=ppiAnchorSelect(image?.highlights,view,prior?.index??-1,Boolean(prior?.open));
-    if(!chosen){if(ppiAnchorState)ppiAnchorHide();return;}
+    /* PPI TOWN SIGN FADE TRACK V3.7 */
+
+    const trackFade=display.highlightStyle==='town-sign';
+    const now=performance.now();
+
+    let prior=ppiAnchorState?.token===loaderToken
+      ? ppiAnchorState : null;
+
+    // Erst nach vollstaendigem Ausblenden entfernen.
+    if(trackFade&&Number.isFinite(prior?.fadeSince)&&
+       now-prior.fadeSince>=500){
+      ppiAnchorHide();
+      prior=null;
+    }
+
+    const wasFading=trackFade&&
+      Number.isFinite(prior?.fadeSince);
+
+    let chosen=ppiAnchorSelect(
+      image?.highlights,
+      view,
+      wasFading?-1:(prior?.index??-1),
+      !wasFading&&Boolean(prior?.open)
+    );
+
+    let fading=false;
+
+    if(trackFade&&prior&&
+       (!chosen||(wasFading&&chosen.index!==prior.index))){
+
+      const item=image?.highlights?.[prior.index];
+
+      // Auch ausserhalb des normalen Einblendwinkels
+      // die tatsaechliche Position weiter berechnen.
+      const point=ppiAnchorProject(item,view);
+
+      if(point&&!window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches){
+
+        if(!wasFading)prior.fadeSince=now;
+
+        chosen={item,index:prior.index,...point};
+        fading=true;
+
+      }else{
+        // Ausserhalb des Bildbereichs niemals
+        // eine eingefrorene Position anzeigen.
+        ppiAnchorHide();
+        prior=null;
+      }
+
+    }else if(trackFade&&prior){
+      // Bei erneuter Annaeherung weich einblenden.
+      delete prior.fadeSince;
+    }
+
+    if(!chosen){
+      if(ppiAnchorState)ppiAnchorHide();
+      return;
+    }
+
+    /* END PPI TOWN SIGN FADE TRACK V3.7 */
     const n=ppiAnchorNodes();
     if(!n)return;
     ppiAnchorBind(n);
@@ -3474,8 +3536,26 @@
     }
     if(layout.card){line(n.cardLine,layout.card);n.cardLine.removeAttribute('hidden');}
     else n.cardLine.setAttribute('hidden','');
-    n.layer.inert=false;n.layer.setAttribute('aria-hidden','false');
-    n.layer.dataset.visible='true';
+    if(trackFade&&n.layer.dataset.immediate==='true'){
+      // Versteckten Ausgangszustand sicherstellen.
+      void getComputedStyle(n.layer).opacity;
+      delete n.layer.dataset.immediate;
+    }
+
+    if(fading){
+      if(n.layer.contains(document.activeElement)){
+        surface.focus({preventScroll:true});
+      }
+
+      n.layer.inert=true;
+      n.layer.setAttribute('aria-hidden','true');
+      n.layer.dataset.visible='false';
+
+    }else{
+      n.layer.inert=false;
+      n.layer.setAttribute('aria-hidden','false');
+      n.layer.dataset.visible='true';
+    }
   }
   /* END PPI ANCHORED HIGHLIGHT V2 */
 
