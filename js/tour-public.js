@@ -3226,6 +3226,31 @@
            display.highlightStyle==='town-sign';
   }
 
+  /* PPI TOWN SIGN MOTION V3.1 */
+
+  function ppiTownSignCenter(x,w){
+    const limit=Math.min(80,w*.15);
+    const offset=w<600?22:34;
+
+    // Gegenlaeufige Bewegung relativ zur Bildschirmmitte.
+    const delta=(x-w/2)*-.45;
+
+    return w/2+offset+
+      Math.max(-limit,Math.min(limit,delta));
+  }
+
+  function ppiTownSignOpacity(distance){
+    const degrees=Math.abs(distance)*180/Math.PI;
+
+    // Volle Sichtbarkeit bis 12 Grad.
+    // Sanftes Ausblenden bis 25 Grad.
+    const t=Math.max(0,Math.min(1,(25-degrees)/13));
+
+    return t*t*(3-2*t);
+  }
+
+  /* END PPI TOWN SIGN MOTION V3.1 */
+
   function ppiTownSignPath(point,rect){
     const x=rect.x+rect.w/2;
     const y=rect.y+rect.h/2<point.y
@@ -3265,14 +3290,18 @@
     return {x,y,distance:Math.abs(d),score:Math.acos(Math.max(-1,Math.min(1,z)))};
   }
 
-  function ppiAnchorSelect(items,view,previous=-1,keepOpen=false){
+  function ppiAnchorSelect(items,view,previous=-1,keepOpen=false,townSign=false){
     if(!Array.isArray(items))return null;
     let best=null,prior=null;
     for(let index=0;index<Math.min(20,items.length);index++){
       const item=items[index];
       if(!Number.isFinite(item?.fov)||item.fov<=0||item.fov>=180)continue;
       const projected=ppiAnchorProject(item,view);
-      if(!projected||projected.distance>(index===previous?17:15)*Math.PI/180)continue;
+      const enter=townSign?20:15;
+      const exit=townSign?25:17;
+
+      if(!projected||
+         projected.distance>(index===previous?exit:enter)*Math.PI/180)continue;
       const candidate={item,index,...projected};
       if(index===previous)prior=candidate;
       if(!best||candidate.score<best.score-1e-8)best=candidate;
@@ -3291,12 +3320,12 @@
 
     // Die Tafel folgt der Kamera mit einer anderen
     // Verschiebung als der fest projizierte Anker.
-    const shift=townSign
-      ? clamp(34+(w/2-x)*.24,-64,80)
-      : 0;
+    const labelCenter=townSign
+      ? ppiTownSignCenter(x,w)
+      : x;
 
     const labelX=clamp(
-      x-lw/2+shift,left,right-lw
+      labelCenter-lw/2,left,right-lw
     );
 
     const above=y-stem-lh;
@@ -3392,12 +3421,27 @@
     }
     const image=tour?.images?.find(item=>Number(item.id)===Number(current));
     const prior=ppiAnchorState?.token===loaderToken?ppiAnchorState:null;
-    const chosen=ppiAnchorSelect(image?.highlights,view,prior?.index??-1,Boolean(prior?.open));
+    const townSign=display.highlightStyle==='town-sign';
+
+    const chosen=ppiAnchorSelect(
+      image?.highlights,
+      view,
+      prior?.index??-1,
+      Boolean(prior?.open),
+      townSign
+    );
     if(!chosen){if(ppiAnchorState)ppiAnchorHide();return;}
     const n=ppiAnchorNodes();
     if(!n)return;
     ppiAnchorBind(n);
     ppiAnchorLastView=view;
+
+    if(townSign){
+      n.layer.style.setProperty(
+        '--ppi-town-angle-opacity',
+        ppiTownSignOpacity(chosen.distance).toFixed(4)
+      );
+    }
     if(!prior||prior.index!==chosen.index){
       if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
       const name=typeof chosen.item.name==='string'&&chosen.item.name.trim()?chosen.item.name:'Highlight '+(chosen.index+1);
@@ -3418,8 +3462,6 @@
     const open=ppiAnchorState.open;
     const lw=n.label.offsetWidth,lh=n.label.offsetHeight;
     const cw=open?n.card.offsetWidth:0,ch=open?n.card.offsetHeight:0;
-    const townSign=display.highlightStyle==='town-sign';
-
     const layout=ppiAnchorLayout(
       chosen,view.width,view.height,
       lw,lh,cw,ch,top,bottom,townSign
