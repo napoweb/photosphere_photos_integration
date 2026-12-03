@@ -2534,8 +2534,8 @@
 #ppi-public-tour[data-highlight-style="town-sign"]
 #ppi-anchored-highlight {
   transition:
-    opacity 750ms cubic-bezier(.42,0,.50,1),
-    visibility 0s linear 750ms;
+    opacity 600ms cubic-bezier(.16,1,.30,1),
+    visibility 0s linear 600ms;
 }
 
 #ppi-public-tour[data-highlight-style="town-sign"]
