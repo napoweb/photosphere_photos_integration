@@ -1913,8 +1913,13 @@
 
     const tour=active;
 
+    // PPI HIGHLIGHT MANAGEMENT V2.1
+    // Only list panoramas containing highlights.
     const images=Array.isArray(tour.images)
-      ? tour.images
+      ? tour.images.filter(image=>
+          Array.isArray(image.highlights) &&
+          image.highlights.length>0
+        )
       : [];
 
     const tourId=String(tour.id);
@@ -2099,7 +2104,7 @@
 
     heading.textContent=selected
       ? selected.name||'Panorama'
-      : 'Keine Panoramen';
+      : 'Keine Highlights vorhanden';
 
     heading.style.overflowWrap='anywhere';
     heading.style.margin='0 0 8px';
@@ -2113,7 +2118,7 @@
     const hint=document.createElement('p');
 
     hint.textContent=!selected
-      ? 'Füge zuerst Panoramen zur Tour hinzu.'
+      ? 'Setze zuerst Highlights unter Tour bearbeiten.'
       : count(selected)
         ? 'Individuelle Informationstexte bearbeiten.'
         : 'Dieses Panorama enthält noch keine Highlights.';
