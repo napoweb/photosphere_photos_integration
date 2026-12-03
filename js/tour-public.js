@@ -1442,7 +1442,7 @@
 
       // Start exactly at the vertical reference.
       // Smoothly approach the configured limits.
-      const wave=Math.sin(phase);
+      const wave=-Math.sin(phase);
       const smoothWave=wave*Math.abs(wave);
 
       const target=cap(
