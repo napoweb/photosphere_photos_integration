@@ -3263,7 +3263,7 @@
 
   let ppiAnchorFailedToken=null;
 
-  function ppiAnchorProject(point,view){
+  function ppiAnchorProject(point,view,overscan=0){
     if(![point?.yaw,point?.pitch,view?.yaw,view?.pitch,view?.fov,view?.width,view?.height].every(Number.isFinite) ||
        Math.abs(point.yaw)>Math.PI || Math.abs(point.pitch)>1.54 ||
        view.fov<=0 || view.fov>=180 || view.width<=0 || view.height<=0)return null;
@@ -3275,7 +3275,7 @@
     const tan=Math.tan(view.fov*Math.PI/360);
     const x=view.width/2*(1+c*Math.sin(d)/(z*tan));
     const y=view.height/2*(1-(s*cp-c*sp*Math.cos(d))/(z*tan)*view.width/view.height);
-    if(!Number.isFinite(x)||!Number.isFinite(y)||x<6||y<6||x>view.width-6||y>view.height-6)return null;
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<6-overscan||y<6-overscan||x>view.width-6+overscan||y>view.height-6+overscan)return null;
     return {x,y,distance:Math.abs(d),score:Math.acos(Math.max(-1,Math.min(1,z)))};
   }
 
@@ -3366,16 +3366,50 @@
 
   /* PPI MULTI ANCHOR V4.1 */
 
-  function ppiAnchorPhase(state,point,now,reduced=false){
+  function ppiAnchorPhase(
+    state,point,now,reduced=false,view=null
+  ){
+
+    /* PPI MULTI ANCHOR FADE V4.2 */
 
     if(!point)return 'hide';
 
     const active=state &&
       !Number.isFinite(state.fadeSince);
 
-    const limit=(active?17:15)*Math.PI/180;
+    // Einblenden 13 Grad.
+    // Ausblenden 15 Grad.
 
-    if(point.distance<=limit)return 'show';
+    const limit=(active?15:13)*Math.PI/180;
+
+    let inside=true;
+
+    if(view){
+
+      const short=Math.min(
+        view.width,view.height
+      );
+
+      // Rechtzeitig vor dem Bildrand ausblenden.
+      // Zusaetzliche Hysterese beim Wiedereinblenden.
+
+      const margin=Math.min(
+        short*.2,
+        Math.min(
+          64,Math.max(12,short*.08)
+        )+(active?0:8)
+      );
+
+      inside=
+        point.x>=margin &&
+        point.y>=margin &&
+        point.x<=view.width-margin &&
+        point.y<=view.height-margin;
+    }
+
+    if(inside&&point.distance<=limit){
+      return 'show';
+    }
 
     if(!state||reduced)return 'hide';
 
@@ -3777,12 +3811,22 @@
       const valid=Number.isFinite(item?.fov) &&
         item.fov>0 && item.fov<180;
 
+      const overscan=state
+        ? Math.min(
+            128,
+            Math.max(
+              48,
+              Math.min(view.width,view.height)*.2
+            )
+          )
+        : 0;
+
       const point=valid
-        ? ppiAnchorProject(item,view)
+        ? ppiAnchorProject(item,view,overscan)
         : null;
 
       const phase=ppiAnchorPhase(
-        state,point,now,reduced
+        state,point,now,reduced,view
       );
 
       if(phase==='hide'){

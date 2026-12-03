@@ -2600,4 +2600,60 @@
 
 
 
+
+
+/* PPI MULTI ANCHOR FADE V4.2 */
+
+
+
+#ppi-public-tour:is(
+  [data-highlight-style="anchored"],
+  [data-highlight-style="town-sign"]
+)
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-visible="false"] {
+
+  opacity:0;
+  visibility:hidden;
+
+  transition:
+    opacity 600ms cubic-bezier(.16,1,.30,1),
+    visibility 0s linear 600ms;
+}
+
+#ppi-public-tour:is(
+  [data-highlight-style="anchored"],
+  [data-highlight-style="town-sign"]
+)
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-visible="true"] {
+
+  opacity:1;
+  visibility:visible;
+
+  transition:
+    opacity 650ms cubic-bezier(.42,0,.50,1),
+    visibility 0s;
+}
+
+/* Neuer Zustand und Panoramawechsel ohne
+   versehentliche Animation initialisieren. */
+
+#ppi-public-tour
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-immediate="true"] {
+
+  opacity:0!important;
+  visibility:hidden!important;
+  transition:none!important;
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+  #ppi-public-tour
+  :is(#ppi-anchored-highlight,.ppi-anchored-highlight) {
+
+    transition:none!important;
+  }
+}
+
+/* END PPI MULTI ANCHOR FADE V4.2 */
+
 </style>
