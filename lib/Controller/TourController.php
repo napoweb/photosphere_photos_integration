@@ -1993,15 +1993,9 @@ final class TourController extends Controller {
                 );
 
                 if (!empty($highlights)) {
-                    // Descriptions remain editor-only
-                    // until the public information UI is implemented.
-                    $entry['highlights'] = array_map(
-                        static function (array $highlight): array {
-                            unset($highlight['description']);
-                            return $highlight;
-                        },
-                        $highlights
-                    );
+                    // PPI PUBLIC HIGHLIGHT INFO V1
+                    // Validated metadata, authorized panorama only.
+                    $entry['highlights'] = $highlights;
                 }
 
                 $images[] = $entry;

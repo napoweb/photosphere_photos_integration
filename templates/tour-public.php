@@ -77,6 +77,66 @@
       hidden>☰</button>
     <div id="ppi-public-message" role="status">Tour wird geladen …</div>
     <div class="ppi-public-overlay ppi-public-bottom" id="ppi-public-bottom">
+
+      <!-- PPI PUBLIC HIGHLIGHT INFO V1 -->
+      <div id="ppi-public-highlight-info"
+           data-visible="false"
+           aria-hidden="true"
+           inert>
+
+        <section id="ppi-public-highlight-info-card"
+                 aria-labelledby="ppi-public-highlight-info-title"
+                 hidden>
+
+          <div class="ppi-highlight-info-heading">
+            <strong id="ppi-public-highlight-info-title"></strong>
+
+            <button type="button"
+                    id="ppi-public-highlight-info-close"
+                    title="Information schließen"
+                    aria-label="Information schließen">×</button>
+          </div>
+
+          <div id="ppi-public-highlight-info-text"
+               tabindex="0"></div>
+        </section>
+
+        <button type="button"
+                id="ppi-public-highlight-info-button"
+                aria-expanded="false"
+                aria-controls="ppi-public-highlight-info-card">
+
+          <svg width="20" height="20"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="1.7"
+               stroke-linecap="round"
+               aria-hidden="true">
+            <circle cx="12" cy="12" r="9"/>
+            <path d="M12 11v6"/>
+            <circle cx="12" cy="7.5" r=".7"
+                    fill="currentColor"/>
+          </svg>
+
+          <span id="ppi-public-highlight-info-name"></span>
+
+          <svg class="ppi-highlight-info-arrow"
+               width="14" height="14"
+               viewBox="0 0 24 24"
+               fill="none"
+               stroke="currentColor"
+               stroke-width="2"
+               stroke-linecap="round"
+               stroke-linejoin="round"
+               aria-hidden="true">
+            <path d="m6 15 6-6 6 6"/>
+          </svg>
+
+        </button>
+      </div>
+      <!-- END PPI PUBLIC HIGHLIGHT INFO V1 -->
+
       <nav id="ppi-public-nav" aria-label="Panoramen dieser Tour" hidden></nav>
     </div>
     <aside id="ppi-public-guide" hidden>Maus / Finger: Panorama drehen · Pfeiltasten: drehen · Strg + ↑/↓: Zoom · Vollbild: ⛶</aside>
@@ -2045,5 +2105,189 @@
 #ppi-public-tour #ppi-public-nav[hidden] {
     display: none !important;
 }
+
+
+
+/* PPI PUBLIC HIGHLIGHT INFO V1 */
+
+#ppi-public-tour #ppi-public-highlight-info {
+    position:absolute;
+    left:50%;
+    bottom:100%;
+    transform:translate(-50%,7px);
+
+    display:flex;
+    flex-direction:column;
+    align-items:center;
+    gap:8px;
+
+    width:max-content;
+    max-width:min(420px,calc(100vw - 32px));
+
+    box-sizing:border-box;
+
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+
+    transition:
+        opacity .25s ease,
+        transform .25s ease,
+        visibility 0s linear .25s;
+}
+
+#ppi-public-tour #ppi-public-highlight-info[data-visible="true"] {
+    opacity:1;
+    visibility:visible;
+    pointer-events:auto;
+
+    transform:translate(-50%,0);
+
+    transition:
+        opacity .25s ease,
+        transform .25s ease,
+        visibility 0s;
+}
+
+#ppi-public-tour #ppi-public-highlight-info-button {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    gap:9px;
+
+    min-height:40px;
+    max-width:100%;
+    padding:8px 15px;
+
+    border:1px solid rgba(255,255,255,.28);
+    border-radius:20px;
+
+    background:rgba(7,20,31,.65);
+    color:#fff;
+
+    font:600 14px/1.3 system-ui,sans-serif;
+
+    box-shadow:0 3px 14px rgba(0,0,0,.32);
+    backdrop-filter:blur(9px);
+
+    cursor:pointer;
+}
+
+#ppi-public-tour #ppi-public-highlight-info-button:hover,
+#ppi-public-tour #ppi-public-highlight-info-button:focus-visible {
+    background:rgba(25,40,52,.85);
+    border-color:rgba(255,255,255,.65);
+}
+
+#ppi-public-tour #ppi-public-highlight-info-name {
+    min-width:0;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    white-space:nowrap;
+}
+
+#ppi-public-tour #ppi-public-highlight-info-button svg {
+    flex-shrink:0;
+}
+
+#ppi-public-tour #ppi-public-highlight-info-button[aria-expanded="true"]
+.ppi-highlight-info-arrow {
+    transform:rotate(180deg);
+}
+
+#ppi-public-tour #ppi-public-highlight-info-card {
+    display:block;
+
+    width:min(380px,calc(100vw - 32px));
+
+    padding:12px 15px;
+    box-sizing:border-box;
+
+    border:1px solid rgba(255,255,255,.25);
+    border-radius:13px;
+
+    color:#fff;
+    background:rgba(7,20,31,.80);
+
+    box-shadow:0 4px 20px rgba(0,0,0,.40);
+    backdrop-filter:blur(12px);
+}
+
+#ppi-public-tour #ppi-public-highlight-info-card[hidden] {
+    display:none!important;
+}
+
+#ppi-public-tour .ppi-highlight-info-heading {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+
+    gap:10px;
+
+    padding-bottom:7px;
+    margin-bottom:8px;
+
+    border-bottom:1px solid rgba(255,255,255,.18);
+}
+
+#ppi-public-tour #ppi-public-highlight-info-title {
+    font-size:15px;
+    overflow-wrap:anywhere;
+}
+
+#ppi-public-tour #ppi-public-highlight-info-close {
+    flex-shrink:0;
+
+    width:30px;
+    min-width:30px;
+    height:30px;
+    min-height:30px;
+
+    padding:0;
+    border:0;
+    border-radius:7px;
+
+    background:transparent;
+    color:#fff;
+
+    font-size:23px;
+    cursor:pointer;
+}
+
+#ppi-public-tour #ppi-public-highlight-info-close:hover {
+    background:rgba(255,255,255,.15);
+}
+
+#ppi-public-tour #ppi-public-highlight-info-text {
+    font:400 14px/1.5 system-ui,sans-serif;
+
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+
+    max-height:min(32dvh,260px);
+    overflow-y:auto;
+
+    overscroll-behavior:contain;
+    touch-action:pan-y;
+}
+
+@media (pointer:coarse) {
+
+    #ppi-public-tour #ppi-public-highlight-info-button {
+        min-height:44px;
+        font-size:13px;
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    #ppi-public-tour #ppi-public-highlight-info {
+        transition:none!important;
+    }
+}
+
+/* END PPI PUBLIC HIGHLIGHT INFO V1 */
+
 
 </style>

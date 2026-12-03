@@ -369,7 +369,233 @@
     if(activeSwitch)activeSwitch.checked=autoEnabled;
   }
 
+
+  /* PPI PUBLIC HIGHLIGHT INFO V1 */
+
+  let ppiInfoKey=null;
+  let ppiInfoIndex=-1;
+  let ppiInfoLastTime=-Infinity;
+
+  function ppiSelectHighlightInformation(
+    items,view,previous=-1
+  ){
+
+    if(!Array.isArray(items) ||
+       !Number.isFinite(view?.yaw) ||
+       !Number.isFinite(view?.pitch))return null;
+
+    let best=null;
+
+    for(
+      let index=0;
+      index<Math.min(items.length,20);
+      index++
+    ){
+
+      const item=items[index];
+
+      if(!Number.isFinite(item?.yaw) ||
+         !Number.isFinite(item?.pitch) ||
+         !Number.isFinite(item?.fov) ||
+         Math.abs(item.yaw)>Math.PI ||
+         Math.abs(item.pitch)>1.54 ||
+         item.fov<=0 ||
+         item.fov>=180)continue;
+
+      const distance=Math.abs(
+        Math.atan2(
+          Math.sin(item.yaw-view.yaw),
+          Math.cos(item.yaw-view.yaw)
+        )
+      );
+
+      const pitchDistance=
+        Math.abs(item.pitch-view.pitch);
+
+      if(!best ||
+         distance<best.distance-1e-8 ||
+         (
+           Math.abs(distance-best.distance)<=1e-8 &&
+           pitchDistance<best.pitchDistance
+         )){
+
+        best={
+          item,index,distance,pitchDistance
+        };
+      }
+    }
+
+    if(!best ||
+       best.distance>
+         (best.index===previous?17:15)*Math.PI/180 ||
+       typeof best.item.description!=='string' ||
+       !best.item.description.trim()){
+
+      return null;
+    }
+
+    return best;
+  }
+
+  function ppiHighlightInfoSetOpen(open){
+
+    const button=byId('ppi-public-highlight-info-button');
+    const card=byId('ppi-public-highlight-info-card');
+
+    if(!button || !card)return;
+
+    card.hidden=!open;
+
+    button.setAttribute(
+      'aria-expanded',String(Boolean(open))
+    );
+  }
+
+  function ppiHighlightInfoHide(){
+
+    const panel=byId('ppi-public-highlight-info');
+
+    ppiInfoKey=null;
+    ppiInfoIndex=-1;
+
+    if(!panel ||
+       panel.dataset.visible!=='true')return;
+
+    if(panel.contains(document.activeElement)){
+
+      surface.focus({
+        preventScroll:true
+      });
+    }
+
+    panel.dataset.visible='false';
+    panel.inert=true;
+    panel.setAttribute('aria-hidden','true');
+  }
+
+  function ppiHighlightInfoBind(panel){
+
+    if(panel.dataset.initialized==='true')return;
+
+    panel.dataset.initialized='true';
+
+    const button=byId('ppi-public-highlight-info-button');
+    const close=byId('ppi-public-highlight-info-close');
+
+    button.addEventListener('click',()=>{
+
+      const open=
+        button.getAttribute('aria-expanded')!=='true';
+
+      ppiHighlightInfoSetOpen(open);
+    });
+
+    close.addEventListener('click',()=>{
+
+      ppiHighlightInfoSetOpen(false);
+
+      button.focus({
+        preventScroll:true
+      });
+    });
+
+    panel.addEventListener('keydown',event=>{
+
+      if(event.key!=='Escape')return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      ppiHighlightInfoSetOpen(false);
+
+      button.focus({
+        preventScroll:true
+      });
+    });
+  }
+
+  function ppiHighlightInfoUpdate(time,plan){
+
+    if(!plan?.points.length ||
+       !sphere ||
+       !autoEnabled ||
+       !autoReady ||
+       document.hidden ||
+       startZoom){
+
+      ppiHighlightInfoHide();
+      return;
+    }
+
+    // UI updates at most every 80 ms.
+    // No additional camera animation loop.
+
+    if(time-ppiInfoLastTime<80)return;
+
+    ppiInfoLastTime=time;
+
+    const image=tour?.images?.find(
+      item=>Number(item.id)===Number(current)
+    );
+
+    const selected=ppiSelectHighlightInformation(
+      image?.highlights,
+      sphere.getView(),
+      ppiInfoIndex
+    );
+
+    if(!selected){
+
+      ppiHighlightInfoHide();
+      return;
+    }
+
+    const panel=byId('ppi-public-highlight-info');
+
+    if(!panel)return;
+
+    const key=loaderToken+':'+selected.index;
+
+    if(ppiInfoKey===key)return;
+
+    ppiHighlightInfoBind(panel);
+
+    ppiInfoKey=key;
+    ppiInfoIndex=selected.index;
+
+    const item=selected.item;
+
+    const name=typeof item.name==='string' &&
+               item.name.trim()
+      ? item.name
+      : 'Highlight '+(selected.index+1);
+
+    // All user-provided strings are plain text.
+    // Never use innerHTML for descriptions or names.
+
+    byId('ppi-public-highlight-info-name')
+      .textContent=name;
+
+    byId('ppi-public-highlight-info-title')
+      .textContent=name;
+
+    byId('ppi-public-highlight-info-text')
+      .textContent=item.description;
+
+    ppiHighlightInfoSetOpen(false);
+
+    panel.inert=false;
+    panel.setAttribute('aria-hidden','false');
+
+    panel.dataset.visible='true';
+  }
+
+  /* END PPI PUBLIC HIGHLIGHT INFO V1 */
+
   function stopAutoRotation(){
+
+    ppiHighlightInfoHide();
+    ppiInfoLastTime=-Infinity;
     autoHighlightPlan=null;
 
     if(autoTimer)clearTimeout(autoTimer);
@@ -1520,6 +1746,9 @@
       acceleration
     );
 
+    // Observe the completed camera movement.
+    ppiHighlightInfoUpdate(time,highlightPlan);
+
     autoFrame=requestAnimationFrame(autoRotationTick);
   }
 
@@ -2394,6 +2623,7 @@
   };
   const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   function onKeyDown(e){
+    if(e.target?.closest?.('#ppi-public-highlight-info'))return;
     if(autoSettingsPanel?.contains(e.target))return;
     if(e.target===autoButton || e.target===autoMobileButton)return;
     if(!keys.has(e.key)||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
@@ -2404,6 +2634,7 @@
     if(!movementFrame)movementFrame=requestAnimationFrame(tick);
   }
   function onKeyUp(e){
+    if(e.target?.closest?.('#ppi-public-highlight-info'))return;
     if(!keys.has(e.key))return;
     pressed.delete(e.key);
     zoomPressed.delete(e.key);
