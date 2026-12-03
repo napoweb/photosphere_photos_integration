@@ -919,9 +919,6 @@
             <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
               <button type="button"
                       id="ppi-preview-highlight-cancel">Abbrechen</button>
-              <button type="button"
-                      id="ppi-preview-highlight-save"
-                      class="primary">Highlight speichern</button>
             </div>
           </div>
 
