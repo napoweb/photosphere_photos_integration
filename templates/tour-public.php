@@ -2529,57 +2529,5 @@
 
 /* END PPI TOWN SIGN HIGHLIGHT V3 */
 
-/* PPI TOWN SIGN MOTION V3.1 */
-
-/* Ausblendanimation */
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight {
-  transition:
-    opacity 800ms ease-out,
-    visibility 0s linear 800ms;
-}
-
-/* Einblendanimation */
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight[data-visible="true"] {
-  transition:
-    opacity 600ms ease-in-out,
-    visibility 0s;
-}
-
-/* Zusaetzliche winkelabhaengige Transparenz.
-   Keine zeitverzoegerte Positionsanimation. */
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-lines,
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-dot,
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label,
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-card {
-  opacity:var(--ppi-town-angle-opacity,1);
-}
-
-#ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label:disabled {
-  opacity:var(--ppi-town-angle-opacity,1)!important;
-}
-
-@media(prefers-reduced-motion:reduce) {
-  #ppi-public-tour[data-highlight-style="town-sign"]
-  #ppi-anchored-highlight {
-    transition:none!important;
-  }
-}
-
-/* END PPI TOWN SIGN MOTION V3.1 */
-
-
 
 </style>
