@@ -339,7 +339,7 @@
   let autoReady=false;
   let autoYawCarry=false;
 
-  // PPI HIGHLIGHT AUTOROTATION V6
+  // PPI HIGHLIGHT AUTOROTATION V7
   let autoHighlightPlan=null;
 
   const highlightCircle=2*Math.PI;
@@ -756,7 +756,7 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
-  /* PPI HIGHLIGHT AUTOROTATION V6 */
+  /* PPI HIGHLIGHT AUTOROTATION V7 */
 
   function highlightModulo(value){
     return (
@@ -820,45 +820,6 @@
     };
 
     return autoHighlightPlan;
-  }
-
-  function highlightZoomBlendAngle(plan){
-
-    const speedRange=getAutoSpeedRange();
-
-    const maxSpeed=autoSettings.speedDynamic
-      ? speedRange.high
-      : speedRange.base;
-
-    const radiansPerSecond=maxSpeed*Math.PI/180;
-
-    // Half a normal zoom cycle for each side.
-    const cycleSeconds=autoSettings.zoomCycle/2;
-
-    const referenceFov=plan.defaultFov;
-
-    const maxDifference=plan.points.reduce(
-      (largest,point)=>Math.max(
-        largest,
-        Math.abs(point.fov-referenceFov)
-      ),
-      0
-    );
-
-    // Allow extra time for large zoom differences.
-    const movementSeconds=
-      1.5*maxDifference/autoZoomMaxRate;
-
-    const transitionSeconds=Math.max(
-      cycleSeconds,
-      movementSeconds
-    );
-
-    return cap(
-      radiansPerSecond*transitionSeconds,
-      highlightBlendAngle,
-      Math.PI
-    );
   }
 
   function limitHighlightZoom(
@@ -925,29 +886,115 @@
     return (t-ramp/2)/(1-ramp);
   }
 
-  function highlightMixView(a,b,t){
+  // Plan pitch and zoom independently.
+  // Both axes retain the smooth V6 easing curve.
 
-    return {
-      pitch:a.pitch+(b.pitch-a.pitch)*t,
-      fov:a.fov+(b.fov-a.fov)*t
-    };
-  }
+  function highlightAxisTarget(
+    a,b,standard,normal,
+    behind,ahead,rate,speed,
+    preferredOut,preferredIn
+  ){
 
-  function highlightTravelSeconds(a,b){
+    const gap=behind+ahead;
 
-    const zoomSeconds=
-      Math.abs(b.fov-a.fov)/
-      autoZoomMaxRate;
+    const mix=(x,y,t)=>x+(y-x)*t;
 
-    const pitchSeconds=
-      Math.abs(b.pitch-a.pitch)/
-      highlightPitchMaxRate;
+    // Maximum reachable movement at the
+    // configured speed and easing curve.
+    const budget=
+      gap/speed*rate/(4/3);
 
-    // Both camera axes use the same progress.
-    // Peak slope of highlightZoomEase is 4/3.
-    return 4/3*Math.max(
-      zoomSeconds,
-      pitchSeconds
+    if(budget<Math.abs(a-b)){
+
+      // Close highlights: direct transition.
+      return mix(
+        a,b,
+        highlightZoomEase(behind/gap)
+      );
+    }
+
+    // Return towards standard as far as
+    // the available time permits.
+    const returnValue=cap(
+      standard,
+      (a+b-budget)/2,
+      (a+b+budget)/2
+    );
+
+    const requiredOut=
+      (4/3)*Math.abs(a-returnValue)/
+      rate*speed;
+
+    const requiredIn=
+      (4/3)*Math.abs(b-returnValue)/
+      rate*speed;
+
+    const spare=Math.max(
+      0,gap-requiredOut-requiredIn
+    );
+
+    const extraOut=Math.max(
+      0,preferredOut-requiredOut
+    );
+
+    const extraIn=Math.max(
+      0,preferredIn-requiredIn
+    );
+
+    const extra=extraOut+extraIn;
+
+    const fraction=extra>0
+      ? Math.min(1,spare/extra)
+      : 0;
+
+    const outAngle=
+      requiredOut+extraOut*fraction;
+
+    const inAngle=
+      requiredIn+extraIn*fraction;
+
+    if(outAngle>0 && behind<outAngle){
+
+      return mix(
+        a,
+        returnValue,
+        highlightZoomEase(
+          behind/outAngle
+        )
+      );
+    }
+
+    if(inAngle>0 && ahead<inAngle){
+
+      return mix(
+        returnValue,
+        b,
+        highlightZoomEase(
+          1-ahead/inAngle
+        )
+      );
+    }
+
+    if(Math.abs(returnValue-standard)>1e-7){
+      return returnValue;
+    }
+
+    // Restore the normal autorotation cycle
+    // after reaching the standard view.
+    const clearance=Math.max(
+      0,
+      Math.min(
+        behind-outAngle,
+        ahead-inAngle
+      )-5*Math.PI/180
+    );
+
+    return mix(
+      standard,
+      normal,
+      highlightEase(
+        clearance/(20*Math.PI/180)
+      )
     );
   }
 
@@ -959,33 +1006,32 @@
       return {...normal};
     }
 
-    const standard={
-      fov:plan.defaultFov,
-
-      pitch:
-        autoSettings.pitchEnabled!==false &&
-        autoSettings.mode==='free'
-          ? normal.pitch
-          : standardPitch
-    };
-
     let previous=null;
     let following=null;
 
     let behind=Infinity;
     let ahead=Infinity;
 
-    // Circular search, also across the 360-degree seam.
+    const mix=(a,b,t)=>a+(b-a)*t;
+
+    const blend=target=>({
+      pitch:mix(
+        normal.pitch,target.pitch,strength
+      ),
+      fov:mix(
+        normal.fov,target.fov,strength
+      )
+    });
+
+    // Find the surrounding highlights.
+    // Circular search across the panorama seam.
     for(const point of plan.points){
 
       const d1=highlightModulo(yaw-point.yaw);
       const d2=highlightModulo(point.yaw-yaw);
 
       if(Math.min(d1,d2)<1e-9){
-
-        return highlightMixView(
-          normal,point,strength
-        );
+        return blend(point);
       }
 
       if(d1<behind){
@@ -1005,211 +1051,85 @@
       return {...normal};
     }
 
-    const speedRange=getAutoSpeedRange();
+    const range=getAutoSpeedRange();
 
-    const maxSpeed=(
+    const speed=(
       autoSettings.speedDynamic
-        ? speedRange.high
-        : speedRange.base
+        ? range.high
+        : range.base
     )*Math.PI/180;
 
-    if(!Number.isFinite(maxSpeed) ||
-       maxSpeed<=0){
+    if(!Number.isFinite(speed) || speed<=0){
       return {...normal};
     }
 
-    const availableSeconds=gap/maxSpeed;
+    const pitchStandard=
+      autoSettings.pitchEnabled!==false &&
+      autoSettings.mode==='free'
+        ? normal.pitch
+        : standardPitch;
 
-    let returnView={...standard};
+    // Earlier vertical camera movement.
+    const pitchAngle=Math.min(
+      Math.PI,
+      Math.max(
+        highlightBlendAngle,
 
-    const single=previous===following;
-
-    // Extremely close highlights:
-    // a direct connection may already require
-    // more time than is available.
-    if(!single &&
-       highlightTravelSeconds(
-         previous,following
-       )>availableSeconds){
-
-      const direct=highlightMixView(
-        previous,
-        following,
-        highlightZoomEase(behind/gap)
-      );
-
-      return highlightMixView(
-        normal,direct,strength
-      );
-    }
-
-    const fullReturnSeconds=
-      highlightTravelSeconds(
-        previous,standard
-      )+
-      highlightTravelSeconds(
-        standard,following
-      );
-
-    let fullReturn=true;
-
-    if(!single &&
-       fullReturnSeconds>availableSeconds){
-
-      // Calculate the nearest reachable return
-      // towards the standard camera view.
-      //
-      // Zoom and pitch are adjusted together
-      // instead of planning two independent paths.
-
-      const middle=highlightMixView(
-        previous,following,.5
-      );
-
-      let low=0;
-      let high=1;
-
-      for(let i=0;i<24;i++){
-
-        const fraction=(low+high)/2;
-
-        const candidate=highlightMixView(
-          middle,standard,fraction
-        );
-
-        const required=
-          highlightTravelSeconds(
-            previous,candidate
-          )+
-          highlightTravelSeconds(
-            candidate,following
-          );
-
-        if(required<=availableSeconds){
-          low=fraction;
-        }else{
-          high=fraction;
-        }
-      }
-
-      returnView=highlightMixView(
-        middle,standard,low
-      );
-
-      fullReturn=false;
-    }
-
-    const requiredOut=
-      highlightTravelSeconds(
-        previous,returnView
-      )*maxSpeed;
-
-    const requiredIn=
-      highlightTravelSeconds(
-        returnView,following
-      )*maxSpeed;
-
-    const required=requiredOut+requiredIn;
-
-    // Existing zoom-cycle settings.
-    let preferred=Math.max(
-      highlightBlendAngle,
-      highlightZoomBlendAngle(plan)
+        autoSettings.pitchEnabled!==false &&
+        autoSettings.mode==='dynamic'
+          ? speed*autoSettings.pitchCycle/2
+          : 0
+      )
     );
 
-    // Include vertical cycle timing if the
-    // normal dynamic vertical motion is active.
-    if(autoSettings.pitchEnabled!==false &&
-       autoSettings.mode==='dynamic'){
-
-      preferred=Math.max(
-        preferred,
-        maxSpeed*autoSettings.pitchCycle/2
-      );
-    }
-
-    preferred=Math.min(
-      Math.PI,preferred
+    // Later zoom-in, longer zoom-out.
+    // Preserve timing from the existing zoom cycle.
+    const zoomInAngle=Math.min(
+      Math.PI,
+      Math.max(
+        50*Math.PI/180,
+        speed*autoSettings.zoomCycle/3
+      )
     );
 
-    let outAngle;
-    let inAngle;
-
-    if(required>gap){
-
-      // Single highlight: never connect it
-      // directly to itself.
-      // Use all available space for the return.
-      outAngle=gap*requiredOut/required;
-      inAngle=gap-outAngle;
-
-    }else{
-
-      const spare=Math.max(
-        0,gap-required
-      );
-
-      outAngle=Math.min(
-        requiredOut+spare/2,
-        Math.max(preferred,requiredOut)
-      );
-
-      inAngle=Math.min(
-        requiredIn+spare/2,
-        Math.max(preferred,requiredIn)
-      );
-    }
-
-    let target={...returnView};
-
-    if(outAngle>0 && behind<outAngle){
-
-      // Both axes start and finish together.
-      target=highlightMixView(
-        previous,
-        returnView,
-        highlightZoomEase(
-          behind/outAngle
-        )
-      );
-
-    }else if(inAngle>0 && ahead<inAngle){
-
-      target=highlightMixView(
-        returnView,
-        following,
-        highlightZoomEase(
-          1-ahead/inAngle
-        )
-      );
-
-    }else if(fullReturn){
-
-      // Smoothly resume normal dynamic movement
-      // after reaching the standard camera view.
-      const stableAngle=5*Math.PI/180;
-      const fadeAngle=20*Math.PI/180;
-
-      const clearance=Math.max(
-        0,
-        Math.min(
-          behind-outAngle,
-          ahead-inAngle
-        )-stableAngle
-      );
-
-      target=highlightMixView(
-        standard,
-        normal,
-        highlightEase(
-          clearance/fadeAngle
-        )
-      );
-    }
-
-    return highlightMixView(
-      normal,target,strength
+    const zoomOutAngle=Math.min(
+      Math.PI,
+      Math.max(
+        60*Math.PI/180,
+        speed*autoSettings.zoomCycle*.4
+      )
     );
+
+    return blend({
+
+      // Independent vertical camera movement.
+      pitch:highlightAxisTarget(
+        previous.pitch,
+        following.pitch,
+        pitchStandard,
+        normal.pitch,
+        behind,
+        ahead,
+        highlightPitchMaxRate,
+        speed,
+        pitchAngle,
+        pitchAngle
+      ),
+
+      // Independent optical zoom movement.
+      fov:highlightAxisTarget(
+        previous.fov,
+        following.fov,
+        plan.defaultFov,
+        normal.fov,
+        behind,
+        ahead,
+        autoZoomMaxRate,
+        speed,
+        zoomOutAngle,
+        zoomInAngle
+      )
+    });
   }
 
   function applyAutoHighlightBlend(
@@ -1279,7 +1199,7 @@
     );
   }
 
-  /* END PPI HIGHLIGHT AUTOROTATION V6 */
+  /* END PPI HIGHLIGHT AUTOROTATION V7 */
 
   function autoRotationTick(time){
     autoFrame=0;
