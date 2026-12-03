@@ -520,7 +520,6 @@
     }
 
     if(display.showHighlights===false ||
-       !plan?.points.length ||
        !sphere ||
        !autoEnabled ||
        !autoReady ||
@@ -1056,6 +1055,7 @@
 
     const points=items
       .filter(item=>
+        item?.cameraEnabled!==false &&
         Number.isFinite(item?.yaw) &&
         Number.isFinite(item?.pitch) &&
         Number.isFinite(item?.fov) &&

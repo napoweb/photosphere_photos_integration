@@ -6783,4 +6783,153 @@ label > input[type="checkbox"] {
 /* END PPI TOWN SIGN HIGHLIGHT V3 */
 
 
+
+
+/* PPI HIGHLIGHT QUICK ACTIONS V3 */
+
+#ppi-tours-app .ppi-highlight-action-group {
+    border:1px solid var(--color-border);
+    border-radius:9px;
+    padding:10px;
+    min-width:0;
+}
+
+#ppi-tours-app .ppi-highlight-action-group > strong {
+    display:block;
+    margin-bottom:8px;
+}
+
+#ppi-tours-app .ppi-highlight-action-row {
+    position:relative;
+    border-top:1px solid var(--color-border);
+    padding:12px 0;
+    min-width:0;
+}
+
+#ppi-tours-app .ppi-highlight-action-row:last-child {
+    padding-bottom:6px;
+}
+
+#ppi-tours-app .ppi-highlight-action-row summary {
+    cursor:pointer;
+    padding-inline-end:92px;
+    min-width:0;
+    font-weight:600;
+}
+
+#ppi-tours-app .ppi-highlight-action-name {
+    overflow-wrap:anywhere;
+}
+
+#ppi-tours-app .ppi-highlight-action-description {
+    display:block;
+    font-size:11px;
+    line-height:17px;
+    font-weight:400;
+    color:var(--color-text-maxcontrast);
+    margin-top:3px;
+}
+
+#ppi-tours-app .ppi-highlight-quick-actions {
+    position:absolute;
+    inset-inline-end:0;
+    top:9px;
+    display:flex;
+    align-items:center;
+    gap:4px;
+    height:28px;
+}
+
+#ppi-tours-app .ppi-highlight-quick-actions button {
+    display:inline-flex!important;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    width:27px!important;
+    height:27px!important;
+    min-width:0!important;
+    min-height:0!important;
+    padding:0!important;
+    margin:0!important;
+    border:0!important;
+    border-radius:5px!important;
+    background:transparent!important;
+    color:var(--color-text-maxcontrast);
+    box-shadow:none!important;
+    font-size:13px;
+    font-weight:600;
+}
+
+#ppi-tours-app .ppi-highlight-quick-actions button:hover {
+    background:var(--color-background-hover)!important;
+    color:var(--color-main-text);
+}
+
+#ppi-tours-app .ppi-highlight-quick-actions
+.ppi-highlight-action-delete:hover {
+    color:var(--color-error);
+}
+
+#ppi-tours-app .ppi-highlight-quick-actions input[type=checkbox] {
+    appearance:auto!important;
+    position:static!important;
+    opacity:1!important;
+    display:block!important;
+    width:16px!important;
+    height:16px!important;
+    min-width:16px!important;
+    margin:0 3px!important;
+    padding:0!important;
+    cursor:pointer;
+    accent-color:var(--color-primary-element);
+}
+
+#ppi-tours-app .ppi-highlight-quick-actions
+:focus-visible {
+    outline:2px solid var(--color-primary-element);
+    outline-offset:2px;
+}
+
+#ppi-tours-app .ppi-highlight-description-editor {
+    padding-top:10px;
+}
+
+#ppi-tours-app .ppi-highlight-description-editor textarea {
+    box-sizing:border-box;
+    width:100%;
+    resize:vertical;
+}
+
+#ppi-tours-app .ppi-highlight-description-footer {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    flex-wrap:wrap;
+    gap:5px;
+    padding-top:5px;
+}
+
+#ppi-tours-app .ppi-highlight-description-footer small {
+    margin-inline-end:auto;
+    color:var(--color-text-maxcontrast);
+}
+
+@media(pointer:coarse) {
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        padding-inline-end:108px;
+    }
+
+    #ppi-tours-app .ppi-highlight-quick-actions button {
+        width:34px!important;
+        height:34px!important;
+    }
+
+    #ppi-tours-app .ppi-highlight-quick-actions {
+        height:34px;
+        top:8px;
+    }
+}
+
+/* END PPI HIGHLIGHT QUICK ACTIONS V3 */
+
 </style>

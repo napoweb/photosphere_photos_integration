@@ -629,7 +629,7 @@
       next[index]={...next[index],...item};
     }else{
       if(next.length>=ppiHighlightLimit)return true;
-      next.push(item);
+      next.push({...item,cameraEnabled:true});
     }
 
     ppiHighlightPicking=false;
@@ -1192,6 +1192,50 @@
         links:JSON.stringify(values.links),display:JSON.stringify(values.display)
       });
       if (!result?.tour) throw new Error('Server hat keine gespeicherte Tour zurückgegeben.');
+
+      // PPI HIGHLIGHT CAMERA ENABLED V1
+      // Verify highlight metadata as well as coordinates.
+      for(const sent of values.images){
+
+        if(!Object.prototype.hasOwnProperty.call(
+          sent,'highlights'
+        ))continue;
+
+        const saved=result.tour.images?.find(
+          item=>Number(item.id)===Number(sent.id)
+        );
+
+        const before=sent.highlights;
+        const after=saved?.highlights;
+
+        if(!saved ||
+           !Array.isArray(before) ||
+           !Array.isArray(after) ||
+           before.length!==after.length){
+
+          throw new Error(
+            'Server hat die Highlight-Liste nicht bestätigt.'
+          );
+        }
+
+        for(let i=0;i<before.length;i++){
+
+          const a=before[i];
+          const b=after[i];
+
+          if(!b ||
+             !ppiStartViewsEqual(a,b) ||
+             (a.name||'')!==(b.name||'') ||
+             (a.description||'')!==(b.description||'') ||
+             (a.cameraEnabled!==false)!==
+               (b.cameraEnabled!==false)){
+
+            throw new Error(
+              'Server hat die Highlight-Daten nicht bestätigt.'
+            );
+          }
+        }
+      }
 
       for (const sent of values.images) {
         if (!Object.prototype.hasOwnProperty.call(sent,'startView')) {
@@ -1756,21 +1800,60 @@
 
   // Reuse the existing serialized tour autosave.
   async function ppiHighlightInfoSave(
-    tour,image,index,expected,value
+    tour,image,index,expected,value,
+    operation='description'
   ){
 
     if(ppiHighlightInfoSave.busy){
       throw new Error(
-        'Eine Highlight-Beschreibung wird bereits gespeichert.'
+        'Ein Highlight wird bereits gespeichert.'
       );
     }
 
-    const updated=ppiHighlightWithDescription(
-      expected,value
-    );
+    let updated=null;
 
-    if(!updated){
-      throw new Error('Ungültiger Beschreibungstext.');
+    if(operation==='description'){
+
+      updated=ppiHighlightWithDescription(
+        expected,value
+      );
+
+      if(!updated){
+        throw new Error(
+          'Ungültiger Beschreibungstext.'
+        );
+      }
+
+    }else if(operation==='camera'){
+
+      if(typeof value!=='boolean'){
+        throw new Error(
+          'Ungültige Kamera-Einstellung.'
+        );
+      }
+
+      updated={
+        ...expected,
+        cameraEnabled:value
+      };
+
+    }else if(operation==='rename'){
+
+      updated=ppiHighlightRenameItems(
+        [expected],0,value
+      )?.[0];
+
+      if(!updated){
+        throw new Error(
+          'Bitte maximal 80 Zeichen ohne Steuerzeichen eingeben.'
+        );
+      }
+
+    }else if(operation!=='delete'){
+
+      throw new Error(
+        'Unbekannte Highlight-Aktion.'
+      );
     }
 
     const tourId=String(tour.id);
@@ -1784,13 +1867,14 @@
 
     if(!valid()){
       throw new Error(
-        'Highlight wurde geändert. Bitte Darstellung erneut öffnen.'
+        'Highlight wurde geändert. Bitte Verwaltung erneut öffnen.'
       );
     }
 
     ppiHighlightInfoSave.busy=true;
 
-    let applied=false;
+    let previous=null;
+    let next=null;
 
     try{
 
@@ -1804,8 +1888,16 @@
         );
       }
 
-      image.highlights[index]=updated;
-      applied=true;
+      previous=image.highlights;
+      next=[...previous];
+
+      if(operation==='delete'){
+        next.splice(index,1);
+      }else{
+        next[index]=updated;
+      }
+
+      image.highlights=next;
 
       const signature=
         ppiTourAutoSignature(ppiTourAutoValues());
@@ -1828,12 +1920,11 @@
 
     }catch(error){
 
-      // Restore only the affected item after a failed save.
-      if(applied &&
+      if(previous &&
          active===tour &&
-         image.highlights?.[index]===updated){
+         image.highlights===next){
 
-        image.highlights[index]=expected;
+        image.highlights=previous;
       }
 
       throw error;
@@ -1872,7 +1963,7 @@
     if(ppiHighlightInfoSave.busy){
 
       notify(
-        'Die Beschreibung wird gerade gespeichert.',
+        'Ein Highlight wird gerade gespeichert.',
         true
       );
 
@@ -2132,28 +2223,53 @@
 
     panel.append(hint);
 
-    function createButton(label,primary=false){
+
+    /* PPI HIGHLIGHT CAMERA ENABLED V1 */
+
+    function actionButton(title,text){
 
       const button=document.createElement('button');
 
       button.type='button';
-      button.textContent=label;
-
-      if(primary)button.classList.add('primary');
+      button.title=title;
+      button.setAttribute('aria-label',title);
+      button.textContent=text;
 
       return button;
     }
 
+    function trashIcon(button){
+
+      const ns='http://www.w3.org/2000/svg';
+
+      const svg=document.createElementNS(ns,'svg');
+
+      svg.setAttribute('viewBox','0 0 24 24');
+      svg.setAttribute('width','16');
+      svg.setAttribute('height','16');
+      svg.setAttribute('fill','none');
+      svg.setAttribute('stroke','currentColor');
+      svg.setAttribute('stroke-width','1.8');
+      svg.setAttribute('stroke-linecap','round');
+      svg.setAttribute('stroke-linejoin','round');
+      svg.setAttribute('aria-hidden','true');
+
+      const path=document.createElementNS(ns,'path');
+
+      path.setAttribute(
+        'd',
+        'M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7'
+      );
+
+      svg.append(path);
+      button.append(svg);
+    }
+
     for(const image of panoramas){
 
-      const group=document.createElement('section');
+      const group=document.createElement('div');
 
-      Object.assign(group.style,{
-        marginTop:'12px',
-        padding:'10px',
-        border:'1px solid var(--color-border)',
-        borderRadius:'8px'
-      });
+      group.className='ppi-highlight-action-group';
 
       const title=document.createElement('strong');
 
@@ -2162,196 +2278,342 @@
           ? ' Highlight'
           : ' Highlights');
 
-      title.style.overflowWrap='anywhere';
-
       group.append(title);
 
       image.highlights.forEach((initial,index)=>{
 
-        let view=initial;
+        const row=document.createElement('div');
 
-        const item=document.createElement('details');
+        row.className='ppi-highlight-action-row';
 
-        Object.assign(item.style,{
-          borderTop:'1px solid var(--color-border)',
-          marginTop:'8px',
-          paddingTop:'6px'
-        });
+        const details=document.createElement('details');
+
+        details.open=image.highlights.length===1;
 
         const summary=document.createElement('summary');
 
-        summary.style.cursor='pointer';
-        summary.style.padding='6px 0';
-        summary.style.overflowWrap='anywhere';
+        const name=document.createElement('span');
 
-        const label=document.createElement('strong');
+        name.className='ppi-highlight-action-name';
 
-        label.textContent=
-          '★ '+ppiHighlightName(view,index)+
-          ' · '+Number(view.fov).toFixed(0)+'°';
+        const status=document.createElement('small');
 
-        const state=document.createElement('span');
+        status.className='ppi-highlight-action-description';
 
-        state.style.display='block';
-        state.style.fontSize='12px';
-        state.style.opacity='.75';
+        summary.append(name,status);
+        details.append(summary);
 
-        const refreshState=()=>{
+        // Actions are siblings of details, not children
+        // of summary. Clicking them cannot toggle details.
 
-          state.textContent=view.description
-            ? 'Beschreibung vorhanden'
-            : 'Keine Beschreibung';
-        };
+        const actions=document.createElement('div');
 
-        refreshState();
+        actions.className='ppi-highlight-quick-actions';
 
-        summary.append(label,state);
-        item.append(summary);
+        const camera=document.createElement('input');
+
+        camera.type='checkbox';
+
+        camera.title=
+          'Automatische Kameraführung berücksichtigen';
+
+        camera.setAttribute(
+          'aria-label',camera.title
+        );
+
+        const rename=actionButton(
+          'Highlight umbenennen','Aa'
+        );
+
+        const remove=actionButton(
+          'Highlight löschen',''
+        );
+
+        remove.classList.add(
+          'ppi-highlight-action-delete'
+        );
+
+        trashIcon(remove);
+
+        actions.append(camera,rename,remove);
+
+        const descriptionEditor=document.createElement('div');
+
+        descriptionEditor.className=
+          'ppi-highlight-description-editor';
 
         const field=document.createElement('textarea');
 
         field.rows=4;
         field.maxLength=1000;
-        field.value=view.description||'';
+
+        field.value=initial.description||'';
         field.defaultValue=field.value;
 
         field.placeholder=
-          'Informationstext für dieses Highlight eingeben …';
+          'Individuellen Informationstext eingeben …';
 
         field.setAttribute(
           'aria-label',
-          'Beschreibung: '+ppiHighlightName(view,index)
+          'Beschreibung des Highlights'
         );
-
-        Object.assign(field.style,{
-          display:'block',
-          width:'100%',
-          boxSizing:'border-box',
-          resize:'vertical',
-          minHeight:'90px',
-          margin:'6px 0'
-        });
 
         const footer=document.createElement('div');
 
-        Object.assign(footer.style,{
-          display:'flex',
-          alignItems:'center',
-          flexWrap:'wrap',
-          gap:'8px'
-        });
+        footer.className=
+          'ppi-highlight-description-footer';
 
-        const counter=document.createElement('span');
+        const counter=document.createElement('small');
 
-        counter.style.flex='1';
-        counter.style.fontSize='12px';
+        const save=actionButton(
+          'Beschreibung speichern','Speichern'
+        );
 
-        const clear=createButton('Leeren');
-        const save=createButton('Speichern',true);
+        save.classList.add('primary');
 
-        const status=document.createElement('p');
+        const cancel=actionButton(
+          'Änderungen verwerfen','Abbrechen'
+        );
 
-        status.setAttribute('role','status');
-        status.setAttribute('aria-live','polite');
-        status.style.margin='4px 0';
+        footer.append(counter,cancel,save);
 
-        let busy=false;
+        descriptionEditor.append(field,footer);
 
-        function updateCounter(){
+        details.append(descriptionEditor);
 
-          const count=Array.from(field.value).length;
+        row.append(details,actions);
 
-          counter.textContent=count+' / 500 Zeichen';
+        group.append(row);
 
-          counter.style.color=count>500
-            ? 'var(--color-error,#b3261e)'
-            : '';
+        function refresh(){
 
-          save.disabled=busy ||
-            ppiHighlightDescription(field.value)===null;
+          const view=image.highlights?.[index];
 
-          if(!busy){
-            status.textContent=
-              field.value!==(view.description||'')
-                ? 'Nicht gespeicherte Änderungen'
-                : '';
+          if(!view)return;
+
+          name.textContent=
+            '★ '+ppiHighlightName(view,index)+
+            ' · '+Number(view.fov).toFixed(0)+'°';
+
+          status.textContent=view.description
+            ? 'Beschreibung vorhanden'
+            : 'Keine Beschreibung';
+
+          camera.checked=view.cameraEnabled!==false;
+
+          camera.title=camera.checked
+            ? 'Kameraführung aktiv – deaktivieren'
+            : 'Nur anzeigen – Kameraführung aktivieren';
+
+          camera.setAttribute(
+            'aria-label',camera.title
+          );
+        }
+
+        function updateField(){
+
+          const length=Array.from(
+            field.value.replace(/\r\n?/g,'\n')
+          ).length;
+
+          counter.textContent=length+' / 500';
+
+          field.setCustomValidity('');
+
+          const dirty=field.value!==field.defaultValue;
+
+          const valid=ppiHighlightDescription(
+            field.value
+          )!==null;
+
+          save.disabled=!dirty || !valid;
+          cancel.disabled=!dirty;
+
+          counter.style.color=valid
+            ? ''
+            : 'var(--color-error)';
+        }
+
+        async function perform(operation,value){
+
+          if(ppiHighlightInfoSave.busy ||
+             !panel.isConnected ||
+             active!==tour){
+
+            refresh();
+            return false;
+          }
+
+          const expected=image.highlights?.[index];
+
+          if(!expected)return false;
+
+          panel.inert=true;
+
+          try{
+
+            const updated=await ppiHighlightInfoSave(
+              tour,image,index,expected,value,operation
+            );
+
+            if(operation==='delete'){
+
+              panel.ppiSignature=null;
+
+              if(active===tour){
+                ppiRenderHighlightInformation();
+              }
+
+            }else if(panel.isConnected){
+
+              if(operation==='description'){
+
+                field.value=updated.description||'';
+
+                field.defaultValue=field.value;
+              }
+
+              panel.ppiSignature=
+                ppiHighlightInfoSignature(tour);
+
+              refresh();
+              updateField();
+            }
+
+            return true;
+
+          }catch(error){
+
+            notify(
+              'Highlight nicht gespeichert: '+
+              error.message,
+              true
+            );
+
+            refresh();
+
+            return false;
+
+          }finally{
+
+            panel.inert=false;
           }
         }
 
-        field.addEventListener('input',updateCounter);
+        camera.addEventListener('change',async()=>{
 
-        // Text input is saved only by the explicit button.
-        field.addEventListener('change',event=>{
-          event.stopPropagation();
+          const value=camera.checked;
+
+          await perform('camera',value);
+
+          if(camera.isConnected){
+            camera.focus({preventScroll:true});
+          }
         });
 
-        clear.addEventListener('click',()=>{
+        rename.addEventListener('click',async()=>{
 
-          field.value='';
-          updateCounter();
-          field.focus();
+          const view=image.highlights?.[index];
+
+          if(!view || ppiHighlightInfoSave.busy)return;
+
+          const value=window.prompt(
+            'Highlight umbenennen (max. 80 Zeichen)',
+            view.name||''
+          );
+
+          if(value===null)return;
+
+          if(!ppiHighlightRenameItems(
+            [view],0,value
+          )){
+
+            notify(
+              'Bitte maximal 80 Zeichen ohne Steuerzeichen eingeben.',
+              true
+            );
+
+            return;
+          }
+
+          await perform('rename',value);
+
+          if(rename.isConnected){
+            rename.focus({preventScroll:true});
+          }
+        });
+
+        remove.addEventListener('click',async()=>{
+
+          if(ppiHighlightInfoSave.busy)return;
+
+          // Never destroy unsaved description drafts.
+
+          const dirty=Array.from(
+            panel.querySelectorAll('textarea')
+          ).some(
+            input=>input.value!==input.defaultValue
+          );
+
+          if(dirty){
+
+            notify(
+              'Bitte zuerst die geänderten Beschreibungen speichern oder verwerfen.',
+              true
+            );
+
+            return;
+          }
+
+          const view=image.highlights?.[index];
+
+          if(!view)return;
+
+          if(!confirm(
+            'Highlight „'+ppiHighlightName(view,index)+
+            '“ einschließlich seiner Beschreibung löschen?'
+          ))return;
+
+          await perform('delete',null);
+        });
+
+        field.addEventListener('input',updateField);
+
+        cancel.addEventListener('click',()=>{
+
+          field.value=field.defaultValue;
+
+          updateField();
         });
 
         save.addEventListener('click',async()=>{
 
-          if(busy)return;
+          await perform(
+            'description',field.value
+          );
+        });
 
-          busy=true;
+        field.addEventListener('keydown',event=>{
 
-          field.disabled=true;
-          clear.disabled=true;
-          save.disabled=true;
+          if(event.isComposing)return;
 
-          status.textContent='Speichere Beschreibung …';
+          if((event.ctrlKey||event.metaKey) &&
+             event.key==='Enter'){
 
-          try{
+            event.preventDefault();
 
-            view=await ppiHighlightInfoSave(
-              tour,image,index,view,field.value
-            );
-
-            field.value=view.description||'';
-            field.defaultValue=field.value;
-
-            panel.ppiSignature=
-              ppiHighlightInfoSignature(tour);
-
-            refreshState();
-
-            item.open=false;
-
-            busy=false;
-            updateCounter();
-
-            status.textContent='Beschreibung gespeichert ✓';
-
-          }catch(error){
-
-            status.textContent=
-              'Nicht bestätigt: '+error.message;
-
-          }finally{
-
-            busy=false;
-            field.disabled=false;
-            clear.disabled=false;
-
-            save.disabled=
-              ppiHighlightDescription(field.value)===null;
+            if(!save.disabled)save.click();
           }
         });
 
-        updateCounter();
-
-        footer.append(counter,clear,save);
-
-        item.append(field,footer,status);
-
-        group.append(item);
+        refresh();
+        updateField();
       });
 
       panel.append(group);
     }
+
+    /* END PPI HIGHLIGHT CAMERA ENABLED V1 */
 
     content.append(panel);
   }
