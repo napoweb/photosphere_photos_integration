@@ -336,13 +336,17 @@
   let autoReady=false;
   let autoYawCarry=false;
 
-  // PPI HIGHLIGHT AUTOROTATION V2
+  // PPI HIGHLIGHT AUTOROTATION V3
   let autoHighlightPlan=null;
 
   const highlightCircle=2*Math.PI;
 
   // Angular transition range on each side.
-  const highlightBlendAngle=20*Math.PI/180;
+  const highlightBlendAngle=45*Math.PI/180;
+
+  // Shared maximum FOV movement for normal and
+  // highlight autorotation, in degrees per second.
+  const autoZoomMaxRate=2;
 
   // PPI DYNAMIC SPEED V1
   let autoSpeedPhase=0;
@@ -748,7 +752,7 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
-  /* PPI HIGHLIGHT AUTOROTATION V2 */
+  /* PPI HIGHLIGHT AUTOROTATION V3 */
 
   function highlightModulo(value){
     return (
@@ -819,8 +823,66 @@
     return autoHighlightPlan;
   }
 
+  function highlightZoomBlendAngle(plan){
+
+    const speedRange=getAutoSpeedRange();
+
+    const maxSpeed=autoSettings.speedDynamic
+      ? speedRange.high
+      : speedRange.base;
+
+    const radiansPerSecond=maxSpeed*Math.PI/180;
+
+    // Half a normal zoom cycle for each side.
+    const cycleSeconds=autoSettings.zoomCycle/2;
+
+    const referenceFov=Number.isFinite(autoBaseFov)
+      ? autoBaseFov
+      : plan.base.fov;
+
+    const maxDifference=plan.points.reduce(
+      (largest,point)=>Math.max(
+        largest,
+        Math.abs(point.fov-referenceFov)
+      ),
+      0
+    );
+
+    // Allow extra time for large zoom differences.
+    const movementSeconds=
+      1.5*maxDifference/autoZoomMaxRate;
+
+    const transitionSeconds=Math.max(
+      cycleSeconds,
+      movementSeconds
+    );
+
+    return cap(
+      radiansPerSecond*transitionSeconds,
+      highlightBlendAngle,
+      Math.PI
+    );
+  }
+
+  function limitHighlightZoom(
+    actual,target,dt,acceleration
+  ){
+
+    const maxStep=
+      autoZoomMaxRate*dt*acceleration;
+
+    if(maxStep<=0)return 0;
+
+    return cap(
+      target-actual,
+      -maxStep,
+      maxStep
+    );
+  }
+
   function blendHighlightView(
-    points,yaw,base,strength=1
+    points,yaw,base,strength=1,
+    blendAngle=highlightBlendAngle
   ){
 
     if(!points.length || strength<=0){
@@ -865,11 +927,11 @@
     }
 
     const a=highlightEase(
-      1-previousDistance/highlightBlendAngle
+      1-previousDistance/blendAngle
     );
 
     const b=highlightEase(
-      1-followingDistance/highlightBlendAngle
+      1-followingDistance/blendAngle
     );
 
     if(a===0 && b===0){
@@ -940,7 +1002,8 @@
   }
 
   function applyAutoHighlightBlend(
-    plan,actual,deltaYaw,deltaPitch,deltaFov,dt
+    plan,actual,deltaYaw,deltaPitch,deltaFov,dt,
+    acceleration
   ){
 
     if(!plan?.points.length){
@@ -970,11 +1033,30 @@
       1,plan.strength+dt/1.5
     );
 
+    const nextYaw=actual.yaw+deltaYaw;
+    const strength=highlightEase(plan.strength);
+
     const target=blendHighlightView(
       plan.points,
-      actual.yaw+deltaYaw,
+      nextYaw,
       plan.base,
-      highlightEase(plan.strength)
+      strength,
+      highlightBlendAngle
+    );
+
+    const zoomTarget=blendHighlightView(
+      plan.points,
+      nextYaw,
+      plan.base,
+      strength,
+      highlightZoomBlendAngle(plan)
+    );
+
+    const zoomStep=limitHighlightZoom(
+      actual.fov,
+      zoomTarget.fov,
+      dt,
+      acceleration
     );
 
     // Horizontal rotation is NEVER replaced,
@@ -982,11 +1064,11 @@
     sphere.adjustCamera(
       deltaYaw,
       target.pitch-actual.pitch,
-      target.fov-actual.fov
+      zoomStep
     );
   }
 
-  /* END PPI HIGHLIGHT AUTOROTATION V2 */
+  /* END PPI HIGHLIGHT AUTOROTATION V3 */
 
   function autoRotationTick(time){
     autoFrame=0;
@@ -1086,7 +1168,7 @@
       const correction=(target-view.fov)*
         (1-Math.exp(-dt/1.5))*acceleration;
 
-      const maxStep=2*dt*acceleration;
+      const maxStep=autoZoomMaxRate*dt*acceleration;
 
       deltaFov=cap(correction,-maxStep,maxStep);
     }
@@ -1097,7 +1179,8 @@
       deltaYaw,
       deltaPitch,
       deltaFov,
-      dt
+      dt,
+      acceleration
     );
 
     autoFrame=requestAnimationFrame(autoRotationTick);
