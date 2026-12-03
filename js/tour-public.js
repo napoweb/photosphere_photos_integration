@@ -515,7 +515,7 @@
   }
 
   function ppiHighlightInfoUpdate(time,plan){
-    if(display.highlightStyle==='anchored'){
+    if(ppiUsesAnchoredHighlight()){
       ppiHighlightInfoHide();return;
     }
 
@@ -3220,6 +3220,29 @@
   }, { once: true });
 
 
+  /* PPI TOWN SIGN HIGHLIGHT V3 */
+  function ppiUsesAnchoredHighlight(){
+    return display.highlightStyle==='anchored' ||
+           display.highlightStyle==='town-sign';
+  }
+
+  function ppiTownSignPath(point,rect){
+    const x=rect.x+rect.w/2;
+    const y=rect.y+rect.h/2<point.y
+      ? rect.y+rect.h : rect.y;
+
+    const dx=x-point.x;
+    const dy=y-point.y;
+
+    const bendX=point.x+dx*.18;
+    const bendY=point.y+dy*.55;
+
+    return `M ${point.x} ${point.y}
+            L ${bendX} ${bendY}
+            L ${x} ${y}`;
+  }
+  /* END PPI TOWN SIGN HIGHLIGHT V3 */
+
   /* PPI ANCHORED HIGHLIGHT V2 */
   let ppiAnchorState=null;
   let ppiAnchorLastView=null;
@@ -3258,15 +3281,38 @@
     return best;
   }
 
-  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8){
+  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false){
     const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
     const left=8,right=Math.max(left,w-8);
     const t=Math.max(8,Math.min(top,h-8));
     const b=Math.max(t,h-Math.max(8,bottom));
     const x=point.x,y=point.y;
-    const labelX=clamp(x-lw/2,left,right-lw);
-    const above=y-22-lh;
-    const labelY=clamp(above>=t?above:y+22,t,b-lh);
+    const stem=townSign?(w<600?60:80):22;
+
+    // Die Tafel folgt der Kamera mit einer anderen
+    // Verschiebung als der fest projizierte Anker.
+    const shift=townSign
+      ? clamp(34+(w/2-x)*.24,-64,80)
+      : 0;
+
+    const labelX=clamp(
+      x-lw/2+shift,left,right-lw
+    );
+
+    const above=y-stem-lh;
+
+    let preferredY=above>=t?above:y+stem;
+
+    if(townSign){
+      const roomAbove=y-t-lh;
+      const roomBelow=b-y-lh;
+
+      preferredY=roomAbove>=stem ||
+        roomAbove>=roomBelow
+        ? above : y+stem;
+    }
+
+    const labelY=clamp(preferredY,t,b-lh);
     const label={x:labelX,y:labelY,w:lw,h:lh};
     let card=null;
     if(cw>0&&ch>0){
@@ -3339,7 +3385,7 @@
   function ppiAnchorUpdate(view){
     // Called after the real panorama frame has been rendered. No extra RAF,
     // no camera mutation, no dependency on whether autorotation is enabled.
-    if(display.highlightStyle!=='anchored'||display.showHighlights===false||
+    if(!ppiUsesAnchoredHighlight()||display.showHighlights===false||
        !autoReady||!view?.ready||surface.hidden||viewer.hidden||document.hidden||startZoom){
       if(ppiAnchorState)ppiAnchorHide();
       return;
@@ -3372,7 +3418,12 @@
     const open=ppiAnchorState.open;
     const lw=n.label.offsetWidth,lh=n.label.offsetHeight;
     const cw=open?n.card.offsetWidth:0,ch=open?n.card.offsetHeight:0;
-    const layout=ppiAnchorLayout(chosen,view.width,view.height,lw,lh,cw,ch,top,bottom);
+    const townSign=display.highlightStyle==='town-sign';
+
+    const layout=ppiAnchorLayout(
+      chosen,view.width,view.height,
+      lw,lh,cw,ch,top,bottom,townSign
+    );
     const move=(element,x,y)=>{element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;};
     move(n.dot,chosen.x-6,chosen.y-6);
     move(n.label,layout.label.x,layout.label.y);
@@ -3383,7 +3434,13 @@
       const y=Math.max(rect.y,Math.min(rect.y+rect.h,chosen.y));
       path.setAttribute('d',`M ${chosen.x} ${chosen.y} L ${x} ${y}`);
     };
-    line(n.labelLine,layout.label);
+    if(townSign){
+      n.labelLine.setAttribute(
+        'd',ppiTownSignPath(chosen,layout.label)
+      );
+    }else{
+      line(n.labelLine,layout.label);
+    }
     if(layout.card){line(n.cardLine,layout.card);n.cardLine.removeAttribute('hidden');}
     else n.cardLine.setAttribute('hidden','');
     n.layer.inert=false;n.layer.setAttribute('aria-hidden','false');
@@ -3481,7 +3538,7 @@
         // full-resolution panorama image URL (which could be tens of MB).
         target => thumbnailUrl(target), target => tour.images.find(item=>Number(item.id)===Number(target))?.name || 'Panorama', true, zoomOptions, readyImage, view=>{
           updateTourWatermark(view);
-          if(token===loaderToken && display.highlightStyle==='anchored' && ppiAnchorFailedToken!==token){
+          if(token===loaderToken && ppiUsesAnchoredHighlight() && ppiAnchorFailedToken!==token){
             // A presentation error must never interrupt the panorama renderer.
             try{ppiAnchorUpdate(view);}
             catch(error){
@@ -3524,7 +3581,7 @@
       const data=await response.json();if(!data.success||!data.tour)throw new Error('Tour konnte nicht geladen werden.');
       tour=data.tour;display=tour.display||{};
       // PPI HIGHLIGHT DESIGN V1: presentation only.
-      root.dataset.highlightStyle=['glass','minimal','card','anchored'].includes(display.highlightStyle)
+      root.dataset.highlightStyle=['glass','minimal','card','anchored','town-sign'].includes(display.highlightStyle)
         ? display.highlightStyle : 'glass';
       byId('ppi-public-title').textContent=tour.name;
       applyTourWatermark(display);
@@ -3675,10 +3732,10 @@
   },{once:true});
   document.addEventListener('visibilitychange',()=>{
     if(document.hidden)ppiAnchorHide();
-    else if(display.highlightStyle==='anchored')sphere?.refreshMarkers();
+    else if(ppiUsesAnchoredHighlight())sphere?.refreshMarkers();
   });
   const ppiAnchorNavObserver=new MutationObserver(()=>{
-    if(display.highlightStyle==='anchored'&&ppiAnchorState)sphere?.refreshMarkers();
+    if(ppiUsesAnchoredHighlight()&&ppiAnchorState)sphere?.refreshMarkers();
   });
   ppiAnchorNavObserver.observe(nav,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{

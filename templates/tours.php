@@ -737,7 +737,9 @@
           <label for="ppi-design-highlight-style">Highlight-Design</label>
           <div class="ppi-design-mini-image" id="ppi-highlight-design-preview" data-highlight-style="glass" aria-hidden="true">
             <div class="ppi-highlight-design-sample">
-              <span class="ppi-highlight-design-symbol">ⓘ</span><span>Highlight</span><span class="ppi-highlight-design-arrow">⌃</span>
+              <span class="ppi-sign-face">
+                <span class="ppi-highlight-design-symbol">ⓘ</span><span>Highlight</span><span class="ppi-highlight-design-arrow">⌃</span>
+              </span>
             </div>
           </div>
           <select id="ppi-design-highlight-style" aria-label="Highlight-Design auswählen">
@@ -745,6 +747,7 @@
             <option value="minimal">Minimalistisch</option>
             <option value="card">Infokarte</option>
             <option value="anchored">Objektgebunden</option>
+            <option value="town-sign">Ortsschild</option>
           </select>
         </div>
         <div class="ppi-design-mini ppi-design-watermark" aria-label="Wasserzeichen der Tour">
@@ -6672,5 +6675,94 @@ label > input[type="checkbox"] {
   transform:translateX(-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 2px #17242c;
 }
 /* END PPI ANCHORED HIGHLIGHT V2 */
+
+/* PPI TOWN SIGN HIGHLIGHT V3 */
+
+#ppi-tours-app .ppi-highlight-design-sample .ppi-sign-face {
+  display:contents;
+}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"] {
+  position:relative;
+  overflow:hidden;
+  padding-bottom:40px;
+}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample {
+  position:relative;
+  overflow:visible;
+  z-index:1;
+  background:transparent;
+  border:2px solid #596367;
+  border-radius:4px;
+  padding:4px;
+  box-shadow:0 2px 6px #0005;
+}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-sign-face {
+  display:flex;
+  align-items:center;
+  gap:4px;
+  padding:4px 7px;
+  background:#f3ce47;
+  color:#222;
+  border:1px solid #292923;
+  border-radius:2px;
+  box-shadow:inset 0 0 0 2px #f3ce47,
+             inset 0 0 0 3px #292923;
+}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample::before,
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample::after {
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  height:4px;
+  background:linear-gradient(to right,
+    transparent 19%,#aeb8ba 19%,#aeb8ba 23%,
+    transparent 23%,transparent 77%,
+    #aeb8ba 77%,#aeb8ba 81%,transparent 81%);
+}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample::before {top:0}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample::after {bottom:0}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]::after {
+  content:"";
+  position:absolute;
+  left:calc(50% - 18px);
+  bottom:9px;
+  width:20px;
+  height:38px;
+  background:#d5dcdf;
+  clip-path:polygon(
+    90% 0,100% 0,35% 54%,
+    12% 100%,0 100%,22% 53%
+  );
+}
+
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="town-sign"]::before {
+  content:"";
+  position:absolute;
+  bottom:6px;
+  left:calc(50% - 21px);
+  width:7px;
+  height:7px;
+  border-radius:50%;
+  background:#fff;
+  box-shadow:0 0 0 2px #263541;
+  z-index:2;
+}
+
+/* END PPI TOWN SIGN HIGHLIGHT V3 */
+
 
 </style>

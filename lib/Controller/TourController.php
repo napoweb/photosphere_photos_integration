@@ -2406,7 +2406,7 @@ final class TourController extends Controller {
                     // PPI HIGHLIGHT DESIGN V1
                     'highlightStyle' => in_array(
                         $input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass'),
-                        ['glass', 'minimal', 'card', 'anchored'], true
+                        ['glass', 'minimal', 'card', 'anchored', 'town-sign'], true
                     ) ? ($input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass')) : 'glass',
 
                     // PPI HIGHLIGHT VISIBILITY V1

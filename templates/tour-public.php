@@ -45,9 +45,11 @@
       </svg>
       <span class="ppi-anchor-dot" aria-hidden="true"></span>
       <button type="button" class="ppi-anchor-label" aria-expanded="false" aria-controls="ppi-anchor-description-card">
-        <span class="ppi-anchor-info-icon" aria-hidden="true">ⓘ</span>
-        <span class="ppi-anchor-name"></span>
-        <span class="ppi-anchor-arrow" aria-hidden="true">⌃</span>
+        <span class="ppi-sign-face">
+          <span class="ppi-anchor-info-icon" aria-hidden="true">ⓘ</span>
+          <span class="ppi-anchor-name"></span>
+          <span class="ppi-anchor-arrow" aria-hidden="true">⌃</span>
+        </span>
       </button>
       <section id="ppi-anchor-description-card" class="ppi-anchor-card" aria-labelledby="ppi-anchor-title" hidden>
         <div class="ppi-anchor-heading">
@@ -2367,11 +2369,11 @@
   position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;
   opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s;
 }
-#ppi-public-tour[data-highlight-style="anchored"] #ppi-anchored-highlight[data-visible="true"] {
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) #ppi-anchored-highlight[data-visible="true"] {
   opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s;
 }
-#ppi-public-tour:not([data-highlight-style="anchored"]) #ppi-anchored-highlight,
-#ppi-public-tour[data-highlight-style="anchored"] #ppi-public-highlight-info {display:none!important}
+#ppi-public-tour:not([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) #ppi-anchored-highlight,
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) #ppi-public-highlight-info {display:none!important}
 #ppi-public-tour #ppi-anchored-highlight .ppi-anchor-lines {
   position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;
 }
@@ -2436,5 +2438,96 @@
   #ppi-public-tour #ppi-anchored-highlight {transition:none!important}
 }
 /* END PPI ANCHORED HIGHLIGHT V2 */
+
+/* PPI TOWN SIGN HIGHLIGHT V3 */
+
+#ppi-public-tour #ppi-anchored-highlight .ppi-sign-face {
+  display:contents;
+}
+
+/* Stabiler aeusserer Metallrahmen */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label {
+  background:transparent!important;
+  border:2px solid #596367;
+  border-radius:5px;
+  padding:6px;
+  min-height:44px;
+  overflow:visible;
+  backdrop-filter:none;
+  box-shadow:0 2px 5px #0008,
+             inset 0 0 0 1px #c5cbcd;
+}
+
+/* Eigentliche Ortsschild-Tafel */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-sign-face {
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:8px;
+  min-width:0;
+  max-width:100%;
+  box-sizing:border-box;
+  padding:9px 14px;
+  background:#f3ce47;
+  color:#222;
+  border:1.5px solid #292923;
+  border-radius:3px;
+  box-shadow:inset 0 0 0 3px #f3ce47,
+             inset 0 0 0 4px #292923;
+  font:700 15px/1.35 system-ui,sans-serif;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label:hover:not(:disabled)
+.ppi-sign-face {
+  background:#ffdf65;
+}
+
+/* Vier kleine Verbindungsstreben */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label::before,
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label::after {
+  content:"";
+  position:absolute;
+  left:0;
+  right:0;
+  height:6px;
+  pointer-events:none;
+  background:linear-gradient(to right,
+    transparent 19%,#b1babe 19%,#b1babe 22%,
+    transparent 22%,transparent 78%,
+    #b1babe 78%,#b1babe 81%,transparent 81%);
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label::before {
+  top:0;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label::after {
+  bottom:0;
+}
+
+/* Laengerer metallischer Verbindungsstab */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+#ppi-anchored-highlight .ppi-anchor-label-line {
+  stroke:#c5cccf;
+  stroke-width:2.5;
+  stroke-linejoin:round;
+  stroke-linecap:round;
+  filter:drop-shadow(0 1px 1px #000d);
+}
+
+/* END PPI TOWN SIGN HIGHLIGHT V3 */
+
 
 </style>
