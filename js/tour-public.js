@@ -339,7 +339,7 @@
   let autoReady=false;
   let autoYawCarry=false;
 
-  // PPI HIGHLIGHT AUTOROTATION V8
+  // PPI HIGHLIGHT AUTOROTATION V9
   let autoHighlightPlan=null;
 
   const highlightCircle=2*Math.PI;
@@ -760,7 +760,7 @@
     return cap(base+autoSpeedOffset,.5,5);
   }
 
-  /* PPI HIGHLIGHT AUTOROTATION V8 */
+  /* PPI HIGHLIGHT AUTOROTATION V9 */
 
   function highlightModulo(value){
     return (
@@ -919,6 +919,12 @@
     return (t-ramp/2)/(1-ramp);
   }
 
+  // Normal movement remains visible at the
+  // outer edge of the highlight transition.
+  function highlightNormalWeight(progress){
+    return highlightEase((progress-.2)/.8);
+  }
+
   // Plan pitch and zoom independently.
   // Both axes retain the smooth V6 easing curve.
 
@@ -988,49 +994,54 @@
     const inAngle=
       requiredIn+extraIn*fraction;
 
+    const fullReturn=
+      Math.abs(returnValue-standard)<=1e-7;
+
     if(outAngle>0 && behind<outAngle){
+
+      const progress=cap(
+        behind/outAngle,0,1
+      );
+
+      const weight=fullReturn
+        ? highlightNormalWeight(progress)
+        : 0;
+
+      if(control)control.weight=weight;
 
       return mix(
         a,
         returnValue,
-        highlightZoomEase(
-          behind/outAngle
-        )
-      );
+        highlightZoomEase(progress)
+      )+(normal-standard)*weight;
     }
 
     if(inAngle>0 && ahead<inAngle){
 
+      const progress=cap(
+        1-ahead/inAngle,0,1
+      );
+
+      const weight=fullReturn
+        ? highlightNormalWeight(1-progress)
+        : 0;
+
+      if(control)control.weight=weight;
+
       return mix(
         returnValue,
         b,
-        highlightZoomEase(
-          1-ahead/inAngle
-        )
-      );
+        highlightZoomEase(progress)
+      )+(normal-standard)*weight;
     }
 
-    if(Math.abs(returnValue-standard)>1e-7){
-      return returnValue;
-    }
+    if(!fullReturn)return returnValue;
 
-    // Restore the normal autorotation cycle
-    // after reaching the standard view.
-    const clearance=Math.max(
-      0,
-      Math.min(
-        behind-outAngle,
-        ahead-inAngle
-      )-5*Math.PI/180
-    );
+    // Outside the actual highlight window,
+    // normal motion has full authority.
+    if(control)control.weight=1;
 
-    const weight=highlightEase(
-      clearance/(20*Math.PI/180)
-    );
-
-    if(control)control.weight=weight;
-
-    return mix(standard,normal,weight);
+    return normal;
   }
 
   // First approach:
@@ -1053,30 +1064,27 @@
 
     if(span>0 && ahead<=span){
 
-      if(control)control.weight=0;
+      const progress=cap(
+        1-ahead/span,0,1
+      );
+
+      const weight=
+        highlightNormalWeight(1-progress);
+
+      if(control)control.weight=weight;
 
       return mix(
         standard,
         target,
-        highlightZoomEase(
-          1-ahead/span
-        )
-      );
+        highlightZoomEase(progress)
+      )+(normal-standard)*weight;
     }
 
-    const clearance=Math.max(
-      0,ahead-span-5*Math.PI/180
-    );
+    // No prior highlight and no suppression
+    // before the actual approach.
+    if(control)control.weight=1;
 
-    const weight=highlightEase(
-      clearance/(20*Math.PI/180)
-    );
-
-    if(control)control.weight=weight;
-
-    return mix(
-      standard,normal,weight
-    );
+    return normal;
   }
 
   function highlightReturnView(
@@ -1312,7 +1320,7 @@
     );
   }
 
-  /* END PPI HIGHLIGHT AUTOROTATION V8 */
+  /* END PPI HIGHLIGHT AUTOROTATION V9 */
 
   function autoRotationTick(time){
     autoFrame=0;
@@ -1415,7 +1423,7 @@
           // Fade the normal cycle back in
           // from its neutral starting phase.
           highlightPlan.pitchElapsed+=
-            dt*acceleration*weight;
+            dt*acceleration;
         }
 
         pitchTime=highlightPlan.pitchElapsed;
