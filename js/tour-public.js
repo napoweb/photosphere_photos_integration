@@ -1338,7 +1338,7 @@
     // Faster handover after the cinematic intro.
     // Keep the normal manual-resume ramp unchanged.
     const rampDuration=autoYawCarry
-      ? 2000
+      ? 500
       : autoRampDuration;
 
     const progress=cap(
