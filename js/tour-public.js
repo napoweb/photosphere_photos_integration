@@ -2655,7 +2655,7 @@
   };
   const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   function onKeyDown(e){
-    if(e.target?.closest?.('#ppi-anchored-highlight'))return;
+    if(e.target?.closest?.('.ppi-anchored-highlight'))return;
     if(e.target?.closest?.('#ppi-public-highlight-info'))return;
     if(autoSettingsPanel?.contains(e.target))return;
     if(e.target===autoButton || e.target===autoMobileButton)return;
@@ -2667,7 +2667,7 @@
     if(!movementFrame)movementFrame=requestAnimationFrame(tick);
   }
   function onKeyUp(e){
-    if(e.target?.closest?.('#ppi-anchored-highlight')&&!pressed.has(e.key)&&!zoomPressed.has(e.key))return;
+    if(e.target?.closest?.('.ppi-anchored-highlight')&&!pressed.has(e.key)&&!zoomPressed.has(e.key))return;
     if(e.target?.closest?.('#ppi-public-highlight-info'))return;
     if(!keys.has(e.key))return;
     pressed.delete(e.key);
@@ -3247,9 +3247,9 @@
   /* END PPI TOWN SIGN HIGHLIGHT V3 */
 
   /* PPI ANCHORED HIGHLIGHT V2 */
-  let ppiAnchorState=null;
+  const ppiAnchorStates=new Map();
   let ppiAnchorLastView=null;
-  let ppiAnchorNodeCache=null;
+
   let ppiAnchorFailedToken=null;
 
   function ppiAnchorProject(point,view){
@@ -3268,21 +3268,7 @@
     return {x,y,distance:Math.abs(d),score:Math.acos(Math.max(-1,Math.min(1,z)))};
   }
 
-  function ppiAnchorSelect(items,view,previous=-1,keepOpen=false){
-    if(!Array.isArray(items))return null;
-    let best=null,prior=null;
-    for(let index=0;index<Math.min(20,items.length);index++){
-      const item=items[index];
-      if(!Number.isFinite(item?.fov)||item.fov<=0||item.fov>=180)continue;
-      const projected=ppiAnchorProject(item,view);
-      if(!projected||projected.distance>(index===previous?17:15)*Math.PI/180)continue;
-      const candidate={item,index,...projected};
-      if(index===previous)prior=candidate;
-      if(!best||candidate.score<best.score-1e-8)best=candidate;
-    }
-    if(prior&&(keepOpen||!best||prior.score<=best.score+Math.PI/180))return prior;
-    return best;
-  }
+
 
   /* PPI TOWN SIGN ZOOM V3.6 */
 
@@ -3366,200 +3352,599 @@
     return {label,card};
   }
 
-  function ppiAnchorNodes(){
-    if(ppiAnchorNodeCache)return ppiAnchorNodeCache;
-    const layer=byId('ppi-anchored-highlight');
-    if(!layer)return null;
-    return ppiAnchorNodeCache={layer,label:layer.querySelector('.ppi-anchor-label'),card:byId('ppi-anchor-description-card'),
-      close:layer.querySelector('.ppi-anchor-close'),dot:layer.querySelector('.ppi-anchor-dot'),
-      labelLine:layer.querySelector('.ppi-anchor-label-line'),cardLine:layer.querySelector('.ppi-anchor-card-line'),
-      svg:layer.querySelector('svg'),name:layer.querySelector('.ppi-anchor-name'),title:byId('ppi-anchor-title'),
-      description:layer.querySelector('.ppi-anchor-description')};
+
+  /* PPI MULTI ANCHOR V4.1 */
+
+  function ppiAnchorPhase(state,point,now,reduced=false){
+
+    if(!point)return 'hide';
+
+    const active=state &&
+      !Number.isFinite(state.fadeSince);
+
+    const limit=(active?17:15)*Math.PI/180;
+
+    if(point.distance<=limit)return 'show';
+
+    if(!state||reduced)return 'hide';
+
+    if(Number.isFinite(state.fadeSince)&&
+       now-state.fadeSince>=600){
+
+      return 'hide';
+    }
+
+    return 'fade';
+  }
+
+  function ppiAnchorNodes(index,item){
+
+    const template=byId(
+      'ppi-anchored-highlight-template'
+    );
+
+    if(!template?.content?.firstElementChild){
+      throw new Error(
+        'Highlight-Vorlage fehlt.'
+      );
+    }
+
+    const layer=
+      template.content.firstElementChild.cloneNode(true);
+
+    const q=selector=>layer.querySelector(selector);
+
+    const n={
+      layer,
+      label:q('.ppi-anchor-label'),
+      card:q('.ppi-anchor-card'),
+      close:q('.ppi-anchor-close'),
+      dot:q('.ppi-anchor-dot'),
+      labelLine:q('.ppi-anchor-label-line'),
+      cardLine:q('.ppi-anchor-card-line'),
+      svg:q('svg'),
+      name:q('.ppi-anchor-name'),
+      title:q('.ppi-anchor-heading strong'),
+      description:q('.ppi-anchor-description')
+    };
+
+    if(Object.values(n).some(value=>!value)){
+      throw new Error(
+        'Highlight-Vorlage unvollstaendig.'
+      );
+    }
+
+    // Unique IDs for accessibility and DOM access.
+
+    layer.id='ppi-anchored-highlight-'+index;
+
+    n.card.id='ppi-anchor-description-card-'+index;
+    n.title.id='ppi-anchor-title-'+index;
+
+    n.label.setAttribute(
+      'aria-controls',n.card.id
+    );
+
+    n.card.setAttribute(
+      'aria-labelledby',n.title.id
+    );
+
+    layer.dataset.highlightIndex=String(index);
+    layer.dataset.visible='false';
+    layer.dataset.immediate='true';
+
+    layer.inert=true;
+
+    layer.setAttribute('aria-hidden','true');
+
+    const name=typeof item.name==='string' &&
+      item.name.trim()
+        ? item.name
+        : 'Highlight '+(index+1);
+
+    const description=
+      typeof item.description==='string'
+        ? item.description.trim()
+        : '';
+
+    n.name.textContent=name;
+    n.title.textContent=name;
+    n.label.title=name;
+
+    n.description.textContent=description;
+
+    n.label.disabled=!description;
+
+    layer.dataset.hasDescription=
+      String(Boolean(description));
+
+    n.card.hidden=true;
+
+    n.cardLine.setAttribute('hidden','');
+
+    template.before(layer);
+
+    const state={
+      token:loaderToken,
+      index,
+      n,
+      open:false,
+      fadeSince:null,
+      fresh:true
+    };
+
+    ppiAnchorStates.set(index,state);
+
+    n.label.addEventListener('click',()=>{
+
+      ppiAnchorSetOpen(
+        state,!state.open
+      );
+    });
+
+    n.close.addEventListener('click',()=>{
+
+      ppiAnchorSetOpen(state,false);
+
+      if(n.label.isConnected){
+        n.label.focus({preventScroll:true});
+      }
+    });
+
+    layer.addEventListener('keydown',event=>{
+
+      if(event.key!=='Escape'||!state.open)return;
+
+      event.preventDefault();
+      event.stopPropagation();
+
+      ppiAnchorSetOpen(state,false);
+
+      if(n.label.isConnected){
+        n.label.focus({preventScroll:true});
+      }
+    });
+
+    return state;
+  }
+
+  function ppiAnchorRemove(index){
+
+    const state=ppiAnchorStates.get(index);
+
+    if(!state)return;
+
+    const layer=state.n.layer;
+
+    if(layer.contains(document.activeElement)){
+      surface.focus({preventScroll:true});
+    }
+
+    layer.remove();
+
+    ppiAnchorStates.delete(index);
   }
 
   function ppiAnchorHide(){
-    ppiAnchorState=null;
+
+    for(const index of ppiAnchorStates.keys()){
+      ppiAnchorRemove(index);
+    }
+
     ppiAnchorLastView=null;
-    const n=ppiAnchorNodes();
-    const hard=ppiUsesAnchoredHighlight();
-    if(!n||(!hard&&n.layer.dataset.visible!=='true'))return;
-    if(hard)n.layer.dataset.immediate='true';
-    if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
-    n.layer.dataset.visible='false';
-    n.layer.inert=true;
-    n.layer.setAttribute('aria-hidden','true');
-    n.card.hidden=true;
-    n.cardLine.setAttribute('hidden','');
-    n.label.setAttribute('aria-expanded','false');
   }
 
-  function ppiAnchorSetOpen(n,open){
-    if(!ppiAnchorState)return;
-    ppiAnchorState.open=Boolean(open)&&!n.label.disabled;
-    n.card.hidden=!ppiAnchorState.open;
-    n.label.setAttribute('aria-expanded',String(ppiAnchorState.open));
-    if(ppiAnchorState.open)n.description.scrollTop=0;
-    if(ppiAnchorLastView)ppiAnchorUpdate(ppiAnchorLastView);
+  function ppiAnchorSetOpen(state,open){
+
+    if(ppiAnchorStates.get(state.index)!==state ||
+       state.n.layer.dataset.visible!=='true'){
+
+      return;
+    }
+
+    open=Boolean(open)&&!state.n.label.disabled;
+
+    function set(target,value){
+
+      target.open=value;
+
+      target.n.card.hidden=!value;
+
+      target.n.label.setAttribute(
+        'aria-expanded',String(value)
+      );
+
+      if(!value){
+        target.n.cardLine.setAttribute('hidden','');
+      }
+    }
+
+    // Keep at most one expanded description.
+
+    if(open){
+
+      for(const other of ppiAnchorStates.values()){
+
+        if(other!==state&&other.open){
+          set(other,false);
+        }
+      }
+    }
+
+    set(state,open);
+
+    if(open){
+      state.n.description.scrollTop=0;
+    }
+
+    if(ppiAnchorLastView){
+      ppiAnchorUpdate(ppiAnchorLastView);
+    }
   }
 
-  function ppiAnchorBind(n){
-    if(n.layer.dataset.bound==='true')return;
-    n.layer.dataset.bound='true';
-    n.label.addEventListener('click',()=>ppiAnchorSetOpen(n,!ppiAnchorState?.open));
-    n.close.addEventListener('click',()=>{
-      ppiAnchorSetOpen(n,false);n.label.focus({preventScroll:true});
-    });
-    n.layer.addEventListener('keydown',event=>{
-      if(event.key!=='Escape'||!ppiAnchorState?.open)return;
-      event.preventDefault();event.stopPropagation();
-      ppiAnchorSetOpen(n,false);n.label.focus({preventScroll:true});
-    });
+  // =================================================
+  // COLLISION AVOIDANCE
+  // Only the label is moved, never its anchor.
+  // =================================================
+
+  function ppiAnchorOverlap(a,b,gap=8){
+
+    const x=Math.min(
+      a.x+a.w,b.x+b.w
+    )+gap-Math.max(a.x,b.x);
+
+    const y=Math.min(
+      a.y+a.h,b.y+b.h
+    )+gap-Math.max(a.y,b.y);
+
+    return Math.max(0,x)*Math.max(0,y);
   }
+
+  function ppiAnchorAvoidCollision(
+    rect,occupied,w,h,top,bottom
+  ){
+
+    if(!occupied.length)return rect;
+
+    const clamp=(v,a,b)=>
+      Math.max(a,Math.min(Math.max(a,b),v));
+
+    const minY=Math.max(8,Math.min(top,h-8));
+
+    const maxY=Math.max(
+      minY,h-Math.max(8,bottom)-rect.h
+    );
+
+    const gap=8;
+
+    const make=(x,y)=>({
+      ...rect,
+      x:clamp(x,8,w-8-rect.w),
+      y:clamp(y,minY,maxY)
+    });
+
+    const overlap=candidate=>occupied.reduce(
+      (sum,other)=>
+        sum+ppiAnchorOverlap(candidate,other,gap),
+      0
+    );
+
+    const initial=make(rect.x,rect.y);
+
+    let best=initial;
+    let bestOverlap=overlap(best);
+    let bestDistance=0;
+
+    // Preserve the original layout whenever possible.
+
+    if(bestOverlap===0)return best;
+
+    function consider(x,y){
+
+      const candidate=make(x,y);
+      const area=overlap(candidate);
+
+      const dx=candidate.x-rect.x;
+      const dy=candidate.y-rect.y;
+
+      // Prefer short moves and vertical staggering.
+
+      const distance=dx*dx*1.25+dy*dy;
+
+      if(area<bestOverlap-1e-6 ||
+         (Math.abs(area-bestOverlap)<1e-6 &&
+          distance<bestDistance)){
+
+        best=candidate;
+        bestOverlap=area;
+        bestDistance=distance;
+      }
+    }
+
+    for(const other of occupied){
+
+      const above=other.y-rect.h-gap;
+      const below=other.y+other.h+gap;
+
+      const left=other.x-rect.w-gap;
+      const right=other.x+other.w+gap;
+
+      consider(rect.x,above);
+      consider(rect.x,below);
+
+      consider(left,rect.y);
+      consider(right,rect.y);
+
+      consider(left,above);
+      consider(left,below);
+      consider(right,above);
+      consider(right,below);
+    }
+
+    return best;
+  }
+
+  // =================================================
+  // SHARED FRAME UPDATE
+  // =================================================
 
   function ppiAnchorUpdate(view){
-    // Called after the real panorama frame has been rendered. No extra RAF,
-    // no camera mutation, no dependency on whether autorotation is enabled.
-    if(!ppiUsesAnchoredHighlight()||display.showHighlights===false||
-       !autoReady||!view?.ready||surface.hidden||viewer.hidden||document.hidden||startZoom){
-      if(ppiAnchorState)ppiAnchorHide();
+
+    if(!ppiUsesAnchoredHighlight() ||
+       display.showHighlights===false ||
+       !autoReady ||
+       !view?.ready ||
+       surface.hidden ||
+       viewer.hidden ||
+       document.hidden ||
+       startZoom){
+
+      ppiAnchorHide();
+
       return;
     }
-    const image=tour?.images?.find(item=>Number(item.id)===Number(current));
-    /* PPI TOWN SIGN FADE TRACK V3.7 */
 
-    const trackFade=ppiUsesAnchoredHighlight();
+    const image=tour?.images?.find(
+      item=>Number(item.id)===Number(current)
+    );
+
+    const items=Array.isArray(image?.highlights)
+      ? image.highlights.slice(0,20)
+      : [];
+
     const now=performance.now();
 
-    let prior=ppiAnchorState?.token===loaderToken
-      ? ppiAnchorState : null;
+    const reduced=window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    ).matches;
 
-    // Erst nach vollstaendigem Ausblenden entfernen.
-    if(trackFade&&Number.isFinite(prior?.fadeSince)&&
-       now-prior.fadeSince>=600){
-      ppiAnchorHide();
-      prior=null;
-    }
+    ppiAnchorLastView=view;
 
-    const wasFading=trackFade&&
-      Number.isFinite(prior?.fadeSince);
+    const visible=[];
 
-    let chosen=ppiAnchorSelect(
-      image?.highlights,
-      view,
-      wasFading?-1:(prior?.index??-1),
-      !wasFading&&Boolean(prior?.open)
+    const bottom=nav.hidden
+      ? 8
+      : Math.min(
+          view.height*.35,
+          nav.offsetHeight+24
+        );
+
+    const top=Math.min(56,view.height*.15);
+
+    const available=Math.max(
+      80,view.height-top-bottom-12
     );
 
-    let fading=false;
+    const maxCard=Math.min(
+      260,available,
+      Math.max(100,view.height*.46)
+    );
 
-    if(trackFade&&prior&&
-       (!chosen||(wasFading&&chosen.index!==prior.index))){
+    const limits=sphere?.getZoomLimits?.();
 
-      const item=image?.highlights?.[prior.index];
+    // Remove stale panorama states.
 
-      // Auch ausserhalb des normalen Einblendwinkels
-      // die tatsaechliche Position weiter berechnen.
-      const point=ppiAnchorProject(item,view);
+    for(const [index,state] of ppiAnchorStates){
 
-      if(point&&!window.matchMedia(
-        '(prefers-reduced-motion: reduce)'
-      ).matches){
+      if(state.token!==loaderToken ||
+         index>=items.length){
 
-        if(!wasFading)prior.fadeSince=now;
+        ppiAnchorRemove(index);
+      }
+    }
 
-        chosen={item,index:prior.index,...point};
-        fading=true;
+    // Independently project every highlight.
+    // cameraEnabled is deliberately NOT checked here.
 
-      }else{
-        // Ausserhalb des Bildbereichs niemals
-        // eine eingefrorene Position anzeigen.
-        ppiAnchorHide();
-        prior=null;
+    for(let index=0;index<items.length;index++){
+
+      const item=items[index];
+
+      let state=ppiAnchorStates.get(index);
+
+      const valid=Number.isFinite(item?.fov) &&
+        item.fov>0 && item.fov<180;
+
+      const point=valid
+        ? ppiAnchorProject(item,view)
+        : null;
+
+      const phase=ppiAnchorPhase(
+        state,point,now,reduced
+      );
+
+      if(phase==='hide'){
+
+        ppiAnchorRemove(index);
+
+        continue;
       }
 
-    }else if(trackFade&&prior){
-      // Bei erneuter Annaeherung weich einblenden.
-      delete prior.fadeSince;
-    }
+      if(!state){
+        state=ppiAnchorNodes(index,item);
+      }
 
-    if(!chosen){
-      if(ppiAnchorState)ppiAnchorHide();
-      return;
-    }
+      if(phase==='fade'){
 
-    /* END PPI TOWN SIGN FADE TRACK V3.7 */
-    const n=ppiAnchorNodes();
-    if(!n)return;
-    ppiAnchorBind(n);
-    ppiAnchorLastView=view;
-    if(!prior||prior.index!==chosen.index){
-      if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
-      const name=typeof chosen.item.name==='string'&&chosen.item.name.trim()?chosen.item.name:'Highlight '+(chosen.index+1);
-      const description=typeof chosen.item.description==='string'?chosen.item.description.trim():'';
-      ppiAnchorState={token:loaderToken,index:chosen.index,open:false};
-      n.name.textContent=name;n.title.textContent=name;n.label.title=name;
-      n.description.textContent=description;
-      n.label.disabled=!description;
-      n.layer.dataset.hasDescription=String(Boolean(description));
-      n.label.setAttribute('aria-expanded','false');
-      n.card.hidden=true;
-    }
-    // Keep an open description readable within the current viewport.
-    const bottom=nav.hidden?8:Math.min(view.height*.35,nav.offsetHeight+24);
-    const top=Math.min(56,view.height*.15);
-    const available=Math.max(80,view.height-top-bottom-12);
-    n.layer.style.setProperty('--ppi-anchor-card-max',Math.min(260,available,Math.max(100,view.height*.46))+'px');
-    const open=ppiAnchorState.open;
-    const lw=n.label.offsetWidth,lh=n.label.offsetHeight;
-    const cw=open?n.card.offsetWidth:0,ch=open?n.card.offsetHeight:0;
-    const townSign=ppiUsesAnchoredHighlight();
+        if(!Number.isFinite(state.fadeSince)){
+          state.fadeSince=now;
+        }
 
-    const layout=ppiAnchorLayout(
-      chosen,view.width,view.height,
-      lw,lh,cw,ch,top,bottom,townSign,
-      townSign?view.fov:NaN,
-      townSign?sphere?.getZoomLimits?.():null
-    );
-    const move=(element,x,y)=>{element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;};
-    move(n.dot,chosen.x-6,chosen.y-6);
-    move(n.label,layout.label.x,layout.label.y);
-    if(layout.card)move(n.card,layout.card.x,layout.card.y);
-    n.svg.setAttribute('viewBox',`0 0 ${view.width} ${view.height}`);
-    const line=(path,rect)=>{
-      const x=Math.max(rect.x,Math.min(rect.x+rect.w,chosen.x));
-      const y=Math.max(rect.y,Math.min(rect.y+rect.h,chosen.y));
-      path.setAttribute('d',`M ${chosen.x} ${chosen.y} L ${x} ${y}`);
-    };
-    if(townSign){
-      n.labelLine.setAttribute(
-        'd',ppiTownSignPath(chosen,layout.label)
+      }else{
+
+        state.fadeSince=null;
+      }
+
+      const n=state.n;
+
+      n.layer.style.setProperty(
+        '--ppi-anchor-card-max',
+        maxCard+'px'
       );
-    }else{
-      line(n.labelLine,layout.label);
-    }
-    if(layout.card){line(n.cardLine,layout.card);n.cardLine.removeAttribute('hidden');}
-    else n.cardLine.setAttribute('hidden','');
-    if(trackFade&&n.layer.dataset.immediate==='true'){
-      // Versteckten Ausgangszustand sicherstellen.
-      void getComputedStyle(n.layer).opacity;
-      delete n.layer.dataset.immediate;
+
+      const lw=n.label.offsetWidth;
+      const lh=n.label.offsetHeight;
+
+      const cw=state.open
+        ? n.card.offsetWidth : 0;
+
+      const ch=state.open
+        ? n.card.offsetHeight : 0;
+
+      // Reuse V4.0 motion, zoom and stem geometry.
+
+      const layout=ppiAnchorLayout(
+        point,
+        view.width,view.height,
+        lw,lh,cw,ch,
+        top,bottom,true,
+        view.fov,limits
+      );
+
+      visible.push({
+        state,point,phase,layout
+      });
     }
 
-    if(fading){
-      if(n.layer.contains(document.activeElement)){
+    // Stable ordering prevents unnecessary changes
+    // when the camera continues rotating.
+
+    visible.sort((a,b)=>
+      Number(b.state.open)-Number(a.state.open) ||
+      a.state.index-b.state.index
+    );
+
+    const occupied=[];
+
+    // Reserve the open description card.
+
+    for(const entry of visible){
+
+      if(entry.layout.card){
+
+        occupied.push(entry.layout.card);
+      }
+    }
+
+    for(const entry of visible){
+
+      const {state,point,phase,layout}=entry;
+
+      const n=state.n;
+
+      layout.label=ppiAnchorAvoidCollision(
+        layout.label,occupied,
+        view.width,view.height,
+        top,bottom
+      );
+
+      occupied.push(layout.label);
+
+      const move=(element,x,y)=>{
+
+        element.style.transform=
+          `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+      };
+
+      // Exact original projection.
+      // Collision handling never changes these values.
+
+      move(n.dot,point.x-6,point.y-6);
+
+      move(
+        n.label,
+        layout.label.x,
+        layout.label.y
+      );
+
+      n.svg.setAttribute(
+        'viewBox',
+        `0 0 ${view.width} ${view.height}`
+      );
+
+      n.labelLine.setAttribute(
+        'd',
+        ppiTownSignPath(point,layout.label)
+      );
+
+      if(layout.card){
+
+        const r=layout.card;
+
+        move(n.card,r.x,r.y);
+
+        const x=Math.max(
+          r.x,Math.min(r.x+r.w,point.x)
+        );
+
+        const y=Math.max(
+          r.y,Math.min(r.y+r.h,point.y)
+        );
+
+        n.cardLine.setAttribute(
+          'd',
+          `M ${point.x} ${point.y} L ${x} ${y}`
+        );
+
+        n.cardLine.removeAttribute('hidden');
+
+      }else{
+
+        n.cardLine.setAttribute('hidden','');
+      }
+
+      // Finish geometry before starting the fade-in.
+
+      if(state.fresh){
+
+        void getComputedStyle(n.layer).opacity;
+
+        delete n.layer.dataset.immediate;
+
+        state.fresh=false;
+      }
+
+      const fading=phase==='fade';
+
+      if(fading &&
+         n.layer.contains(document.activeElement)){
+
         surface.focus({preventScroll:true});
       }
 
-      n.layer.inert=true;
-      n.layer.setAttribute('aria-hidden','true');
-      n.layer.dataset.visible='false';
+      n.layer.inert=fading;
 
-    }else{
-      n.layer.inert=false;
-      n.layer.setAttribute('aria-hidden','false');
-      n.layer.dataset.visible='true';
+      n.layer.setAttribute(
+        'aria-hidden',String(fading)
+      );
+
+      n.layer.dataset.visible=
+        fading?'false':'true';
     }
   }
+
+  /* END PPI MULTI ANCHOR V4.1 */
+
   /* END PPI ANCHORED HIGHLIGHT V2 */
 
   async function showImage(id) {
@@ -3849,7 +4234,7 @@
     else if(ppiUsesAnchoredHighlight())sphere?.refreshMarkers();
   });
   const ppiAnchorNavObserver=new MutationObserver(()=>{
-    if(ppiUsesAnchoredHighlight()&&ppiAnchorState)sphere?.refreshMarkers();
+    if(ppiUsesAnchoredHighlight()&&ppiAnchorStates.size)sphere?.refreshMarkers();
   });
   ppiAnchorNavObserver.observe(nav,{attributes:true,attributeFilter:['hidden']});
   window.addEventListener('pagehide',()=>{

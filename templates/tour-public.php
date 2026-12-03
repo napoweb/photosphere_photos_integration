@@ -38,7 +38,8 @@
     <img id="ppi-public-tour-watermark" alt="" aria-hidden="true" hidden />
     <div id="ppi-public-sphere" aria-label="Interaktives 360°-Panorama" tabindex="0" hidden></div>
     <!-- PPI ANCHORED HIGHLIGHT V2 -->
-    <div id="ppi-anchored-highlight" data-visible="false" aria-hidden="true" inert>
+    <template id="ppi-anchored-highlight-template">
+    <div class="ppi-anchored-highlight" data-visible="false" aria-hidden="true" inert>
       <svg class="ppi-anchor-lines" aria-hidden="true" focusable="false">
         <path class="ppi-anchor-label-line"/>
         <path class="ppi-anchor-card-line" hidden/>
@@ -59,6 +60,7 @@
         <div class="ppi-anchor-description" tabindex="0"></div>
       </section>
     </div>
+    </template>
     <!-- END PPI ANCHORED HIGHLIGHT V2 -->
 
     <div class="ppi-public-overlay ppi-public-top" id="ppi-public-topbar">
@@ -2365,28 +2367,28 @@
 
 
 /* PPI ANCHORED HIGHLIGHT V2 */
-#ppi-public-tour #ppi-anchored-highlight {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) {
   position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;
   opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s;
 }
-#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) #ppi-anchored-highlight[data-visible="true"] {
+#ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) :is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-visible="true"] {
   opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s;
 }
-#ppi-public-tour:not([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) #ppi-anchored-highlight,
+#ppi-public-tour:not([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) :is(#ppi-anchored-highlight,.ppi-anchored-highlight),
 #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"]) #ppi-public-highlight-info {display:none!important}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-lines {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-lines {
   position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-lines path {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-lines path {
   fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.5;
   stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #000b);
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-dot {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-dot {
   position:absolute;left:0;top:0;width:12px;height:12px;box-sizing:border-box;
   background:#fff;border:2px solid #263541;border-radius:50%;
   box-shadow:0 0 0 1px #fff,0 2px 6px #000b;pointer-events:none;
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label {
   position:absolute;top:0;left:0;display:flex;align-items:center;justify-content:center;gap:8px;
   max-width:min(260px,calc(100% - 24px));min-width:0;min-height:36px;
   width:max-content;height:auto;box-sizing:border-box;margin:0;padding:7px 12px;
@@ -2394,18 +2396,18 @@
   border-radius:18px;box-shadow:0 3px 12px #0006;backdrop-filter:blur(8px);
   font:600 14px/1.35 system-ui,sans-serif;cursor:pointer;pointer-events:none;
 }
-#ppi-public-tour #ppi-anchored-highlight[data-visible="true"] .ppi-anchor-label:not(:disabled),
-#ppi-public-tour #ppi-anchored-highlight[data-visible="true"] .ppi-anchor-card {pointer-events:auto}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label:hover:not(:disabled) {background:rgba(7,20,31,.92)}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label:focus-visible,
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close:focus-visible {outline:2px solid white;outline-offset:3px}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label:disabled {opacity:1!important;cursor:default;pointer-events:none}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-arrow {flex-shrink:0}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label[aria-expanded="true"] .ppi-anchor-arrow {transform:rotate(180deg)}
-#ppi-public-tour #ppi-anchored-highlight[data-has-description="false"] .ppi-anchor-info-icon,
-#ppi-public-tour #ppi-anchored-highlight[data-has-description="false"] .ppi-anchor-arrow {display:none}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-card {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-visible="true"] .ppi-anchor-label:not(:disabled),
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-visible="true"] .ppi-anchor-card {pointer-events:auto}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label:hover:not(:disabled) {background:rgba(7,20,31,.92)}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label:focus-visible,
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-close:focus-visible {outline:2px solid white;outline-offset:3px}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label:disabled {opacity:1!important;cursor:default;pointer-events:none}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-arrow {flex-shrink:0}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label[aria-expanded="true"] .ppi-anchor-arrow {transform:rotate(180deg)}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-has-description="false"] .ppi-anchor-info-icon,
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-has-description="false"] .ppi-anchor-arrow {display:none}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-card {
   position:absolute;top:0;left:0;display:flex;flex-direction:column;gap:8px;
   width:min(300px,calc(100% - 24px));max-height:var(--ppi-anchor-card-max,48vh);
   box-sizing:border-box;margin:0;padding:12px 14px;
@@ -2413,42 +2415,42 @@
   border:1px solid rgba(255,255,255,.32);border-left:3px solid rgba(255,255,255,.9);
   border-radius:10px;box-shadow:0 4px 20px #0007;backdrop-filter:blur(12px);pointer-events:none;
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-heading {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-heading {
   display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:0;
   padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.2);
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-heading strong {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-heading strong {
   font:600 15px/1.3 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-close {
   flex:0 0 32px;width:32px;height:32px;min-width:0;min-height:0;margin:0;padding:0;
   border:0;border-radius:6px;background:transparent;color:#fff;font-size:23px;cursor:pointer;
 }
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close:hover {background:#fff2}
-#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-description {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-close:hover {background:#fff2}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-description {
   font:400 14px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;
   min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
 }
-#ppi-public-tour #ppi-anchored-highlight [hidden] {display:none!important}
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) [hidden] {display:none!important}
 @media(pointer:coarse) {
-  #ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label {min-height:44px}
-  #ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close {width:44px;height:44px;flex-basis:44px}
+  #ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label {min-height:44px}
+  #ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-close {width:44px;height:44px;flex-basis:44px}
 }
 @media(prefers-reduced-motion:reduce) {
-  #ppi-public-tour #ppi-anchored-highlight {transition:none!important}
+  #ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) {transition:none!important}
 }
 /* END PPI ANCHORED HIGHLIGHT V2 */
 
 /* PPI TOWN SIGN HIGHLIGHT V3 */
 
-#ppi-public-tour #ppi-anchored-highlight .ppi-sign-face {
+#ppi-public-tour :is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-sign-face {
   display:contents;
 }
 
 /* Stabiler aeusserer Metallrahmen */
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label {
   background:transparent!important;
   border:2px solid #596367;
   border-radius:5px;
@@ -2463,7 +2465,7 @@
 /* Eigentliche Ortsschild-Tafel */
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-sign-face {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-sign-face {
   display:flex;
   align-items:center;
   justify-content:center;
@@ -2482,7 +2484,7 @@
 }
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label:hover:not(:disabled)
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label:hover:not(:disabled)
 .ppi-sign-face {
   background:#ffdf65;
 }
@@ -2490,10 +2492,10 @@
 /* Vier kleine Verbindungsstreben */
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label::before,
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label::before,
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label::after {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label::after {
   content:"";
   position:absolute;
   left:0;
@@ -2507,19 +2509,19 @@
 }
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label::before {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label::before {
   top:0;
 }
 
 #ppi-public-tour[data-highlight-style="town-sign"]
-#ppi-anchored-highlight .ppi-anchor-label::after {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label::after {
   bottom:0;
 }
 
 /* Laengerer metallischer Verbindungsstab */
 
 #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
-#ppi-anchored-highlight .ppi-anchor-label-line {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) .ppi-anchor-label-line {
   stroke:#c5cccf;
   stroke-width:2.5;
   stroke-linejoin:round;
@@ -2532,14 +2534,14 @@
 /* PPI TOWN SIGN FADE V3.6 */
 
 #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
-#ppi-anchored-highlight {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) {
   transition:
     opacity 600ms cubic-bezier(.16,1,.30,1),
     visibility 0s linear 600ms;
 }
 
 #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
-#ppi-anchored-highlight[data-visible="true"] {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-visible="true"] {
   transition:
     opacity 650ms cubic-bezier(.42,0,.50,1),
     visibility 0s;
@@ -2547,7 +2549,7 @@
 
 @media(prefers-reduced-motion:reduce) {
   #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
-  #ppi-anchored-highlight {
+  :is(#ppi-anchored-highlight,.ppi-anchored-highlight) {
     transition:none!important;
   }
 }
@@ -2557,14 +2559,14 @@
 /* PPI TOWN SIGN FADE TRACK V3.7 */
 
 #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
-#ppi-anchored-highlight[data-immediate="true"] {
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-immediate="true"] {
   transition:none!important;
   opacity:0!important;
   visibility:hidden!important;
 }
 
 #ppi-public-tour:is([data-highlight-style="anchored"],[data-highlight-style="town-sign"])
-#ppi-anchored-highlight :is(
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight) :is(
   .ppi-anchor-dot,
   .ppi-anchor-label,
   .ppi-anchor-card,
