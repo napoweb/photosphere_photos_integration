@@ -2198,6 +2198,29 @@ final class TourController extends Controller {
                 return null;
             }
 
+            // PPI HIGHLIGHT NAMES V1: optional plain text.
+            if (array_key_exists('name', $item)) {
+
+                $name = $item['name'];
+
+                if (!is_string($name) ||
+                    !mb_check_encoding($name, 'UTF-8') ||
+                    preg_match('/[\p{Cc}\p{Zl}\p{Zp}]/u', $name) !== 0) {
+
+                    return null;
+                }
+
+                $name = trim($name);
+
+                if (mb_strlen($name, 'UTF-8') > 80) {
+                    return null;
+                }
+
+                if ($name !== '') {
+                    $view['name'] = $name;
+                }
+            }
+
             $result[] = $view;
         }
 

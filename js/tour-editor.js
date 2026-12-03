@@ -282,6 +282,43 @@
     );
   }
 
+  // PPI HIGHLIGHT NAMES V1
+
+  function ppiHighlightName(view,index){
+
+    return typeof view.name==='string' &&
+           view.name.trim()
+      ? view.name
+      : 'Highlight '+(index+1);
+  }
+
+  function ppiHighlightRenameItems(items,index,value){
+
+    if(!items[index] ||
+       typeof value!=='string' ||
+       /[\p{Cc}\p{Zl}\p{Zp}]/u.test(value)){
+      return null;
+    }
+
+    const name=value.trim();
+
+    if(Array.from(name).length>80){
+      return null;
+    }
+
+    const next=[...items];
+
+    next[index]={...items[index]};
+
+    if(name){
+      next[index].name=name;
+    }else{
+      delete next[index].name;
+    }
+
+    return next;
+  }
+
   function ppiHighlightRender(){
     const items=ppiHighlightItems();
     const ready=ppiHighlightReady();
@@ -336,8 +373,11 @@
 
       const label=document.createElement('span');
 
-      label.textContent='★ Highlight '+(index+1)+
+      label.textContent='★ '+ppiHighlightName(view,index)+
         ' · '+Number(view.fov).toFixed(0)+'°';
+
+      label.style.minWidth='0';
+      label.style.overflowWrap='anywhere';
 
       label.style.flex='1';
 
@@ -347,7 +387,8 @@
         b.title=title;
         b.setAttribute('aria-label',title);
         b.textContent=icon;
-        b.disabled=!ready;
+        b.disabled=!ready ||
+          (title==='Highlight umbenennen' && Boolean(draft));
         b.addEventListener('click',callback);
         return b;
       }
@@ -363,6 +404,116 @@
 
         button('Highlight bearbeiten','✎',()=>{
           ppiHighlightBegin(index);
+        }),
+
+        button('Highlight umbenennen','Aa',()=>{
+
+          if(!ppiHighlightReady() ||
+             ppiHighlightDraft ||
+             ppiHighlightItems()[index]!==view){
+            return;
+          }
+
+          // Only one name editor at a time.
+          list.querySelector(
+            '[data-ppi-highlight-rename]'
+          )?.remove();
+
+          const editor=document.createElement('div');
+
+          editor.dataset.ppiHighlightRename='1';
+
+          Object.assign(editor.style,{
+            flex:'1 0 100%',
+            display:'flex',
+            gap:'6px',
+            alignItems:'center',
+            flexWrap:'wrap'
+          });
+
+          const input=document.createElement('input');
+
+          input.type='text';
+          input.maxLength=160;
+
+          input.value=typeof view.name==='string'
+            ? view.name
+            : '';
+
+          input.placeholder='Highlight '+(index+1);
+
+          input.setAttribute(
+            'aria-label',
+            'Individueller Highlight-Name (max. 80 Zeichen)'
+          );
+
+          input.style.flex='1';
+          input.style.minWidth='120px';
+
+          const save=button('Namen speichern','✓',()=>{
+
+            if(!ppiHighlightReady() ||
+               ppiHighlightDraft ||
+               !list.contains(editor) ||
+               ppiHighlightItems()[index]!==view){
+              return;
+            }
+
+            const next=ppiHighlightRenameItems(
+              ppiHighlightItems(),
+              index,
+              input.value
+            );
+
+            if(!next){
+
+              input.setCustomValidity(
+                'Bitte maximal 80 Zeichen ohne Steuerzeichen eingeben.'
+              );
+
+              input.reportValidity();
+
+              return;
+            }
+
+            editor.remove();
+
+            void ppiHighlightPersist(next);
+          });
+
+          const cancel=button(
+            'Umbenennen abbrechen','×',()=>{
+              editor.remove();
+            }
+          );
+
+          input.addEventListener('input',()=>{
+            input.setCustomValidity('');
+          });
+
+          input.addEventListener('keydown',event=>{
+
+            if(event.isComposing)return;
+
+            if(event.key==='Enter' ||
+               event.key==='Escape'){
+
+              event.preventDefault();
+              event.stopPropagation();
+
+              if(event.key==='Enter'){
+                save.click();
+              }else{
+                cancel.click();
+              }
+            }
+          });
+
+          editor.append(input,save,cancel);
+          row.append(editor);
+
+          input.focus();
+          input.select();
         }),
 
         button('Highlight löschen','×',()=>{
@@ -474,7 +625,8 @@
 
     if(index>=0){
       if(index>=next.length)return true;
-      next[index]=item;
+      // Keep metadata when editing position or zoom.
+      next[index]={...next[index],...item};
     }else{
       if(next.length>=ppiHighlightLimit)return true;
       next.push(item);
