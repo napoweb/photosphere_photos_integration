@@ -394,7 +394,7 @@
   // PPI VERTICAL CENTER V1
   // Fixed vertical reference in radians.
   const standardPitch = 0;
-  const startZoomYawRamp = 4500;
+  const startZoomYawRamp = 3500;
 
   let startZoom = null;
 
@@ -606,7 +606,7 @@
     );
 
     const boostStart = 0.30;
-    const boostPeak = 0.60;
+    const boostPeak = 0.45;
 
     const boostProgress = cap(
       motionProgress <= boostPeak
@@ -1334,8 +1334,15 @@
 
     autoPreviousTime=time;
 
+    // PPI INTRO HANDOVER V1
+    // Faster handover after the cinematic intro.
+    // Keep the normal manual-resume ramp unchanged.
+    const rampDuration=autoYawCarry
+      ? 2000
+      : autoRampDuration;
+
     const progress=cap(
-      (time-autoRampStart)/autoRampDuration,0,1
+      (time-autoRampStart)/rampDuration,0,1
     );
 
     const acceleration=progress*progress*(3-2*progress);
