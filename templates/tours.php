@@ -744,6 +744,7 @@
             <option value="glass">Transparent</option>
             <option value="minimal">Minimalistisch</option>
             <option value="card">Infokarte</option>
+            <option value="anchored">Objektgebunden</option>
           </select>
         </div>
         <div class="ppi-design-mini ppi-design-watermark" aria-label="Wasserzeichen der Tour">
@@ -6654,5 +6655,22 @@ label > input[type="checkbox"] {
   border-radius:9px;border-left:3px solid #fff;background:rgba(7,20,31,.85);padding:9px 10px;
 }
 /* END PPI HIGHLIGHT DESIGN V1 */
+
+
+/* PPI ANCHORED HIGHLIGHT V2 */
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] {
+  position:relative;overflow:hidden;padding-bottom:24px;
+}
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] .ppi-highlight-design-sample {
+  position:relative;overflow:visible;border-radius:14px;max-width:100%;
+}
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] .ppi-highlight-design-sample::before {
+  content:"";position:absolute;top:100%;left:50%;width:1px;height:13px;background:#fff;
+}
+#ppi-tours-app #ppi-highlight-design-preview[data-highlight-style="anchored"] .ppi-highlight-design-sample::after {
+  content:"";position:absolute;top:calc(100% + 13px);left:50%;width:7px;height:7px;
+  transform:translateX(-50%);border-radius:50%;background:#fff;box-shadow:0 0 0 2px #17242c;
+}
+/* END PPI ANCHORED HIGHLIGHT V2 */
 
 </style>

@@ -1523,7 +1523,7 @@
   const sizeNames=['Extra klein','Klein','Mittel','Groß','Extra groß'];
   // PPI HIGHLIGHT DESIGN V1
   function ppiNormalizeHighlightStyle(value){
-    return ['glass','minimal','card'].includes(value)?value:'glass';
+    return ['glass','minimal','card','anchored'].includes(value)?value:'glass';
   }
   function ppiRefreshHighlightStyle(){
     byId('ppi-highlight-design-preview').dataset.highlightStyle=

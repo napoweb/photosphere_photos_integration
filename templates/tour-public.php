@@ -37,6 +37,28 @@
   <section class="ppi-public-view" aria-label="360°-Tour" hidden>
     <img id="ppi-public-tour-watermark" alt="" aria-hidden="true" hidden />
     <div id="ppi-public-sphere" aria-label="Interaktives 360°-Panorama" tabindex="0" hidden></div>
+    <!-- PPI ANCHORED HIGHLIGHT V2 -->
+    <div id="ppi-anchored-highlight" data-visible="false" aria-hidden="true" inert>
+      <svg class="ppi-anchor-lines" aria-hidden="true" focusable="false">
+        <path class="ppi-anchor-label-line"/>
+        <path class="ppi-anchor-card-line" hidden/>
+      </svg>
+      <span class="ppi-anchor-dot" aria-hidden="true"></span>
+      <button type="button" class="ppi-anchor-label" aria-expanded="false" aria-controls="ppi-anchor-description-card">
+        <span class="ppi-anchor-info-icon" aria-hidden="true">ⓘ</span>
+        <span class="ppi-anchor-name"></span>
+        <span class="ppi-anchor-arrow" aria-hidden="true">⌃</span>
+      </button>
+      <section id="ppi-anchor-description-card" class="ppi-anchor-card" aria-labelledby="ppi-anchor-title" hidden>
+        <div class="ppi-anchor-heading">
+          <strong id="ppi-anchor-title"></strong>
+          <button type="button" class="ppi-anchor-close" aria-label="Information schließen" title="Information schließen">×</button>
+        </div>
+        <div class="ppi-anchor-description" tabindex="0"></div>
+      </section>
+    </div>
+    <!-- END PPI ANCHORED HIGHLIGHT V2 -->
+
     <div class="ppi-public-overlay ppi-public-top" id="ppi-public-topbar">
       <div class="ppi-public-tourname"><span class="ppi-tour-icon" aria-hidden="true">◎</span><span id="ppi-public-title">360°-Tour</span></div>
       <div class="ppi-public-toolbar">
@@ -2338,5 +2360,81 @@
   border-radius:9px;border-left:3px solid #fff;background:rgba(7,20,31,.90);
 }
 /* END PPI HIGHLIGHT DESIGN V1 */
+
+
+/* PPI ANCHORED HIGHLIGHT V2 */
+#ppi-public-tour #ppi-anchored-highlight {
+  position:absolute;inset:0;z-index:4;overflow:hidden;pointer-events:none;
+  opacity:0;visibility:hidden;transition:opacity .25s ease,visibility 0s linear .25s;
+}
+#ppi-public-tour[data-highlight-style="anchored"] #ppi-anchored-highlight[data-visible="true"] {
+  opacity:1;visibility:visible;transition:opacity .25s ease,visibility 0s;
+}
+#ppi-public-tour:not([data-highlight-style="anchored"]) #ppi-anchored-highlight,
+#ppi-public-tour[data-highlight-style="anchored"] #ppi-public-highlight-info {display:none!important}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-lines {
+  position:absolute;inset:0;width:100%;height:100%;overflow:hidden;pointer-events:none;
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-lines path {
+  fill:none;stroke:rgba(255,255,255,.92);stroke-width:1.5;
+  stroke-linecap:round;stroke-linejoin:round;filter:drop-shadow(0 1px 2px #000b);
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-dot {
+  position:absolute;left:0;top:0;width:12px;height:12px;box-sizing:border-box;
+  background:#fff;border:2px solid #263541;border-radius:50%;
+  box-shadow:0 0 0 1px #fff,0 2px 6px #000b;pointer-events:none;
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label {
+  position:absolute;top:0;left:0;display:flex;align-items:center;justify-content:center;gap:8px;
+  max-width:min(260px,calc(100% - 24px));min-width:0;min-height:36px;
+  width:max-content;height:auto;box-sizing:border-box;margin:0;padding:7px 12px;
+  background:rgba(7,20,31,.74);color:#fff;border:1px solid rgba(255,255,255,.42);
+  border-radius:18px;box-shadow:0 3px 12px #0006;backdrop-filter:blur(8px);
+  font:600 14px/1.35 system-ui,sans-serif;cursor:pointer;pointer-events:none;
+}
+#ppi-public-tour #ppi-anchored-highlight[data-visible="true"] .ppi-anchor-label:not(:disabled),
+#ppi-public-tour #ppi-anchored-highlight[data-visible="true"] .ppi-anchor-card {pointer-events:auto}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label:hover:not(:disabled) {background:rgba(7,20,31,.92)}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label:focus-visible,
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close:focus-visible {outline:2px solid white;outline-offset:3px}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label:disabled {opacity:1!important;cursor:default;pointer-events:none}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-arrow {flex-shrink:0}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label[aria-expanded="true"] .ppi-anchor-arrow {transform:rotate(180deg)}
+#ppi-public-tour #ppi-anchored-highlight[data-has-description="false"] .ppi-anchor-info-icon,
+#ppi-public-tour #ppi-anchored-highlight[data-has-description="false"] .ppi-anchor-arrow {display:none}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-card {
+  position:absolute;top:0;left:0;display:flex;flex-direction:column;gap:8px;
+  width:min(300px,calc(100% - 24px));max-height:var(--ppi-anchor-card-max,48vh);
+  box-sizing:border-box;margin:0;padding:12px 14px;
+  background:rgba(7,20,31,.88);color:#fff;
+  border:1px solid rgba(255,255,255,.32);border-left:3px solid rgba(255,255,255,.9);
+  border-radius:10px;box-shadow:0 4px 20px #0007;backdrop-filter:blur(12px);pointer-events:none;
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-heading {
+  display:flex;align-items:center;justify-content:space-between;gap:9px;min-height:0;
+  padding-bottom:6px;border-bottom:1px solid rgba(255,255,255,.2);
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-heading strong {
+  font:600 15px/1.3 system-ui,sans-serif;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0;
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close {
+  flex:0 0 32px;width:32px;height:32px;min-width:0;min-height:0;margin:0;padding:0;
+  border:0;border-radius:6px;background:transparent;color:#fff;font-size:23px;cursor:pointer;
+}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close:hover {background:#fff2}
+#ppi-public-tour #ppi-anchored-highlight .ppi-anchor-description {
+  font:400 14px/1.45 system-ui,sans-serif;white-space:pre-wrap;overflow-wrap:anywhere;
+  min-height:0;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;
+}
+#ppi-public-tour #ppi-anchored-highlight [hidden] {display:none!important}
+@media(pointer:coarse) {
+  #ppi-public-tour #ppi-anchored-highlight .ppi-anchor-label {min-height:44px}
+  #ppi-public-tour #ppi-anchored-highlight .ppi-anchor-close {width:44px;height:44px;flex-basis:44px}
+}
+@media(prefers-reduced-motion:reduce) {
+  #ppi-public-tour #ppi-anchored-highlight {transition:none!important}
+}
+/* END PPI ANCHORED HIGHLIGHT V2 */
 
 </style>

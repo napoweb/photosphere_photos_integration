@@ -515,6 +515,9 @@
   }
 
   function ppiHighlightInfoUpdate(time,plan){
+    if(display.highlightStyle==='anchored'){
+      ppiHighlightInfoHide();return;
+    }
 
     if(display.showHighlights===false ||
        !plan?.points.length ||
@@ -2652,6 +2655,7 @@
   };
   const keys=new Set(['ArrowLeft','ArrowRight','ArrowUp','ArrowDown']);
   function onKeyDown(e){
+    if(e.target?.closest?.('#ppi-anchored-highlight'))return;
     if(e.target?.closest?.('#ppi-public-highlight-info'))return;
     if(autoSettingsPanel?.contains(e.target))return;
     if(e.target===autoButton || e.target===autoMobileButton)return;
@@ -2663,6 +2667,7 @@
     if(!movementFrame)movementFrame=requestAnimationFrame(tick);
   }
   function onKeyUp(e){
+    if(e.target?.closest?.('#ppi-anchored-highlight')&&!pressed.has(e.key)&&!zoomPressed.has(e.key))return;
     if(e.target?.closest?.('#ppi-public-highlight-info'))return;
     if(!keys.has(e.key))return;
     pressed.delete(e.key);
@@ -3214,11 +3219,184 @@
     );
   }, { once: true });
 
+
+  /* PPI ANCHORED HIGHLIGHT V2 */
+  let ppiAnchorState=null;
+  let ppiAnchorLastView=null;
+  let ppiAnchorNodeCache=null;
+  let ppiAnchorFailedToken=null;
+
+  function ppiAnchorProject(point,view){
+    if(![point?.yaw,point?.pitch,view?.yaw,view?.pitch,view?.fov,view?.width,view?.height].every(Number.isFinite) ||
+       Math.abs(point.yaw)>Math.PI || Math.abs(point.pitch)>1.54 ||
+       view.fov<=0 || view.fov>=180 || view.width<=0 || view.height<=0)return null;
+    const d=Math.atan2(Math.sin(point.yaw-view.yaw),Math.cos(point.yaw-view.yaw));
+    const c=Math.cos(point.pitch),s=Math.sin(point.pitch);
+    const cp=Math.cos(view.pitch),sp=Math.sin(view.pitch);
+    const z=s*sp+c*cp*Math.cos(d);
+    if(z<=.03)return null;
+    const tan=Math.tan(view.fov*Math.PI/360);
+    const x=view.width/2*(1+c*Math.sin(d)/(z*tan));
+    const y=view.height/2*(1-(s*cp-c*sp*Math.cos(d))/(z*tan)*view.width/view.height);
+    if(!Number.isFinite(x)||!Number.isFinite(y)||x<6||y<6||x>view.width-6||y>view.height-6)return null;
+    return {x,y,distance:Math.abs(d),score:Math.acos(Math.max(-1,Math.min(1,z)))};
+  }
+
+  function ppiAnchorSelect(items,view,previous=-1,keepOpen=false){
+    if(!Array.isArray(items))return null;
+    let best=null,prior=null;
+    for(let index=0;index<Math.min(20,items.length);index++){
+      const item=items[index];
+      if(!Number.isFinite(item?.fov)||item.fov<=0||item.fov>=180)continue;
+      const projected=ppiAnchorProject(item,view);
+      if(!projected||projected.distance>(index===previous?17:15)*Math.PI/180)continue;
+      const candidate={item,index,...projected};
+      if(index===previous)prior=candidate;
+      if(!best||candidate.score<best.score-1e-8)best=candidate;
+    }
+    if(prior&&(keepOpen||!best||prior.score<=best.score+Math.PI/180))return prior;
+    return best;
+  }
+
+  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8){
+    const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
+    const left=8,right=Math.max(left,w-8);
+    const t=Math.max(8,Math.min(top,h-8));
+    const b=Math.max(t,h-Math.max(8,bottom));
+    const x=point.x,y=point.y;
+    const labelX=clamp(x-lw/2,left,right-lw);
+    const above=y-22-lh;
+    const labelY=clamp(above>=t?above:y+22,t,b-lh);
+    const label={x:labelX,y:labelY,w:lw,h:lh};
+    let card=null;
+    if(cw>0&&ch>0){
+      const rightX=Math.max(x+28,labelX+lw+14);
+      const leftX=Math.min(x-28-cw,labelX-14-cw);
+      const cardY=clamp(y-ch/2,t,b-ch);
+      if(rightX+cw<=right)card={x:rightX,y:cardY,w:cw,h:ch};
+      else if(leftX>=left)card={x:leftX,y:cardY,w:cw,h:ch};
+      else {
+        const below=Math.max(y+26,labelY+lh+12);
+        const over=Math.min(y-26-ch,labelY-ch-12);
+        const fitsBelow=below+ch<=b;
+        const fitsAbove=over>=t;
+        // On narrow screens place the card above/below the label, not over it.
+        const cy=fitsBelow?below:fitsAbove?over:((b-labelY-lh>=labelY-t)?labelY+lh+12:labelY-ch-12);
+        card={x:clamp(x-cw/2,left,right-cw),y:clamp(cy,t,b-ch),w:cw,h:ch};
+      }
+    }
+    return {label,card};
+  }
+
+  function ppiAnchorNodes(){
+    if(ppiAnchorNodeCache)return ppiAnchorNodeCache;
+    const layer=byId('ppi-anchored-highlight');
+    if(!layer)return null;
+    return ppiAnchorNodeCache={layer,label:layer.querySelector('.ppi-anchor-label'),card:byId('ppi-anchor-description-card'),
+      close:layer.querySelector('.ppi-anchor-close'),dot:layer.querySelector('.ppi-anchor-dot'),
+      labelLine:layer.querySelector('.ppi-anchor-label-line'),cardLine:layer.querySelector('.ppi-anchor-card-line'),
+      svg:layer.querySelector('svg'),name:layer.querySelector('.ppi-anchor-name'),title:byId('ppi-anchor-title'),
+      description:layer.querySelector('.ppi-anchor-description')};
+  }
+
+  function ppiAnchorHide(){
+    ppiAnchorState=null;
+    ppiAnchorLastView=null;
+    const n=ppiAnchorNodes();
+    if(!n||n.layer.dataset.visible!=='true')return;
+    if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
+    n.layer.dataset.visible='false';
+    n.layer.inert=true;
+    n.layer.setAttribute('aria-hidden','true');
+    n.card.hidden=true;
+    n.cardLine.setAttribute('hidden','');
+    n.label.setAttribute('aria-expanded','false');
+  }
+
+  function ppiAnchorSetOpen(n,open){
+    if(!ppiAnchorState)return;
+    ppiAnchorState.open=Boolean(open)&&!n.label.disabled;
+    n.card.hidden=!ppiAnchorState.open;
+    n.label.setAttribute('aria-expanded',String(ppiAnchorState.open));
+    if(ppiAnchorState.open)n.description.scrollTop=0;
+    if(ppiAnchorLastView)ppiAnchorUpdate(ppiAnchorLastView);
+  }
+
+  function ppiAnchorBind(n){
+    if(n.layer.dataset.bound==='true')return;
+    n.layer.dataset.bound='true';
+    n.label.addEventListener('click',()=>ppiAnchorSetOpen(n,!ppiAnchorState?.open));
+    n.close.addEventListener('click',()=>{
+      ppiAnchorSetOpen(n,false);n.label.focus({preventScroll:true});
+    });
+    n.layer.addEventListener('keydown',event=>{
+      if(event.key!=='Escape'||!ppiAnchorState?.open)return;
+      event.preventDefault();event.stopPropagation();
+      ppiAnchorSetOpen(n,false);n.label.focus({preventScroll:true});
+    });
+  }
+
+  function ppiAnchorUpdate(view){
+    // Called after the real panorama frame has been rendered. No extra RAF,
+    // no camera mutation, no dependency on whether autorotation is enabled.
+    if(display.highlightStyle!=='anchored'||display.showHighlights===false||
+       !autoReady||!view?.ready||surface.hidden||viewer.hidden||document.hidden||startZoom){
+      if(ppiAnchorState)ppiAnchorHide();
+      return;
+    }
+    const image=tour?.images?.find(item=>Number(item.id)===Number(current));
+    const prior=ppiAnchorState?.token===loaderToken?ppiAnchorState:null;
+    const chosen=ppiAnchorSelect(image?.highlights,view,prior?.index??-1,Boolean(prior?.open));
+    if(!chosen){if(ppiAnchorState)ppiAnchorHide();return;}
+    const n=ppiAnchorNodes();
+    if(!n)return;
+    ppiAnchorBind(n);
+    ppiAnchorLastView=view;
+    if(!prior||prior.index!==chosen.index){
+      if(n.layer.contains(document.activeElement))surface.focus({preventScroll:true});
+      const name=typeof chosen.item.name==='string'&&chosen.item.name.trim()?chosen.item.name:'Highlight '+(chosen.index+1);
+      const description=typeof chosen.item.description==='string'?chosen.item.description.trim():'';
+      ppiAnchorState={token:loaderToken,index:chosen.index,open:false};
+      n.name.textContent=name;n.title.textContent=name;n.label.title=name;
+      n.description.textContent=description;
+      n.label.disabled=!description;
+      n.layer.dataset.hasDescription=String(Boolean(description));
+      n.label.setAttribute('aria-expanded','false');
+      n.card.hidden=true;
+    }
+    // Keep an open description readable within the current viewport.
+    const bottom=nav.hidden?8:Math.min(view.height*.35,nav.offsetHeight+24);
+    const top=Math.min(56,view.height*.15);
+    const available=Math.max(80,view.height-top-bottom-12);
+    n.layer.style.setProperty('--ppi-anchor-card-max',Math.min(260,available,Math.max(100,view.height*.46))+'px');
+    const open=ppiAnchorState.open;
+    const lw=n.label.offsetWidth,lh=n.label.offsetHeight;
+    const cw=open?n.card.offsetWidth:0,ch=open?n.card.offsetHeight:0;
+    const layout=ppiAnchorLayout(chosen,view.width,view.height,lw,lh,cw,ch,top,bottom);
+    const move=(element,x,y)=>{element.style.transform=`translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;};
+    move(n.dot,chosen.x-6,chosen.y-6);
+    move(n.label,layout.label.x,layout.label.y);
+    if(layout.card)move(n.card,layout.card.x,layout.card.y);
+    n.svg.setAttribute('viewBox',`0 0 ${view.width} ${view.height}`);
+    const line=(path,rect)=>{
+      const x=Math.max(rect.x,Math.min(rect.x+rect.w,chosen.x));
+      const y=Math.max(rect.y,Math.min(rect.y+rect.h,chosen.y));
+      path.setAttribute('d',`M ${chosen.x} ${chosen.y} L ${x} ${y}`);
+    };
+    line(n.labelLine,layout.label);
+    if(layout.card){line(n.cardLine,layout.card);n.cardLine.removeAttribute('hidden');}
+    else n.cardLine.setAttribute('hidden','');
+    n.layer.inert=false;n.layer.setAttribute('aria-hidden','false');
+    n.layer.dataset.visible='true';
+  }
+  /* END PPI ANCHORED HIGHLIGHT V2 */
+
   async function showImage(id) {
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
     current = Number(id);
     const token=++loaderToken;
+    ppiAnchorHide();
     resetCinemaMode();
     clearTimeout(preloadTimer);
     // Keep the requested image's in-flight preload alive. Cancelling it here
@@ -3301,7 +3479,18 @@
         },
         // Pins must use Nextcloud's small server-side cached previews, NOT the
         // full-resolution panorama image URL (which could be tens of MB).
-        target => thumbnailUrl(target), target => tour.images.find(item=>Number(item.id)===Number(target))?.name || 'Panorama', true, zoomOptions, readyImage, updateTourWatermark, (stage,detail)=>{
+        target => thumbnailUrl(target), target => tour.images.find(item=>Number(item.id)===Number(target))?.name || 'Panorama', true, zoomOptions, readyImage, view=>{
+          updateTourWatermark(view);
+          if(token===loaderToken && display.highlightStyle==='anchored' && ppiAnchorFailedToken!==token){
+            // A presentation error must never interrupt the panorama renderer.
+            try{ppiAnchorUpdate(view);}
+            catch(error){
+              ppiAnchorFailedToken=token;
+              console.warn('Photo Sphere: Highlight-Overlay',error);
+              try{ppiAnchorHide();}catch{}
+            }
+          }
+        }, (stage,detail)=>{
           preloadDebug(stage, `${id} · ${detail}`);
           if(stage==='GPU-Upload')observeGpuUpload(detail);
         }, readyBitmap, requestedProfile==='mobile'?4096:8192);
@@ -3335,7 +3524,7 @@
       const data=await response.json();if(!data.success||!data.tour)throw new Error('Tour konnte nicht geladen werden.');
       tour=data.tour;display=tour.display||{};
       // PPI HIGHLIGHT DESIGN V1: presentation only.
-      root.dataset.highlightStyle=['glass','minimal','card'].includes(display.highlightStyle)
+      root.dataset.highlightStyle=['glass','minimal','card','anchored'].includes(display.highlightStyle)
         ? display.highlightStyle : 'glass';
       byId('ppi-public-title').textContent=tour.name;
       applyTourWatermark(display);
@@ -3483,6 +3672,17 @@
     neighbourCache.clear();
     window.removeEventListener('keydown',onKeyDown,true);window.removeEventListener('keyup',onKeyUp,true);
     if(movementFrame)cancelAnimationFrame(movementFrame);
+  },{once:true});
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)ppiAnchorHide();
+    else if(display.highlightStyle==='anchored')sphere?.refreshMarkers();
+  });
+  const ppiAnchorNavObserver=new MutationObserver(()=>{
+    if(display.highlightStyle==='anchored'&&ppiAnchorState)sphere?.refreshMarkers();
+  });
+  ppiAnchorNavObserver.observe(nav,{attributes:true,attributeFilter:['hidden']});
+  window.addEventListener('pagehide',()=>{
+    ppiAnchorNavObserver.disconnect();ppiAnchorHide();
   },{once:true});
   start();
 })();
