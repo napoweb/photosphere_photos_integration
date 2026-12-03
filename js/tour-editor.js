@@ -1429,7 +1429,11 @@
       if (status.parentElement !== row || status.nextElementSibling !== add) {
         row.insertBefore(status, add);
       }
-    } else if (step === 'design' || step === 'share') {
+    } else if (
+      step === 'design' ||
+      step === 'share' ||
+      step === 'highlights'
+    ) {
       const heading = panel.querySelector(':scope > h2, :scope > .ppi-tour-autosave-heading-row > h2');
       if (!heading) return;
       let row = heading.parentElement;
@@ -1461,13 +1465,21 @@
     const share = byId('ppi-step-share');
     const edit = byId('ppi-step-edit');
     if (!design || !share || !edit) return;
-    const step = !design.hidden ? 'design' : (!share.hidden ? 'share' : (!edit.hidden ? 'edit' : null));
+    const highlights=byId('ppi-step-highlights');
+
+    const step =
+      highlights && !highlights.hidden ? 'highlights' :
+      !design.hidden ? 'design' :
+      !share.hidden ? 'share' :
+      !edit.hidden ? 'edit' :
+      null;
     if (!step) return;
     ppiPlaceTourAutoStatus(step);
   }
   // React to any source of panel visibility changes without observing DOM children:
   // moving the status itself cannot trigger a feedback loop.
-  const ppiTourStatusPanels = ['ppi-step-edit','ppi-step-design','ppi-step-share']
+  const ppiTourStatusPanels = ['ppi-step-edit','ppi-step-highlights',
+     'ppi-step-design','ppi-step-share']
     .map(byId).filter(Boolean);
   const ppiTourStatusVisibilityObserver = new MutationObserver(() => {
     ppiSyncTourAutoStatusToVisibleTab();
@@ -1478,14 +1490,25 @@
     });
   }
   function setSetupStep(step) {
-    const share=step==='share',design=step==='design';
+    const share=step==='share',
+          design=step==='design',
+          highlights=step==='highlights';
+
+    if(!highlights &&
+       !byId('ppi-step-highlights').hidden &&
+       !ppiHighlightCanLeave()){
+      return;
+    }
+
+    byId('ppi-step-highlights').hidden=!highlights;
     byId('ppi-step-share').hidden=!share;
     byId('ppi-step-design').hidden=!design;
-    byId('ppi-step-edit').hidden=share||design;
-    byId('ppi-tour-save').hidden=share||design;
+    byId('ppi-step-edit').hidden=share||design||highlights;
+    byId('ppi-tour-save').hidden=share||design||highlights;
     byId('ppi-design-save').hidden=!design;
     if(design)renderDesign();
-    if(!share && !design && active) renderGraph();
+    if(highlights)ppiRenderHighlightInformation();
+    if(!share && !design && !highlights && active) (highlights ? undefined : renderGraph());
     for(const tab of root.querySelectorAll('.ppi-setup-tab')) {
       if (tab.dataset.step===step) tab.setAttribute('aria-current','step');
       else tab.removeAttribute('aria-current');
@@ -1769,10 +1792,10 @@
       await ppiTourAutoWait();
 
       if(!valid() ||
-         byId('ppi-step-design').hidden){
+         byId('ppi-step-highlights').hidden){
 
         throw new Error(
-          'Tour oder Darstellung wurde gewechselt.'
+          'Tour oder Highlight-Verwaltung wurde gewechselt.'
         );
       }
 
@@ -1824,77 +1847,276 @@
   }
 
 
+
+  /* PPI HIGHLIGHT MANAGEMENT V2 */
+
+  byId('ppi-tour-back').addEventListener('click',event=>{
+    if(!byId('ppi-step-highlights').hidden &&
+       !ppiHighlightCanLeave()){
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  },true);
+
+  function ppiHighlightCanLeave(){
+
+    const panel=byId('ppi-design-highlight-information');
+
+    if(!panel || panel.ppiTour!==active)return true;
+
+    if(ppiHighlightInfoSave.busy){
+
+      notify(
+        'Die Beschreibung wird gerade gespeichert.',
+        true
+      );
+
+      return false;
+    }
+
+    const dirty=Array.from(
+      panel.querySelectorAll('textarea')
+    ).filter(
+      field=>field.value!==field.defaultValue
+    );
+
+    if(!dirty.length)return true;
+
+    if(!confirm(
+      'Nicht gespeicherte Beschreibungstexte verwerfen?'
+    ))return false;
+
+    for(const field of dirty){
+
+      field.value=field.defaultValue;
+
+      field.dispatchEvent(
+        new Event('input',{bubbles:true})
+      );
+    }
+
+    return true;
+  }
+
   function ppiRenderHighlightInformation(){
 
-    const design=byId('ppi-step-design');
+    const host=byId('ppi-step-highlights');
 
-    if(!design || !active)return;
+    const sidebar=byId('ppi-highlight-panorama-list');
+
+    const select=byId('ppi-highlight-panorama-select');
+
+    const content=byId('ppi-highlight-management-content');
+
+    if(!host || !sidebar ||
+       !select || !content || !active)return;
 
     const tour=active;
+
+    const images=Array.isArray(tour.images)
+      ? tour.images
+      : [];
+
+    const tourId=String(tour.id);
+
+    const count=image=>Array.isArray(image.highlights)
+      ? image.highlights.length
+      : 0;
+
+    // Remember the selected panorama within the same tour.
+
+    if(host.ppiTourId!==tourId){
+
+      host.ppiTourId=tourId;
+      host.ppiSelected=null;
+    }
+
+    let selected=images.find(
+      image=>String(image.id)===host.ppiSelected
+    );
+
+    if(!selected){
+
+      selected=images.find(
+        image=>count(image)>0
+      ) || images[0] || null;
+    }
+
+    const selectedId=selected
+      ? String(selected.id)
+      : '';
+
+    host.ppiSelected=selectedId;
 
     const signature=ppiHighlightInfoSignature(tour);
 
     let panel=byId('ppi-design-highlight-information');
 
-    // Keep unsaved input when the same list is rendered again.
     if(panel &&
        panel.ppiTour===tour &&
-       panel.ppiSignature===signature){
+       panel.ppiSignature===signature &&
+       panel.ppiSelected===selectedId){
 
       return;
     }
 
-    const wasOpen=panel ? panel.open : true;
+    const previousScroll=sidebar.scrollTop;
+    sidebar.replaceChildren();
+    select.replaceChildren();
 
-    panel?.remove();
+    const total=images.reduce(
+      (sum,image)=>sum+count(image),0
+    );
 
-    panel=document.createElement('details');
+    byId('ppi-highlight-management-summary')
+      .textContent=
+        images.length+' Panoramen · '+
+        total+' Highlights';
+
+    function choose(id,focusCard=false){
+
+      if(id===host.ppiSelected)return true;
+
+      if(!ppiHighlightCanLeave()){
+
+        select.value=host.ppiSelected;
+        return false;
+      }
+
+      host.ppiSelected=id;
+
+      ppiRenderHighlightInformation();
+
+      if(focusCard){
+
+        sidebar.querySelector(
+          '[aria-pressed="true"]'
+        )?.focus({preventScroll:true});
+      }
+
+      return true;
+    }
+
+    for(const image of images){
+
+      const id=String(image.id);
+
+      const amount=count(image);
+
+      const label=amount===1
+        ? '1 Highlight'
+        : amount+' Highlights';
+
+      const option=document.createElement('option');
+
+      option.value=id;
+
+      option.textContent=
+        (image.name||'Panorama')+' · '+label;
+
+      select.append(option);
+
+      const card=document.createElement('button');
+
+      card.type='button';
+
+      card.className='ppi-highlight-panorama-card';
+
+      card.setAttribute(
+        'aria-pressed',
+        String(id===selectedId)
+      );
+
+      card.title=image.name||'Panorama';
+
+      const picture=document.createElement('img');
+
+      picture.loading='lazy';
+      picture.decoding='async';
+      picture.alt='';
+
+      // Reuse the existing authenticated Nextcloud preview.
+      // Never load a full panorama just for the list.
+
+      picture.src=previewUrl(image.id,180,102);
+
+      const text=document.createElement('span');
+
+      text.className='ppi-highlight-panorama-card-text';
+
+      const name=document.createElement('span');
+
+      name.className='ppi-highlight-panorama-card-name';
+
+      name.textContent=image.name||'Panorama';
+
+      const number=document.createElement('span');
+
+      number.className='ppi-highlight-panorama-card-count';
+
+      number.textContent=label;
+
+      text.append(name,number);
+
+      card.append(picture,text);
+
+      card.addEventListener('click',()=>choose(id,true));
+
+      sidebar.append(card);
+    }
+
+    sidebar.scrollTop=previousScroll;
+    select.value=selectedId;
+
+    select.disabled=!images.length;
+
+    select.onchange=()=>choose(select.value);
+
+    // Reuse the proven description editor, but render
+    // only the selected panorama's highlights.
+
+    content.replaceChildren();
+
+    panel=document.createElement('section');
 
     panel.id='ppi-design-highlight-information';
-    panel.className='ppi-design-field';
-    panel.open=wasOpen;
 
     panel.ppiTour=tour;
     panel.ppiSignature=signature;
+    panel.ppiSelected=selectedId;
 
     Object.assign(panel.style,{
       display:'block',
       boxSizing:'border-box',
+      minWidth:'0',
       width:'100%',
-      gridColumn:'1 / -1',
-      marginTop:'12px',
       padding:'12px',
       border:'1px solid var(--color-border)',
-      borderRadius:'8px'
+      borderRadius:'9px'
     });
 
-    const heading=document.createElement('summary');
+    const heading=document.createElement('h3');
 
-    heading.textContent='Highlight-Informationen';
+    heading.textContent=selected
+      ? selected.name||'Panorama'
+      : 'Keine Panoramen';
 
-    Object.assign(heading.style,{
-      cursor:'pointer',
-      fontWeight:'600',
-      padding:'6px 0'
-    });
+    heading.style.overflowWrap='anywhere';
+    heading.style.margin='0 0 8px';
 
     panel.append(heading);
 
-    const panoramas=(tour.images||[]).filter(
-      image=>Array.isArray(image.highlights) &&
-             image.highlights.length>0
-    );
-
-    const total=panoramas.reduce(
-      (sum,image)=>sum+image.highlights.length,0
-    );
+    const panoramas=selected && count(selected)
+      ? [selected]
+      : [];
 
     const hint=document.createElement('p');
 
-    hint.textContent=total
-      ? total+' Highlights in '+panoramas.length+
-        ' Panoramen. Individuelle Informationstexte hinzufügen.'
-      : 'Diese Tour enthält noch keine Highlights.';
+    hint.textContent=!selected
+      ? 'Füge zuerst Panoramen zur Tour hinzu.'
+      : count(selected)
+        ? 'Individuelle Informationstexte bearbeiten.'
+        : 'Dieses Panorama enthält noch keine Highlights.';
 
     hint.style.opacity='.8';
 
@@ -1925,8 +2147,10 @@
 
       const title=document.createElement('strong');
 
-      title.textContent=(image.name||'Panorama')+
-        ' ('+image.highlights.length+' Highlights)';
+      title.textContent=image.highlights.length+
+        (image.highlights.length===1
+          ? ' Highlight'
+          : ' Highlights');
 
       title.style.overflowWrap='anywhere';
 
@@ -1979,6 +2203,7 @@
         field.rows=4;
         field.maxLength=1000;
         field.value=view.description||'';
+        field.defaultValue=field.value;
 
         field.placeholder=
           'Informationstext für dieses Highlight eingeben …';
@@ -2076,6 +2301,7 @@
             );
 
             field.value=view.description||'';
+            field.defaultValue=field.value;
 
             panel.ppiSignature=
               ppiHighlightInfoSignature(tour);
@@ -2117,7 +2343,7 @@
       panel.append(group);
     }
 
-    design.append(panel);
+    content.append(panel);
   }
 
   /* END PPI HIGHLIGHT DESCRIPTIONS V1 */
@@ -2137,8 +2363,6 @@
   );
 
   function renderDesign(){
-
-    ppiRenderHighlightInformation();
     const d=currentDesign();const select=byId('ppi-design-start');select.replaceChildren();
     for(const img of active.images){const opt=node('option',img.name);opt.value=String(img.id);select.append(opt);}
     select.value=String(active.images.some(img=>Number(img.id)===Number(d.startImageId))?d.startImageId:(active.images[0]?.id||''));
@@ -3057,6 +3281,9 @@
     // Saving display settings calls render() while this tab is hidden.
     // A hidden graph has clientWidth=0 and would overlap all panorama cards.
     if (drawGraph && !byId('ppi-step-edit').hidden) renderGraph();
+    if (!byId('ppi-step-highlights').hidden) {
+      ppiRenderHighlightInformation();
+    }
     ppiTourAutoSchedule();
   }
 

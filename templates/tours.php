@@ -680,9 +680,49 @@
     </div>
     <nav class="ppi-setup-tabs" aria-label="Tour einrichten">
       <button type="button" class="ppi-setup-tab" data-step="edit" aria-current="step">1 · Tour bearbeiten</button>
-      <button type="button" class="ppi-setup-tab" data-step="design">2 · Darstellung</button>
-      <button type="button" class="ppi-setup-tab" data-step="share">3 · Freigabe</button>
+      <button type="button" class="ppi-setup-tab" data-step="highlights">2 · Highlights</button>
+      <button type="button" class="ppi-setup-tab" data-step="design">3 · Darstellung</button>
+      <button type="button" class="ppi-setup-tab" data-step="share">4 · Freigabe</button>
     </nav>
+
+    <!-- PPI HIGHLIGHT MANAGEMENT V2 -->
+
+    <section id="ppi-step-highlights"
+             hidden
+             aria-label="Highlights verwalten">
+
+      <h2>Highlights verwalten</h2>
+
+      <p class="ppi-step-help"
+         id="ppi-highlight-management-summary">
+        Wähle ein Panorama aus, um dessen Highlights zu verwalten.
+      </p>
+
+      <div id="ppi-highlight-management-layout">
+
+        <aside id="ppi-highlight-management-sidebar">
+
+          <strong>Panoramen</strong>
+
+          <select id="ppi-highlight-panorama-select"
+                  aria-label="Panorama auswählen">
+          </select>
+
+          <div id="ppi-highlight-panorama-list"
+               role="group"
+               aria-label="Panoramen">
+          </div>
+
+        </aside>
+
+        <div id="ppi-highlight-management-content"></div>
+
+      </div>
+
+    </section>
+
+    <!-- END PPI HIGHLIGHT MANAGEMENT V2 -->
+
     <section id="ppi-step-design" hidden aria-label="Darstellung der Tour konfigurieren">
       <h2>Darstellung der Tour konfigurieren</h2>
       <p class="ppi-step-help">Bestimme, wie Besucher deine Tour erleben. Die Einstellungen gelten für die öffentliche Tour und bleiben beim Bearbeiten erhalten.</p>
@@ -6381,5 +6421,156 @@ label > input[type="checkbox"] {
     position: relative !important;
     top: -3px !important;
 }
+
+
+
+/* PPI HIGHLIGHT MANAGEMENT V2 */
+
+#ppi-tours-app #ppi-step-highlights[hidden] {
+    display:none!important;
+}
+
+#ppi-tours-app .ppi-setup-tab {
+    flex:1 1 0!important;
+    min-width:0!important;
+}
+
+#ppi-highlight-management-layout {
+    display:grid;
+    grid-template-columns:minmax(180px,32%) minmax(0,1fr);
+    gap:12px;
+    align-items:start;
+    margin-top:12px;
+}
+
+#ppi-highlight-management-sidebar {
+    min-width:0;
+    padding:10px;
+    border:1px solid var(--color-border);
+    border-radius:9px;
+}
+
+#ppi-highlight-management-sidebar > strong {
+    display:block;
+    margin-bottom:9px;
+}
+
+#ppi-highlight-panorama-list {
+    display:flex;
+    flex-direction:column;
+    gap:7px;
+
+    max-height: min(58vh,520px);
+    overflow-y:auto;
+
+    overscroll-behavior:contain;
+    padding:2px;
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card {
+    display:flex;
+    align-items:center;
+    text-align:left;
+
+    gap:9px;
+    padding:7px;
+
+    width:100%;
+    min-width:0;
+    box-sizing:border-box;
+
+    border:1px solid var(--color-border);
+    border-radius:7px;
+
+    background:var(--color-main-background);
+    color:var(--color-main-text);
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card:hover {
+    background:var(--color-background-hover);
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card[aria-pressed="true"] {
+    border-color:var(--color-primary-element);
+    box-shadow:inset 0 0 0 1px var(--color-primary-element);
+    background:var(--color-background-hover);
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card img {
+    width:86px;
+    height:49px;
+
+    flex:0 0 86px;
+
+    object-fit:cover;
+    border-radius:5px;
+
+    background:var(--color-background-dark);
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card-text {
+    flex:1;
+    min-width:0;
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card-name {
+    display:block;
+
+    font-size:12px;
+    font-weight:600;
+    line-height:1.35;
+
+    overflow-wrap:anywhere;
+}
+
+#ppi-tours-app .ppi-highlight-panorama-card-count {
+    display:block;
+
+    margin-top:4px;
+    font-size:11px;
+
+    color:var(--color-text-maxcontrast);
+}
+
+#ppi-highlight-management-content {
+    min-width:0;
+}
+
+#ppi-highlight-management-content textarea {
+    min-height:110px;
+}
+
+#ppi-highlight-panorama-select {
+    display:none;
+    width:100%;
+    max-width:100%;
+    box-sizing:border-box;
+}
+
+@media(max-width:700px) {
+
+    #ppi-highlight-management-layout {
+        grid-template-columns:minmax(0,1fr);
+    }
+
+    #ppi-highlight-panorama-list {
+        display:none;
+    }
+
+    #ppi-highlight-panorama-select {
+        display:block;
+    }
+}
+
+@media(max-width:540px) {
+
+    #ppi-tours-app .ppi-setup-tabs {
+        display:grid!important;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+}
+
+/* END PPI HIGHLIGHT MANAGEMENT V2 */
+
 
 </style>
