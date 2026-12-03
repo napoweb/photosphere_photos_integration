@@ -716,7 +716,35 @@
         <div class="ppi-design-group" aria-label="Ansicht und Bedienung">
 
 
-          <div class="ppi-design-field ppi-design-options"><label><input type="checkbox" id="ppi-design-title" checked> Tour-Titel anzeigen</label><label><input type="checkbox" id="ppi-design-nav" checked> Panorama-Navigation anzeigen</label></div>
+          <div class="ppi-design-field ppi-design-options">
+            <!-- PPI HIGHLIGHT VISIBILITY V1 -->
+            <strong style="display:block;margin-bottom:5px">
+              Sichtbare Tour-Elemente
+            </strong>
+
+            <label>
+              <input type="checkbox" id="ppi-design-title" checked>
+              Tour-Titel anzeigen
+            </label>
+
+            <label>
+              <input type="checkbox" id="ppi-design-nav" checked>
+              Panorama-Navigation anzeigen
+            </label>
+
+            <label>
+              <input type="checkbox" id="ppi-design-highlights"
+                     aria-describedby="ppi-design-highlights-hint"
+                     checked>
+              Highlights anzeigen
+            </label>
+
+            <small id="ppi-design-highlights-hint"
+                   style="display:block;opacity:.75;font-size:11px;line-height:1.4;margin-top:3px">
+              Die automatische Kameraführung zu den Highlights
+              bleibt auch bei deaktivierter Anzeige aktiv.
+            </small>
+          </div>
         </div>
         <div class="ppi-design-group" aria-label="Öffentliche Präsentation">
           <div class="ppi-design-field"><label for="ppi-design-size">Größe des Hotspot-Designs</label><div class="ppi-design-range"><input type="range" id="ppi-design-size" min="0" max="4" step="1" value="2" aria-describedby="ppi-design-size-label"><output id="ppi-design-size-label">Mittel</output></div></div>

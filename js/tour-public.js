@@ -427,9 +427,7 @@
 
     if(!best ||
        best.distance>
-         (best.index===previous?17:15)*Math.PI/180 ||
-       typeof best.item.description!=='string' ||
-       !best.item.description.trim()){
+         (best.index===previous?17:15)*Math.PI/180){
 
       return null;
     }
@@ -443,6 +441,8 @@
     const card=byId('ppi-public-highlight-info-card');
 
     if(!button || !card)return;
+
+    open=Boolean(open) && !button.disabled;
 
     card.hidden=!open;
 
@@ -516,7 +516,8 @@
 
   function ppiHighlightInfoUpdate(time,plan){
 
-    if(!plan?.points.length ||
+    if(display.showHighlights===false ||
+       !plan?.points.length ||
        !sphere ||
        !autoEnabled ||
        !autoReady ||
@@ -579,8 +580,36 @@
     byId('ppi-public-highlight-info-title')
       .textContent=name;
 
+    // PPI PUBLIC HIGHLIGHT INFO V1.1
+    const description=
+      typeof item.description==='string'
+        ? item.description.trim()
+        : '';
+
+    const hasDescription=Boolean(description);
+
+    const button=byId(
+      'ppi-public-highlight-info-button'
+    );
+
+    const card=byId(
+      'ppi-public-highlight-info-card'
+    );
+
+    if(card.contains(document.activeElement) ||
+       (!hasDescription &&
+        document.activeElement===button)){
+
+      surface.focus({preventScroll:true});
+    }
+
+    panel.dataset.hasDescription=
+      String(hasDescription);
+
+    button.disabled=!hasDescription;
+
     byId('ppi-public-highlight-info-text')
-      .textContent=item.description;
+      .textContent=description;
 
     ppiHighlightInfoSetOpen(false);
 

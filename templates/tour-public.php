@@ -2289,5 +2289,32 @@
 
 /* END PPI PUBLIC HIGHLIGHT INFO V1 */
 
+/* PPI PUBLIC HIGHLIGHT INFO V1.1 */
+
+#ppi-public-tour
+#ppi-public-highlight-info[data-has-description="false"]
+#ppi-public-highlight-info-button svg {
+    display:none!important;
+}
+
+#ppi-public-tour
+#ppi-public-highlight-info[data-has-description="false"]
+#ppi-public-highlight-info-button:disabled {
+    opacity:1!important;
+    cursor:default;
+    pointer-events:none;
+
+    background:rgba(7,20,31,.65);
+    color:#fff;
+
+    border:1px solid rgba(255,255,255,.28);
+    padding-left:20px;
+    padding-right:20px;
+}
+
+/* END PPI PUBLIC HIGHLIGHT INFO V1.1 */
+
+
+
 
 </style>

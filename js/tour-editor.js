@@ -1152,6 +1152,7 @@
       svgPinColor:byId('ppi-design-pin-color').value,
       showTitle:byId('ppi-design-title').checked,
       showNavigation:byId('ppi-design-nav').checked,
+      showHighlights:byId('ppi-design-highlights').checked,
       showFullscreen:true,
       watermarkEnabled:byId('ppi-design-watermark-enabled').checked,
       watermarkId:byId('ppi-design-watermark-id').value,
@@ -1530,7 +1531,7 @@
     byId('ppi-design-size-label').textContent=sizeNames[n];
     root.querySelector('.ppi-design-hotspot-preview')?.style.setProperty('--ppi-mini-scale',String([.72,.8,1,1.2,1.28][n]));
   }
-  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
+  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
   function currentDesign(){return {...designDefault,...(active?.display||{})};}
   /* PPI START PANORAMA CARD PICKER V1 2026-11-24 */
   // One persisted property for both editing tabs; no separate data model.
@@ -2121,6 +2122,20 @@
 
   /* END PPI HIGHLIGHT DESCRIPTIONS V1 */
 
+  byId('ppi-design-highlights').addEventListener(
+    'change',event=>{
+
+      if(!active)return;
+
+      active.display={
+        ...currentDesign(),
+        showHighlights:event.target.checked
+      };
+
+      ppiTourAutoSchedule();
+    }
+  );
+
   function renderDesign(){
 
     ppiRenderHighlightInformation();
@@ -2135,6 +2150,7 @@
     byId('ppi-design-style').value=d.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(d.hotspotStyle)?d.hotspotStyle:'classic');
     byId('ppi-design-title').checked=Boolean(d.showTitle);
     byId('ppi-design-nav').checked=Boolean(d.showNavigation);
+    byId('ppi-design-highlights').checked=d.showHighlights!==false;
     byId('ppi-design-watermark-enabled').checked=Boolean(d.watermarkEnabled);
     byId('ppi-design-watermark-choice').hidden=!d.watermarkEnabled;
     renderDesignWatermarks(d.watermarkId||'none');
@@ -2312,7 +2328,8 @@
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
       const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
         introText:byId('ppi-design-intro').value.trim(),hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
-        showNavigation:byId('ppi-design-nav').checked,showFullscreen:true,
+        showNavigation:byId('ppi-design-nav').checked,
+      showHighlights:byId('ppi-design-highlights').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
       const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
         name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links),display:JSON.stringify(display)});
