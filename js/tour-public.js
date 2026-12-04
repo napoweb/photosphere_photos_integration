@@ -514,6 +514,44 @@
     });
   }
 
+
+  /* PPI HIGHLIGHT VISIBILITY V3.2 */
+
+  function ppiHighlightIsVisible(item){
+    return Boolean(item)&&item.visible!==false;
+  }
+
+  function ppiSelectVisibleHighlightInformation(
+    items,view,previous=-1
+  ){
+
+    if(!Array.isArray(items))return null;
+
+    const visible=[];
+    const indices=[];
+
+    for(let i=0;i<Math.min(20,items.length);i++){
+
+      if(!ppiHighlightIsVisible(items[i]))continue;
+
+      visible.push(items[i]);
+      indices.push(i);
+    }
+
+    if(!visible.length)return null;
+
+    const selected=ppiSelectHighlightInformation(
+      visible,view,indices.indexOf(previous)
+    );
+
+    if(!selected)return null;
+
+    return {
+      ...selected,
+      index:indices[selected.index]
+    };
+  }
+
   function ppiHighlightInfoUpdate(time,plan){
     if(ppiUsesAnchoredHighlight()){
       ppiHighlightInfoHide();return;
@@ -541,7 +579,7 @@
       item=>Number(item.id)===Number(current)
     );
 
-    const selected=ppiSelectHighlightInformation(
+    const selected=ppiSelectVisibleHighlightInformation(
       image?.highlights,
       sphere.getView(),
       ppiInfoIndex
@@ -3833,6 +3871,13 @@
     for(let index=0;index<items.length;index++){
 
       const item=items[index];
+
+      if(!ppiHighlightIsVisible(item)){
+
+        ppiAnchorRemove(index);
+
+        continue;
+      }
 
       let state=ppiAnchorStates.get(index);
 

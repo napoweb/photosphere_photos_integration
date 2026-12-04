@@ -2209,6 +2209,15 @@ final class TourController extends Controller {
                 $view['cameraEnabled'] = $item['cameraEnabled'];
             }
 
+            // PPI HIGHLIGHT VISIBILITY V3.2
+            // Missing property means visible in older tours.
+            if (array_key_exists('visible', $item)) {
+                if (!is_bool($item['visible'])) {
+                    return null;
+                }
+                $view['visible'] = $item['visible'];
+            }
+
             // PPI HIGHLIGHT NAMES V1: optional plain text.
             if (array_key_exists('name', $item)) {
 

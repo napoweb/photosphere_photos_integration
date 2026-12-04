@@ -629,7 +629,7 @@
       next[index]={...next[index],...item};
     }else{
       if(next.length>=ppiHighlightLimit)return true;
-      next.push({...item,cameraEnabled:true});
+      next.push({...item,cameraEnabled:true,visible:true});
     }
 
     ppiHighlightPicking=false;
@@ -1228,6 +1228,8 @@
              !ppiStartViewsEqual(a,b) ||
              (a.name||'')!==(b.name||'') ||
              (a.description||'')!==(b.description||'') ||
+             (a.visible!==false)!==
+               (b.visible!==false) ||
              (a.cameraEnabled!==false)!==
                (b.cameraEnabled!==false)){
 
@@ -1849,17 +1851,19 @@
         );
       }
 
-    }else if(operation==='camera'){
+    }else if(operation==='camera'||operation==='visible'){
 
       if(typeof value!=='boolean'){
         throw new Error(
-          'Ungültige Kamera-Einstellung.'
+          'Ungültige Highlight-Einstellung.'
         );
       }
 
       updated={
         ...expected,
-        cameraEnabled:value
+        [operation==='camera'
+          ? 'cameraEnabled'
+          : 'visible']:value
       };
 
     }else if(operation==='rename'){
@@ -2360,7 +2364,67 @@
 
         trashIcon(remove);
 
-        actions.append(camera,rename,remove);
+        /* PPI HIGHLIGHT VISIBILITY V3.2 */
+
+        const visibility=document.createElement('input');
+
+        visibility.type='checkbox';
+
+        function toggleWithIcon(input,kind){
+
+          const wrap=document.createElement('label');
+
+          wrap.className='ppi-highlight-option';
+
+          const ns='http://www.w3.org/2000/svg';
+
+          const svg=document.createElementNS(ns,'svg');
+
+          svg.setAttribute('viewBox','0 0 24 24');
+          svg.setAttribute('width','14');
+          svg.setAttribute('height','14');
+          svg.setAttribute('fill','none');
+          svg.setAttribute('stroke','currentColor');
+          svg.setAttribute('stroke-width','1.8');
+          svg.setAttribute('stroke-linecap','round');
+          svg.setAttribute('stroke-linejoin','round');
+          svg.setAttribute('aria-hidden','true');
+          svg.setAttribute('focusable','false');
+
+          const path=document.createElementNS(ns,'path');
+
+          path.setAttribute(
+            'd',
+            kind==='camera'
+              ? 'M3 5h12v14H3z M15 10l6-4v12l-6-4'
+              : 'M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'
+          );
+
+          svg.append(path);
+
+          if(kind==='eye'){
+
+            const circle=document.createElementNS(ns,'circle');
+
+            circle.setAttribute('cx','12');
+            circle.setAttribute('cy','12');
+            circle.setAttribute('r','3');
+
+            svg.append(circle);
+          }
+
+          wrap.append(svg,input);
+
+          return wrap;
+        }
+
+        const cameraWrap=toggleWithIcon(camera,'camera');
+
+        const visibilityWrap=toggleWithIcon(visibility,'eye');
+
+        actions.append(
+          cameraWrap,visibilityWrap,rename,remove
+        );
 
         const descriptionEditor=document.createElement('div');
 
@@ -2420,19 +2484,48 @@
             '★ '+ppiHighlightName(view,index)+
             ' · '+Number(view.fov).toFixed(0)+'°';
 
-          status.textContent=view.description
-            ? 'Beschreibung vorhanden'
-            : 'Keine Beschreibung';
+          const drives=view.cameraEnabled!==false;
+          const shows=view.visible!==false;
+
+          const mode=drives
+            ? (shows?'Anfahren & anzeigen':'Nur anfahren')
+            : (shows?'Nur anzeigen':'Inaktiv');
+
+          status.textContent=mode+
+            (view.description?' · Text':'');
+
+          status.title=mode+' · '+
+            (view.description
+              ? 'Beschreibung vorhanden'
+              : 'Keine Beschreibung');
 
           camera.checked=view.cameraEnabled!==false;
+
+          visibility.checked=view.visible!==false;
+
+          visibility.title=visibility.checked
+            ? 'Anzeigen aktiv – Anzeige deaktivieren'
+            : 'Anzeigen inaktiv – Anzeige aktivieren';
+
+          visibility.setAttribute(
+            'aria-label',visibility.title
+          );
+
+          visibilityWrap.title=visibility.title;
 
           camera.title=camera.checked
             ? 'Kameraführung aktiv – deaktivieren'
             : 'Nur anzeigen – Kameraführung aktivieren';
 
+          camera.title=camera.checked
+            ? 'Anfahren aktiv – Kameraführung deaktivieren'
+            : 'Anfahren inaktiv – Kameraführung aktivieren';
+
           camera.setAttribute(
             'aria-label',camera.title
           );
+
+          cameraWrap.title=camera.title;
         }
 
         function updateField(){
@@ -2533,6 +2626,17 @@
 
           if(camera.isConnected){
             camera.focus({preventScroll:true});
+          }
+        });
+
+        visibility.addEventListener('change',async()=>{
+
+          const value=visibility.checked;
+
+          await perform('visible',value);
+
+          if(visibility.isConnected){
+            visibility.focus({preventScroll:true});
           }
         });
 
