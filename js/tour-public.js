@@ -3678,7 +3678,7 @@
     // Anker mittig: Tafel mittig.
     // Anker links: Tafel weiter links.
     const shift=townSign
-      ? ppiSmoothAnchorShift(x,w)
+      ? ppiSmoothAnchorShift(x,w)*.70
       : 0;
 
     /* PPI FREE LABEL MOTION V4.4 */
@@ -3722,6 +3722,70 @@
 
   /* PPI MULTI ANCHOR V4.1 */
 
+
+  /* PPI HIGHLIGHT MOTION V5.2 */
+
+  let ppiAnchorMotionYaw=null;
+  let ppiAnchorMotionDirection=0;
+  let ppiAnchorMotionToken=null;
+
+  function ppiTrackAnchorDirection(view){
+
+    if(ppiAnchorMotionToken!==loaderToken ||
+       !ppiAnchorLastView){
+
+      ppiAnchorMotionYaw=null;
+      ppiAnchorMotionDirection=0;
+      ppiAnchorMotionToken=loaderToken;
+    }
+
+    if(!Number.isFinite(view.yaw))return;
+
+    if(Number.isFinite(ppiAnchorMotionYaw)){
+
+      const difference=view.yaw-ppiAnchorMotionYaw;
+
+      const delta=Math.atan2(
+        Math.sin(difference),
+        Math.cos(difference)
+      );
+
+      // Keep the last direction while stationary.
+
+      if(Math.abs(delta)>0.000001){
+
+        ppiAnchorMotionDirection=Math.sign(delta);
+      }
+    }
+
+    ppiAnchorMotionYaw=view.yaw;
+  }
+
+  function ppiAnchorVisibilityLimit(
+    active,point,view,direction
+  ){
+
+    const approaching=Boolean(
+      view &&
+      direction &&
+      Number.isFinite(point?.x) &&
+      (point.x-view.width/2)*direction>0
+    );
+
+    // Earlier appearance on the approaching side.
+    // Separate thresholds prevent flickering.
+
+    if(approaching){
+      return active?19:18;
+    }
+
+    // Existing exit and re-entry thresholds.
+
+    return active?14:13;
+  }
+
+  /* END PPI HIGHLIGHT MOTION V5.2 */
+
   function ppiAnchorPhase(
     state,point,now,reduced=false,view=null,label=null
   ){
@@ -3733,10 +3797,12 @@
     const active=state &&
       !Number.isFinite(state.fadeSince);
 
-    // Einblenden 13 Grad.
+    // Einblenden 18 Grad bei Annaeherung.
     // Ausblenden 14 Grad (V5.1).
 
-    const limit=(active?14:13)*Math.PI/180;
+    const limit=ppiAnchorVisibilityLimit(
+      active,point,view,ppiAnchorMotionDirection
+    )*Math.PI/180;
 
     let inside=true;
 
@@ -4336,6 +4402,8 @@
     const reduced=window.matchMedia(
       '(prefers-reduced-motion: reduce)'
     ).matches;
+
+    ppiTrackAnchorDirection(view);
 
     ppiAnchorLastView=view;
 
