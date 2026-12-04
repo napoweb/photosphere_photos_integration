@@ -1232,7 +1232,7 @@
     Beim späteren Anfahren des Highlights wird
     der gespeicherte Zoom berücksichtigt.</p>
 
-    <h4>Was bedeutet „Goyatz · 83°“?</h4>
+    <h4>Was bedeutet „Highlight 1 · 83°“?</h4>
 
     <p>Die Gradzahl beschreibt den gespeicherten
     horizontalen Blickwinkel, auch Field of View
@@ -1281,21 +1281,21 @@
     <text x="244" y="38" font-size="9"
           fill="#253b48">★ Highlight 1</text>
     <text x="286" y="48" font-size="9"
-          fill="#00679e">◎ ✎ Aa ×</text>
+          fill="#00679e">◎ ✎ Aa</text><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" x="326.0" y="39.0" color="#00679e"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7" /></svg>
 
     <rect x="238" y="54" width="110" height="23"
           rx="4" fill="white" stroke="#d4dfe5"/>
     <text x="244" y="64" font-size="9"
           fill="#253b48">★ Highlight 2</text>
     <text x="286" y="74" font-size="9"
-          fill="#00679e">◎ ✎ Aa ×</text>
+          fill="#00679e">◎ ✎ Aa</text><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" x="326.0" y="65.0" color="#00679e"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7" /></svg>
 
     <rect x="238" y="80" width="110" height="23"
           rx="4" fill="white" stroke="#d4dfe5"/>
     <text x="244" y="90" font-size="9"
           fill="#253b48">★ Highlight 3</text>
     <text x="286" y="100" font-size="9"
-          fill="#00679e">◎ ✎ Aa ×</text>
+          fill="#00679e">◎ ✎ Aa</text><svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" x="326.0" y="91.0" color="#00679e"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7" /></svg>
 
     <rect x="214" y="49" width="16" height="23"
           fill="#dbe4eb"/>
@@ -1313,7 +1313,7 @@
     <p>Auch bei geöffnetem Schubfach lässt sich
     das Panorama weiterhin drehen und zoomen.
     Bei vielen Highlights ist die Liste scrollbar.</p>
-    <div class="ppi-editor-help-action"><span aria-hidden="true">◎</span><div><strong>Highlight anzeigen</strong><p>Ruft die gespeicherte Blickrichtung und Zoomstufe auf. Das Highlight erscheint im verbleibenden sichtbaren Panoramabereich.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">✎</span><div><strong>Highlight bearbeiten</strong><p>Ruft die bestehende Ansicht auf. Stellen Sie den gewünschten Zoom ein und wählen Sie die neue Position des Highlights.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">Aa</span><div><strong>Highlight umbenennen</strong><p>Vergibt einen individuellen Namen. Position und gespeicherter Zoom bleiben erhalten.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">×</span><div><strong>Highlight löschen</strong><p>Entfernt das ausgewählte Highlight. Das Panorama selbst bleibt erhalten.</p></div></div></div></details>
+    <div class="ppi-editor-help-action"><span aria-hidden="true">◎</span><div><strong>Highlight anzeigen</strong><p>Ruft die gespeicherte Blickrichtung und Zoomstufe auf. Das Highlight erscheint im verbleibenden sichtbaren Panoramabereich.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">✎</span><div><strong>Highlight bearbeiten</strong><p>Ruft die bestehende Ansicht auf. Stellen Sie den gewünschten Zoom ein und wählen Sie die neue Position des Highlights.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">Aa</span><div><strong>Highlight umbenennen</strong><p>Vergibt einen individuellen Namen. Position und gespeicherter Zoom bleiben erhalten.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7"></path></svg></span><div><strong>Highlight löschen</strong><p>Entfernt das ausgewählte Highlight. Das Panorama selbst bleibt erhalten.</p></div></div></div></details>
 <details class="ppi-editor-help-topic"><summary>6. Highlights und automatische Kameraführung</summary><div class="ppi-editor-help-content">
     <p>Bei aktiver automatischer Highlight-Kameraführung
     berücksichtigt die Tour die gespeicherten
@@ -9054,5 +9054,34 @@ button:disabled {
 }
 
 /* END PPI PANORAMA EDITOR HELP V1 */
+
+
+
+/* PPI PREVIEW DELETE ICON V1.1 */
+
+#ppi-highlight-drawer-body
+button[aria-label="Highlight löschen"] {
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+}
+
+#ppi-highlight-drawer-body
+button[aria-label="Highlight löschen"] svg {
+  display:block;
+  width:16px;
+  height:16px;
+  flex-shrink:0;
+  pointer-events:none;
+}
+
+#ppi-preview-help-dialog
+.ppi-editor-help-action > span > svg {
+  display:block;
+  width:20px;
+  height:20px;
+}
+
+/* END PPI PREVIEW DELETE ICON V1.1 */
 
 </style>

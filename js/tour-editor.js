@@ -673,7 +673,12 @@
         b.type='button';
         b.title=title;
         b.setAttribute('aria-label',title);
-        b.textContent=icon;
+        /* PPI PREVIEW DELETE ICON V1.1 */
+        if(title==='Highlight löschen'){
+          b.innerHTML="<svg viewBox=\"0 0 24 24\" width=\"16\" height=\"16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"M3 6h18 M9 6V3h6v3 M5 6l1 15h12l1-15 M10 10v7 M14 10v7\"></path></svg>";
+        }else{
+          b.textContent=icon;
+        }
         b.disabled=!ready ||
           (title==='Highlight umbenennen' && Boolean(draft));
         b.addEventListener('click',callback);
