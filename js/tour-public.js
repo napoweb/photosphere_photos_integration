@@ -3181,6 +3181,91 @@
 
   let cinemaTimer=0;
 
+
+  /* PPI CINEMA MOUSEOVER V1 */
+
+  let ppiCinemaHoverOpenTimer=0;
+
+  const ppiCinemaHoverTargets=new Set();
+
+  function ppiClearCinemaHover(){
+
+    clearTimeout(ppiCinemaHoverOpenTimer);
+    ppiCinemaHoverOpenTimer=0;
+
+    ppiCinemaHoverTargets.clear();
+  }
+
+  function ppiCinemaMouseEvent(event){
+
+    return event.pointerType==='mouse' &&
+      matchMedia(
+        '(any-hover: hover) and (any-pointer: fine)'
+      ).matches;
+  }
+
+  function ppiCinemaHoverEnter(event){
+
+    if(!ppiCinemaMouseEvent(event))return;
+    if(cinemaToggle.hidden || document.hidden)return;
+    if(!cinemaToggle.getClientRects().length)return;
+
+    const target=event.currentTarget;
+
+    ppiCinemaHoverTargets.add(target);
+
+    clearCinemaTimer();
+
+    if(target!==cinemaToggle)return;
+
+    if(!cinemaTopbar.classList.contains(
+      'ppi-cinema-hidden'
+    ))return;
+
+    clearTimeout(ppiCinemaHoverOpenTimer);
+
+    ppiCinemaHoverOpenTimer=setTimeout(()=>{
+
+      ppiCinemaHoverOpenTimer=0;
+
+      if(document.hidden ||
+         cinemaToggle.hidden ||
+         !ppiCinemaHoverTargets.has(cinemaToggle)){
+
+        return;
+      }
+
+      setCinemaVisible(true);
+
+    },150);
+  }
+
+  function ppiCinemaHoverLeave(event){
+
+    if(event.pointerType!=='mouse')return;
+
+    ppiCinemaHoverTargets.delete(
+      event.currentTarget
+    );
+
+    if(event.currentTarget===cinemaToggle){
+
+      clearTimeout(ppiCinemaHoverOpenTimer);
+      ppiCinemaHoverOpenTimer=0;
+    }
+
+    if(ppiCinemaHoverTargets.size)return;
+
+    if(!cinemaTopbar.classList.contains(
+      'ppi-cinema-hidden'
+    )){
+
+      scheduleCinemaMode(400);
+    }
+  }
+
+  /* END PPI CINEMA MOUSEOVER V1 */
+
   function clearCinemaTimer(){
     if(cinemaTimer)clearTimeout(cinemaTimer);
     cinemaTimer=0;
@@ -3204,7 +3289,7 @@
     );
   }
 
-  function scheduleCinemaMode(){
+  function scheduleCinemaMode(delay=4000){
     clearCinemaTimer();
 
     if(cinemaToggle.hidden || document.hidden)return;
@@ -3213,6 +3298,15 @@
       cinemaTimer=0;
 
       if(document.hidden)return;
+
+      // Keep the toolbar open during mouse interaction.
+      if(ppiCinemaHoverTargets.size)return;
+
+      // Do not hide controls while a submenu is open.
+      if(autoPanelOpen || castAssistantOpen()){
+        scheduleCinemaMode();
+        return;
+      }
 
       // Hilfe während des Lesens nicht ausblenden.
       if(cinemaGuide && !cinemaGuide.hidden){
@@ -3228,16 +3322,20 @@
       }
 
       setCinemaVisible(false);
-    },4000);
+    },delay);
   }
 
   function resetCinemaMode(){
+    ppiClearCinemaHover();
     clearCinemaTimer();
     setCinemaVisible(true);
     cinemaToggle.hidden=true;
   }
 
   cinemaToggle.addEventListener('click',()=>{
+
+    clearTimeout(ppiCinemaHoverOpenTimer);
+    ppiCinemaHoverOpenTimer=0;
     const currentlyHidden=cinemaTopbar.classList.contains(
       'ppi-cinema-hidden'
     );
@@ -3247,6 +3345,39 @@
     if(currentlyHidden)scheduleCinemaMode();
     else clearCinemaTimer();
   });
+
+
+  const ppiCinemaHoverElements=[
+    cinemaToggle,
+    cinemaTopbar.querySelector('.ppi-public-toolbar'),
+    cinemaTopbar.querySelector('.ppi-public-tourname')
+  ].filter(Boolean);
+
+  for(const element of ppiCinemaHoverElements){
+
+    element.addEventListener(
+      'pointerenter',ppiCinemaHoverEnter
+    );
+
+    element.addEventListener(
+      'pointerleave',ppiCinemaHoverLeave
+    );
+
+    element.addEventListener(
+      'pointercancel',ppiCinemaHoverLeave
+    );
+  }
+
+  document.addEventListener('visibilitychange',()=>{
+
+    if(document.hidden){
+      ppiClearCinemaHover();
+    }
+  });
+
+  window.addEventListener(
+    'pagehide',ppiClearCinemaHover,{once:true}
+  );
 
   cinemaTopbar.addEventListener('click',()=>{
     if(!cinemaTopbar.classList.contains('ppi-cinema-hidden')){
