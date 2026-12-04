@@ -9484,4 +9484,92 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI INDIVIDUAL HIGHLIGHT LAYOUT V1.1 */
 
+
+/* PPI HIGHLIGHT DESCRIPTION FULL WIDTH V1.2 */
+
+#ppi-tours-app .ppi-highlight-action-row {
+    position:relative;
+    display:block;
+    --ppi-highlight-controls-width:150px;
+}
+
+#ppi-tours-app .ppi-highlight-action-row > details {
+    box-sizing:border-box;
+    width:100%;
+    min-width:0;
+}
+
+#ppi-tours-app .ppi-highlight-action-row summary {
+    box-sizing:border-box;
+    min-height:60px;
+    padding-inline-end:
+        calc(var(--ppi-highlight-controls-width) + 10px);
+}
+
+#ppi-tours-app .ppi-highlight-right-controls {
+    position:absolute;
+    top:10px;
+    right:0;
+    width:var(--ppi-highlight-controls-width);
+}
+
+#ppi-tours-app .ppi-highlight-description-editor {
+    box-sizing:border-box;
+    width:100%;
+    max-width:none;
+    min-width:0;
+    margin-top:10px;
+}
+
+#ppi-tours-app .ppi-highlight-description-editor textarea {
+    box-sizing:border-box;
+    width:100%!important;
+    max-width:100%;
+    min-width:0;
+    min-height:110px;
+    resize:vertical;
+}
+
+#ppi-tours-app .ppi-highlight-description-footer {
+    display:flex;
+    align-items:center;
+    justify-content:flex-end;
+    flex-wrap:wrap;
+    gap:8px;
+    width:100%;
+}
+
+#ppi-tours-app .ppi-highlight-description-footer small {
+    margin-inline-end:auto;
+}
+
+@media(pointer:coarse) {
+    #ppi-tours-app .ppi-highlight-action-row {
+        --ppi-highlight-controls-width:164px;
+    }
+
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        min-height:84px;
+    }
+}
+
+@media(max-width:480px) {
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        padding-inline-end:0;
+        padding-bottom:65px;
+    }
+
+    #ppi-tours-app .ppi-highlight-right-controls {
+        top:68px;
+    }
+}
+
+@media(max-width:480px) and (pointer:coarse) {
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        padding-bottom:90px;
+    }
+}
+
+/* END PPI HIGHLIGHT DESCRIPTION FULL WIDTH V1.2 */
+
 </style>
