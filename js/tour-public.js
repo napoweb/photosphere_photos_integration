@@ -3823,7 +3823,7 @@
 
   /* PPI REALISTIC TOWN SIGN V4.6 */
 
-  /* PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+  /* PPI NATURAL TOWN SIGN TEXT V4.9 */
 
   function ppiTownSignFitSize(max,min,fits){
 
@@ -3881,9 +3881,8 @@
     if(availableWidth<=0 ||
        availableHeight<=0)return;
 
-    const titleHeight=hasDescription
-      ? availableHeight*.55
-      : availableHeight;
+    // Keep realistic town sign proportions.
+    const titleHeight=availableHeight*.55;
 
     const descriptionHeight=availableHeight*.45;
 
@@ -3955,8 +3954,8 @@
     }
 
     const titleMax=hasDescription
-      ? numeric('--ppi-town-title-max',20)
-      : numeric('--ppi-town-title-only-max',28);
+      ? numeric('--ppi-town-title-max',12)
+      : numeric('--ppi-town-title-only-max',12);
 
     const titleReady=fit(
       name,
@@ -3968,8 +3967,8 @@
 
     const descriptionReady=!hasDescription||fit(
       excerpt,
-      numeric('--ppi-town-description-max',8),
-      numeric('--ppi-town-description-min',5),
+      numeric('--ppi-town-description-max',6),
+      numeric('--ppi-town-description-min',3),
       descriptionHeight,
       1.15
     );
@@ -3982,7 +3981,7 @@
     }
   }
 
-  /* END PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+  /* END PPI NATURAL TOWN SIGN TEXT V4.9 */
 
   /* END PPI REALISTIC TOWN SIGN V4.6 */
 

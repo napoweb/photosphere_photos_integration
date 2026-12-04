@@ -3088,27 +3088,27 @@
 
 
 
-/* PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+/* PPI NATURAL TOWN SIGN TEXT V4.9 */
 
 #ppi-public-tour[data-highlight-style="town-sign"]
 :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
 .ppi-anchor-label {
 
-    --ppi-town-title-max:20px;
-    --ppi-town-title-only-max:28px;
+    --ppi-town-title-max:12px;
+    --ppi-town-title-only-max:12px;
     --ppi-town-title-min:5.5px;
 
-    --ppi-town-description-max:8px;
-    --ppi-town-description-min:5px;
+    --ppi-town-description-max:6px;
+    --ppi-town-description-min:3px;
 }
 
-/* Without a description, use the complete sign. */
+/* Preserve the title position without a description. */
 
 #ppi-public-tour[data-highlight-style="town-sign"]
 :is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-has-description="false"]
 .ppi-sign-face {
 
-    grid-template-rows:minmax(0,1fr) 0;
+    grid-template-rows:minmax(0,55fr) minmax(0,45fr);
 }
 
 #ppi-public-tour[data-highlight-style="town-sign"]
@@ -3156,15 +3156,15 @@
     :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
     .ppi-anchor-label {
 
-        --ppi-town-title-max:16px;
-        --ppi-town-title-only-max:22px;
+        --ppi-town-title-max:9.6px;
+        --ppi-town-title-only-max:9.6px;
         --ppi-town-title-min:5px;
 
-        --ppi-town-description-max:6.4px;
-        --ppi-town-description-min:4px;
+        --ppi-town-description-max:4.8px;
+        --ppi-town-description-min:2.5px;
     }
 }
 
-/* END PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+/* END PPI NATURAL TOWN SIGN TEXT V4.9 */
 
 </style>
