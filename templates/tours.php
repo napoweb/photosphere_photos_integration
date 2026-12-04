@@ -7880,7 +7880,7 @@ label > input[type="checkbox"] {
   content:"";
   position:absolute;
   inset:0;
-  z-index:29;
+  z-index:40!important;
   border-radius:inherit;
   box-shadow:
     inset 0 0 12px 3px rgba(0,0,0,.25),
@@ -8187,5 +8187,79 @@ button:disabled {
 }
 
 /* END PPI HIGHLIGHT DRAWER LIGHT V1.2 */
+
+
+
+/* PPI HIGHLIGHT DRAWER FRAME V1.3 */
+
+/* Fixed outer frame. Its dimensions do not
+   depend on whether the drawer is open. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) {
+  position:relative!important;
+  width:100%!important;
+  max-width:100%!important;
+  min-width:0!important;
+  box-sizing:border-box!important;
+  overflow:hidden!important;
+  isolation:isolate!important;
+  border-radius:9px!important;
+}
+
+/* The interactive panorama is not a separate
+   decorative frame anymore. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) #ppi-preview-sphere {
+  border-radius:0!important;
+  box-shadow:none!important;
+}
+
+/* Remove the old moving inner shadow. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) #ppi-preview-sphere::after {
+  display:none!important;
+  content:none!important;
+  box-shadow:none!important;
+}
+
+/* Drawer remains below the stationary frame. */
+
+#ppi-tour-preview #ppi-highlight-drawer {
+  z-index:30!important;
+}
+
+/* The fixed frame casts its shadow onto both
+   the panorama and the complete drawer. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+)::after {
+  content:""!important;
+  display:block!important;
+  position:absolute!important;
+  inset:0!important;
+  z-index:40!important;
+  border-radius:inherit!important;
+
+  box-shadow:
+    inset 0 0 12px 3px rgba(0,0,0,.25),
+    inset 0 0 2px 1px rgba(0,0,0,.15),
+    inset 0 9px 14px -9px rgba(0,0,0,.42)
+    !important;
+
+  pointer-events:none!important;
+}
+
+/* END PPI HIGHLIGHT DRAWER FRAME V1.3 */
 
 </style>
