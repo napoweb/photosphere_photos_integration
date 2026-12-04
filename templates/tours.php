@@ -7978,4 +7978,144 @@ label > input[type="checkbox"] {
 
 /* END PPI HIGHLIGHT DRAWER V1.1 */
 
+
+
+/* PPI HIGHLIGHT DRAWER LIGHT V1 */
+
+#ppi-tour-preview #ppi-highlight-drawer {
+  background: transparent !important;
+  box-shadow: none !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body {
+  color: var(--color-main-text) !important;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(248,250,252,.96) 0%,
+      rgba(238,243,247,.95) 100%
+    ) !important;
+  border-left: 1px solid rgba(120,140,160,.28) !important;
+  box-shadow:
+    -10px 0 24px rgba(0,0,0,.12),
+    -2px 0 8px rgba(0,0,0,.08) !important;
+  backdrop-filter: blur(10px);
+}
+
+#ppi-tour-preview #ppi-highlight-drawer[data-open="false"] #ppi-highlight-drawer-body {
+  box-shadow: none !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-handle {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(234,239,244,.98) 0%,
+      rgba(222,229,236,.98) 100%
+    ) !important;
+  border-left: 1px solid rgba(255,255,255,.72) !important;
+  border-right: 1px solid rgba(120,140,160,.24) !important;
+  box-shadow:
+    inset 1px 0 0 rgba(255,255,255,.65),
+    inset -1px 0 0 rgba(130,145,160,.18),
+    -4px 0 14px rgba(0,0,0,.10) !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-handle::before {
+  background:
+    repeating-linear-gradient(
+      180deg,
+      rgba(110,125,140,.18) 0 2px,
+      rgba(255,255,255,.38) 2px 4px
+    ) !important;
+  border-radius: 999px !important;
+  opacity: .95 !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-handle,
+#ppi-tour-preview #ppi-highlight-drawer-handle * {
+  color: #314252 !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-title,
+#ppi-tour-preview #ppi-highlight-drawer h3,
+#ppi-tour-preview #ppi-highlight-drawer h4 {
+  color: #203040 !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-list,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-items {
+  background: transparent !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-card,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-button {
+  color: #203040 !important;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255,255,255,.92) 0%,
+      rgba(245,248,250,.90) 100%
+    ) !important;
+  border: 1px solid rgba(120,140,160,.24) !important;
+  box-shadow:
+    0 1px 2px rgba(0,0,0,.04),
+    0 4px 10px rgba(0,0,0,.05) !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item:hover,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry:hover,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-card:hover,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-button:hover {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(255,255,255,.98) 0%,
+      rgba(247,250,252,.96) 100%
+    ) !important;
+  border-color: rgba(60,120,180,.35) !important;
+  box-shadow:
+    0 2px 4px rgba(0,0,0,.06),
+    0 8px 16px rgba(0,0,0,.07) !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item.is-active,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry.is-active,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-card.is-active,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-button.is-active,
+#ppi-tour-preview #ppi-highlight-drawer [aria-current="true"] {
+  background:
+    linear-gradient(
+      180deg,
+      rgba(230,241,250,.98) 0%,
+      rgba(220,235,247,.96) 100%
+    ) !important;
+  border-color: rgba(0,110,190,.42) !important;
+  box-shadow:
+    0 0 0 1px rgba(0,110,190,.12),
+    0 6px 14px rgba(0,110,190,.10) !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item small,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry small,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-meta,
+#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-subtitle {
+  color: #5a6b79 !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer .icon,
+#ppi-tour-preview #ppi-highlight-drawer button,
+#ppi-tour-preview #ppi-highlight-drawer [role="button"] {
+  color: #203040 !important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer button:hover,
+#ppi-tour-preview #ppi-highlight-drawer [role="button"]:hover {
+  color: #0b5e96 !important;
+}
+
+/* END PPI HIGHLIGHT DRAWER LIGHT V1 */
+
 </style>
