@@ -1,3 +1,140 @@
+## 0.4.69
+
+### Neue Funktionen
+
+#### Individuelle Startansichten und Startanimationen
+
+- Für jedes Panorama einer 360°-Tour kann eine individuelle Startansicht gespeichert werden.
+- Neben der horizontalen und vertikalen Blickrichtung wird auch die gewünschte Zoomstufe gespeichert.
+- Die individuelle Startansicht kann direkt innerhalb der Panorama-Vorschau gespeichert und wieder zurückgesetzt werden.
+- Neue filmische Startanimation mit sanfter Kameradrehung, Zoombewegung und fließendem Übergang zur automatischen Rotation.
+- Gespeicherte Startansichten und Zoomstufen werden bei der Darstellung auf unterschiedlichen Geräten berücksichtigt.
+
+#### Highlights und automatische Kameraführung
+
+- Neue Highlight-Funktion zum Markieren besonderer Orte, Gebäude, Sehenswürdigkeiten und Details innerhalb eines Panoramas.
+- Jedes Highlight speichert seine horizontale und vertikale Position sowie den gewünschten Blickwinkel beziehungsweise die Zoomstufe.
+- Highlights können direkt im Panorama erstellt, angezeigt, bearbeitet, individuell benannt und gelöscht werden.
+- Neu platzierte Highlights werden automatisch gespeichert.
+- Die automatische Kameraführung kann gespeicherte Highlights gezielt anfahren und dabei ihre individuellen Blickrichtungen und Zoomstufen berücksichtigen.
+- Fließende Kamerabewegungen zwischen mehreren Highlights ermöglichen individuell gestaltete Rundblicke.
+- Individuelle Beschreibungstexte ergänzen Highlights um zusätzliche Informationen für Besucher der Tour.
+- Interaktive Highlight-Informationen ermöglichen das Anzeigen weiterführender Beschreibungen innerhalb der fertigen Tour.
+- Die automatische Kameraführung und die visuelle Anzeige können für jedes Highlight unabhängig voneinander aktiviert oder deaktiviert werden.
+- Highlights können dadurch auch ausschließlich zur Kameraführung verwendet werden, ohne ein sichtbares Informationselement einzublenden.
+
+#### Neue Highlight-Designs
+
+- Fünf auswählbare Darstellungsvarianten: Transparent, Minimalistisch, Infokarte, Infotafel und Ortsschild.
+- Neues Infotafel-Design mit direkter visueller Verbindung zum markierten Objekt im Panorama.
+- Neues Ortsschild-Design mit gelber Schildfläche, Rahmen, Titel, Beschreibungsauszug und dynamischem Verbindungsstab.
+- Infotafeln und Ortsschilder folgen ihren jeweiligen Ankerpunkten während der Kamerabewegung.
+- Mehrere Infotafeln oder Ortsschilder können gleichzeitig innerhalb eines Panoramas angezeigt werden.
+- Individuelle Highlight-Designs können für einzelne Panoramen unabhängig vom allgemeinen Tour-Design eingestellt werden.
+- Panoramen ohne individuelle Designauswahl übernehmen automatisch das Standarddesign der Tour.
+- Ortsschilder ohne individuellen Beschreibungstext erhalten einen neutralen Standarduntertitel.
+
+#### Eigene Highlight-Verwaltung
+
+- Neuer Bereich zur zentralen Verwaltung sämtlicher Highlights einer Tour.
+- Übersicht aller Panoramen, die Highlights enthalten, einschließlich Vorschaubild, Dateiname, Highlight-Anzahl und verwendetem Design.
+- Individuelle Bearbeitung der Highlight-Namen und Beschreibungstexte.
+- Separate Schaltflächen zum Aktivieren oder Deaktivieren der Kameraführung und visuellen Anzeige.
+- Schnellaktionen zum Umbenennen und Löschen einzelner Highlights.
+- Individuelle Designauswahl für das ausgewählte Panorama direkt im Detailbereich.
+- Responsive Darstellung für Desktop und mobile Geräte.
+- Automatische Speicherung der vorgenommenen Änderungen mit entsprechender Statusanzeige.
+
+#### Animiertes Highlight-Schubfach
+
+- Neue integrierte Highlight-Verwaltung direkt innerhalb der Panorama-Vorschau.
+- Eine geriffelte Griffleiste am rechten Panoramarand öffnet und schließt das animierte Schubfach.
+- Eine kurze doppelte Startanimation weist auf das vorhandene Schubfach hin.
+- Highlights können direkt über das Schubfach angezeigt, bearbeitet, umbenannt und gelöscht werden.
+- Das Panorama bleibt auch bei geöffnetem Schubfach weiterhin bedienbar.
+- Ausgewählte Highlights werden im verbleibenden sichtbaren Panoramabereich zentriert.
+- Die gespeicherte Zoomstufe wird beim Anzeigen eines Highlights berücksichtigt.
+- Die Highlight-Liste ist bei vielen Einträgen innerhalb des Schubfachs scrollbar.
+
+#### Erweiterte automatische Rotation
+
+- Optional dynamische Drehgeschwindigkeit mit einstellbarer Geschwindigkeitsvariation und Zyklusdauer.
+- Die vertikale Bewegung kann unabhängig von anderen Autorotationsfunktionen aktiviert oder deaktiviert werden.
+- Persönliche Autorotationseinstellungen werden lokal im Browser gespeichert.
+- Optimierte Standardwerte für Desktop und mobile Geräte.
+
+#### Bebilderte Bedienungshilfen
+
+- Neue ausführliche Hilfe zum Panoramaeditor mit integrierten Illustrationen und aufklappbaren Themenbereichen.
+- Erklärungen zur Panoramasteuerung, zu Wechselpunkten, individuellen Startansichten, Highlights, Zoomstufen, automatischer Kameraführung und Highlight-Designs.
+- Anschauliche Erläuterung der gespeicherten Blickwinkel und ihrer Auswirkungen auf die Darstellung der fertigen Tour.
+- Neue bebilderte Hilfe zur Einrichtung und Verwendung von Linkvorschauen für geteilte Touren und Startseiten.
+- Die integrierten Hilfegrafiken benötigen keine externen Bildquellen.
+
+### Verbesserungen
+
+- Sanftere Startanimation mit optimierter Beschleunigung, Kameradrehung und Abbremsung.
+- Fließender Übergang von der Startanimation zur regulären automatischen Rotation.
+- Verbesserte Abstimmung horizontaler und vertikaler Kamerabewegungen mit individuellen Zoomübergängen.
+- Zwischen gespeicherten Highlights wird wieder zur entsprechenden Standard-Zoomstufe zurückgekehrt.
+- Geräteabhängige Anpassung gespeicherter Zoomstufen an die verfügbaren Zoomgrenzen.
+- Verbesserte Standardbewegung der vertikalen Autorotation mit zunächst nach unten gerichteter Bewegung.
+- Kompakteres Autorotationsmenü: Nicht benötigte Einstellungsregler werden bei deaktivierten Funktionen ausgeblendet.
+- Die ausgeblendete Tour-Werkzeugleiste kann auf geeigneten Geräten bereits durch Überfahren des Menü-Buttons mit der Maus eingeblendet werden.
+- Ruhigere Darstellung von Infotafeln und Ortsschildern durch kontinuierliche seitliche Bewegungen ohne starre Bewegungsgrenzen.
+- Verbesserte Sichtbarkeitsdauer der Highlight-Informationen mit früherer Einblendung und rechtzeitigem Ausblenden.
+- Besonders weiche Ein- und Ausblendanimationen für Infotafeln und Ortsschilder.
+- Natürliches Abschneiden von Infotafeln und Ortsschildern an den sichtbaren Panoramarändern.
+- Verbesserte Verbindungsstäbe und dezente Gelenke zur visuellen Verbindung der Highlight-Informationen mit ihrem Ankerpunkt.
+- Optimierte Schatten, Größenverhältnisse und Schriftgestaltung der Ortsschilder.
+- Automatische Anpassung der Schriftgröße an unterschiedliche Highlight-Namen und Beschreibungsauszüge.
+- Kompaktere Ortsschilder mit einheitlichem Seitenverhältnis.
+- Verbesserte Darstellung mehrerer gleichzeitig sichtbarer Highlights.
+- Übersichtlichere Highlight-Verwaltung mit kompakten Panoramakarten und rechts angeordneter Designauswahl.
+- Verbesserte Symbole und Abstände für die getrennte Steuerung von Kameraführung und Anzeige.
+- Überschrift, Anzahl der Highlights und Speicherstatus werden platzsparend zusammengefasst.
+- Kompakterer Panoramaeditor durch Verlagerung der Highlight-Liste in das integrierte Schubfach.
+- Einheitliche Löschsymbole innerhalb der Highlight-Verwaltung, des Schubfachs und der Bedienungshilfe.
+- Helles, in die bestehende Oberfläche integriertes Schubfach mit feststehendem Panoramarahmen und durchgehendem innerem Schlagschatten.
+- Platzsparende Integration der Startansicht-Schaltflächen direkt in die Panorama-Vorschau.
+- Überflüssige permanente Bedienungshinweise wurden durch einen zentralen Hilfe-Button ersetzt.
+- Verbesserte Platzierung und Gestaltung der Hilfe zur Linkvorschau.
+
+### Fehlerbehebungen
+
+- Verbesserte Mausrad-Zoomsteuerung innerhalb des Touren-Editors.
+- Gespeicherte Zoomstufen werden korrekt an geräteabhängige Zoomgrenzen angepasst.
+- Fehlerhafte vertikale Ausrichtung während der filmischen Startanimation korrigiert.
+- Initialisierung der automatischen Highlight-Kameraführung verbessert.
+- Normale automatische Rotation bleibt während der Highlight-Übergänge erhalten.
+- Vertikale Bewegungszyklen und Highlight-Kameraführung beeinflussen sich weniger gegenseitig.
+- Korrekte Wiederherstellung der Standard-Zoomstufe zwischen Highlights.
+- Horizontales Überlaufen der Panoramaliste in der Highlight-Verwaltung korrigiert.
+- Fehlende automatische Speicherstatusanzeige im Highlight-Tab wiederhergestellt.
+- Infotafeln und Ortsschilder bleiben auch während des Ausblendens korrekt mit ihrem Ankerpunkt verbunden.
+- Vorzeitiges Beenden der seitlichen Ortsschildbewegung durch eine starre Positionsbegrenzung korrigiert.
+- Unnatürliches Umklappen oder Zurückschieben angeschnittener Infotafeln und Ortsschilder an den Panoramarändern verhindert.
+- Dunkle Zwischenflächen oberhalb und unterhalb der Schubfach-Griffleiste entfernt.
+- Griffleiste und Schubfach bewegen sich während der Startanimation als zusammenhängende Einheit.
+- Der äußere Panoramarahmen und sein innerer Schlagschatten bleiben beim Öffnen und Schließen des Schubfachs fest positioniert.
+- Verschiedene Abstands-, Ausrichtungs- und Darstellungsprobleme im Panoramaeditor und in der Highlight-Verwaltung korrigiert.
+
+## 0.4.68
+
+### Neue Funktionen
+
+- Optionale Linkvorschau mit Titel, Beschreibung und Bild auch für passwortgeschützte Touren und Startseiten. Wer den Freigabelink hat, kann die Vorschau ohne Passwort abrufen. Für den Inhalt der Freigabe ist weiterhin das Passwort erforderlich.
+
+### Verbesserungen
+
+- Der Touren-Editor zeigt die Panoramakarten früher. Verbindungspfeile werden schrittweise gezeichnet und Vorschaubilder bei Bedarf geladen.
+- Kompaktere Einstellungen für Linkvorschauen. Die neutrale Vorschau ist als empfohlen gekennzeichnet.
+
+### Fehlerbehebungen
+
+- Das Autorotationsmenü bleibt offen, solange sich der Mauszeiger darüber befindet.
+- Sichtbare Einzelpanoramen können weiterdrehen, wenn ein anderes Fenster den Fokus erhält.
+
 
 
 ## 0.4.67 – 2026-12-01
