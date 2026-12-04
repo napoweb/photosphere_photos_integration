@@ -9084,4 +9084,167 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI PREVIEW DELETE ICON V1.1 */
 
+
+
+/* PPI HIGHLIGHT MANAGEMENT LAYOUT V2 */
+
+/* Reduce vertical space above both columns. */
+
+#ppi-step-highlights
+#ppi-highlight-autosave-heading {
+  margin-bottom:4px!important;
+}
+
+#ppi-step-highlights
+#ppi-highlight-management-layout {
+  margin-top:6px!important;
+  gap:12px;
+}
+
+#ppi-step-highlights
+#ppi-highlight-management-sidebar {
+  padding:8px;
+}
+
+#ppi-step-highlights
+#ppi-highlight-management-sidebar > strong {
+  margin-bottom:6px;
+}
+
+/* Compact panorama cards. */
+
+#ppi-step-highlights
+#ppi-highlight-panorama-list {
+  gap:6px;
+}
+
+#ppi-step-highlights
+.ppi-panorama-design-tile {
+  gap:0;
+  padding:2px;
+}
+
+#ppi-step-highlights
+.ppi-highlight-panorama-card {
+  padding:6px!important;
+  align-items:center;
+}
+
+#ppi-step-highlights
+.ppi-highlight-panorama-card-text {
+  display:flex;
+  flex-direction:column;
+  gap:2px;
+  min-width:0;
+}
+
+#ppi-step-highlights
+.ppi-highlight-panorama-card-count {
+  margin-top:0;
+  line-height:1.35;
+}
+
+#ppi-step-highlights
+.ppi-highlight-panorama-card-design {
+  display:block;
+  min-width:0;
+  font-size:11px;
+  font-weight:400;
+  line-height:1.35;
+  overflow-wrap:anywhere;
+  color:var(--color-text-maxcontrast,#555);
+}
+
+/* Right: title and design selection in one row. */
+
+#ppi-step-highlights
+#ppi-design-highlight-information {
+  padding:10px!important;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-header {
+  display:grid;
+  grid-template-columns:
+    minmax(0,1fr) minmax(150px,240px);
+  align-items:start;
+  gap:12px;
+  margin:0 0 8px;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-description {
+  min-width:0;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-description h3 {
+  margin:0 0 4px!important;
+  overflow-wrap:anywhere;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-description p {
+  margin:0!important;
+  font-size:12px;
+  line-height:1.4;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-design {
+  display:flex;
+  flex-direction:column;
+  gap:4px;
+  min-width:0;
+  margin:0;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-design > span {
+  font-size:12px;
+  font-weight:600;
+}
+
+#ppi-step-highlights
+.ppi-highlight-detail-design select {
+  display:block!important;
+  box-sizing:border-box;
+  width:100%;
+  min-width:0;
+  max-width:100%;
+  min-height:34px;
+  margin:0!important;
+  padding:4px 8px;
+  font-size:12px;
+  border-radius:6px;
+}
+
+/* Responsive: keep the selection accessible
+   without squeezing the filename. */
+
+@media(max-width:900px) {
+
+  #ppi-step-highlights
+  .ppi-highlight-detail-header {
+    grid-template-columns:minmax(0,1fr);
+    gap:6px;
+  }
+
+  #ppi-step-highlights
+  .ppi-highlight-detail-design {
+    width:100%;
+  }
+}
+
+@media(max-width:700px) {
+
+  #ppi-step-highlights
+  .ppi-highlight-detail-design select {
+    min-height:44px;
+    font-size:14px;
+  }
+}
+
+/* END PPI HIGHLIGHT MANAGEMENT LAYOUT V2 */
+
 </style>

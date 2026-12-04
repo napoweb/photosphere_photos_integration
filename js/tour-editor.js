@@ -2464,6 +2464,7 @@
         ppiHighlightInfoSave.busy
       );
     }
+    ppiHighlightDesignSummarySync(tour);
   }
 
   function ppiCreatePanoramaDesignSelect(tour,image){
@@ -2645,6 +2646,167 @@
   }
 
   /* END PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
+
+  /* PPI HIGHLIGHT MANAGEMENT LAYOUT V2 */
+
+  function ppiHighlightDesignName(control,image){
+
+    const options=Array.from(control.options);
+
+    const value=String(image?.highlightStyle??'');
+
+    const option=options.find(
+      item=>item.value===value
+    ) || options.find(
+      item=>item.value===''
+    );
+
+    return option?.textContent?.trim() || 'Standard';
+  }
+
+  function ppiHighlightDesignSummarySync(tour,control=null){
+
+    const host=byId('ppi-step-highlights');
+
+    if(!host || !tour)return;
+
+    const source=control || host.querySelector(
+      '.ppi-highlight-detail-design select'
+    );
+
+    if(!source)return;
+
+    const images=Array.isArray(tour.images)
+      ? tour.images : [];
+
+    for(const label of host.querySelectorAll(
+      '[data-ppi-highlight-design-summary]'
+    )){
+
+      const image=images.find(item=>
+        String(item.id)===
+        label.dataset.ppiHighlightDesignSummary
+      );
+
+      if(!image)continue;
+
+      const name=ppiHighlightDesignName(source,image);
+
+      label.textContent=name;
+      label.title=name;
+    }
+  }
+
+  function ppiHighlightArrangeDesign(
+    tour,selected,sidebar,panel,heading,hint
+  ){
+
+    if(!selected)return;
+
+    const selectedId=String(selected.id);
+
+    const controls=Array.from(
+      sidebar.querySelectorAll(
+        'select[data-ppi-panorama-design]'
+      )
+    );
+
+    const selectedControl=controls.find(control=>
+      control.dataset.ppiPanoramaDesign===selectedId
+    );
+
+    if(!selectedControl)return;
+
+    // Validate the existing card structure before
+    // changing any of its elements.
+
+    const entries=controls.map(control=>({
+
+      control,
+
+      image:tour.images.find(image=>
+        String(image.id)===
+        control.dataset.ppiPanoramaDesign
+      ),
+
+      text:control.closest(
+        '.ppi-panorama-design-tile'
+      )?.querySelector(
+        '.ppi-highlight-panorama-card-text'
+      )
+    }));
+
+    if(entries.some(entry=>!entry.text || !entry.image)){
+      console.warn('Photo Sphere: Highlight-Layout nicht eindeutig.');
+      return;
+    }
+
+    // Left: filename, count and current design.
+    // The entire panorama card remains clickable.
+
+    for(const entry of entries){
+
+      const label=document.createElement('span');
+
+      label.className=
+        'ppi-highlight-panorama-card-design';
+
+      label.dataset.ppiHighlightDesignSummary=
+        String(entry.image.id);
+
+      label.textContent=ppiHighlightDesignName(
+        entry.control,entry.image
+      );
+
+      label.title=label.textContent;
+
+      entry.text.append(label);
+
+      // Keep the selected original control and
+      // its original save event listener.
+
+      entry.control.remove();
+    }
+
+    // The desktop and mobile layouts now share
+    // the same selected panorama design control.
+
+    byId('ppi-step-highlights')
+      .querySelector('.ppi-panorama-mobile-design')
+      ?.remove();
+
+    const header=document.createElement('div');
+
+    header.className='ppi-highlight-detail-header';
+
+    const description=document.createElement('div');
+
+    description.className=
+      'ppi-highlight-detail-description';
+
+    const design=document.createElement('label');
+
+    design.className='ppi-highlight-detail-design';
+
+    const label=document.createElement('span');
+
+    label.textContent='Highlight-Design';
+
+    design.append(label,selectedControl);
+
+    panel.insertBefore(header,heading);
+
+    description.append(heading,hint);
+
+    header.append(description,design);
+
+    ppiHighlightDesignSummarySync(
+      tour,selectedControl
+    );
+  }
+
+  /* END PPI HIGHLIGHT MANAGEMENT LAYOUT V2 */
 
   function ppiRenderHighlightInformation(){
 
@@ -2911,6 +3073,10 @@
     hint.style.opacity='.8';
 
     panel.append(hint);
+
+    ppiHighlightArrangeDesign(
+      tour,selected,sidebar,panel,heading,hint
+    );
 
 
     /* PPI HIGHLIGHT CAMERA ENABLED V1 */
