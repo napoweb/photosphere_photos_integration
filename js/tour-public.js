@@ -3686,18 +3686,11 @@
 
     const above=y-stem-lh;
 
-    let preferredY=above>=t?above:y+stem;
+    // PPI HIGHLIGHT NATURAL CLIPPING V5.5
+    // Keep the label above its projected anchor.
+    // The viewport clips overflowing parts.
 
-    if(townSign){
-      const roomAbove=y-t-lh;
-      const roomBelow=b-y-lh;
-
-      preferredY=roomAbove>=stem ||
-        roomAbove>=roomBelow
-        ? above : y+stem;
-    }
-
-    const labelY=clamp(preferredY,t,b-lh);
+    const labelY=above;
     const label={x:labelX,y:labelY,w:lw,h:lh};
     let card=null;
     if(cw>0&&ch>0){
@@ -3794,8 +3787,32 @@
 
   /* END PPI HIGHLIGHT MOTION V5.2 */
 
+
+  function ppiAnchorVisibleFraction(rect,view){
+
+    if(!rect || !view)return 1;
+
+    if(![rect.x,rect.y,rect.w,rect.h,
+         view.width,view.height].every(Number.isFinite)
+       || rect.w<=0 || rect.h<=0)return 0;
+
+    const width=Math.max(
+      0,
+      Math.min(view.width,rect.x+rect.w)-
+      Math.max(0,rect.x)
+    );
+
+    const height=Math.max(
+      0,
+      Math.min(view.height,rect.y+rect.h)-
+      Math.max(0,rect.y)
+    );
+
+    return width*height/(rect.w*rect.h);
+  }
+
   function ppiAnchorPhase(
-    state,point,now,reduced=false,view=null,label=null
+    state,point,now,reduced=false,view=null,rect=null
   ){
 
     /* PPI MULTI ANCHOR FADE V4.2 */
@@ -3804,75 +3821,31 @@
     if(!point)return 'hide';
 
     const active=state &&
+      !state.fresh &&
       !Number.isFinite(state.fadeSince);
-
-    // Einblenden 18 Grad bei Annaeherung.
-    // Ausblenden 8 Grad bei Entfernung (V5.3).
 
     const limit=ppiAnchorVisibilityLimit(
       active,point,view,ppiAnchorMotionDirection
     )*Math.PI/180;
 
-    let inside=true;
+    // Allow partial clipping at every viewport edge.
+    // Use hysteresis to prevent repeated fading.
 
-    if(view){
+    const fraction=ppiAnchorVisibleFraction(
+      rect?.label??rect,view
+    );
 
-      const short=Math.min(
-        view.width,view.height
-      );
+    const inside=fraction>=(active?.30:.40);
 
-      // Rechtzeitig vor dem Bildrand ausblenden.
-      // Zusaetzliche Hysterese beim Wiedereinblenden.
-
-      const margin=Math.min(
-        short*.2,
-        Math.min(
-          64,Math.max(12,short*.08)
-        )+(active?0:8)
-      );
-
-      inside=
-        point.x>=margin &&
-        point.y>=margin &&
-        point.x<=view.width-margin &&
-        point.y<=view.height-margin;
-    }
-
-    /* PPI LABEL EDGE FADE V4.4 */
-
-    if(view && label){
-
-      // Start fading before the label reaches
-      // the physical left or right display edge.
-
-      const preferredMargin=Math.min(
-        24,
-        Math.max(8,view.width*.04)
-      );
-
-      // Keep wide labels usable on small displays.
-
-      const availableMargin=Math.max(
-        0,(view.width-label.w)/2-1
-      );
-
-      const margin=Math.min(
-        preferredMargin+(active?0:8),
-        availableMargin
-      );
-
-      inside=inside &&
-        label.x>=margin &&
-        label.x+label.w<=view.width-margin;
-    }
-
-    if(inside&&point.distance<=limit){
+    if(inside && point.distance<=limit){
       return 'show';
     }
 
-    if(!state||reduced)return 'hide';
+    if(!state || state.fresh || reduced){
+      return 'hide';
+    }
 
-    if(Number.isFinite(state.fadeSince)&&
+    if(Number.isFinite(state.fadeSince) &&
        now-state.fadeSince>=500){
 
       return 'hide';
@@ -4134,6 +4107,16 @@
 
     if(!occupied.length)return rect;
 
+    // Never push a partially clipped label
+    // back into the viewport.
+
+    if(rect.x<0 || rect.y<0 ||
+       rect.x+rect.w>w ||
+       rect.y+rect.h>h){
+
+      return rect;
+    }
+
     const clamp=(v,a,b)=>
       Math.max(a,Math.min(Math.max(a,b),v));
 
@@ -4146,10 +4129,7 @@
     const gap=8;
 
     const make=(x,y)=>({
-      ...rect,
-      // Keep horizontal movement free.
-      x:x,
-      y:clamp(y,minY,maxY)
+      ...rect,x,y
     });
 
     const overlap=candidate=>occupied.reduce(
@@ -4171,6 +4151,18 @@
     function consider(x,y){
 
       const candidate=make(x,y);
+
+      // Real collisions may be resolved sideways
+      // or upwards, but never by flipping below
+      // the original label position.
+
+      if(candidate.x<0 || candidate.y<0 ||
+         candidate.x+candidate.w>w ||
+         candidate.y+candidate.h>h ||
+         candidate.y>rect.y){
+
+        return;
+      }
       const area=overlap(candidate);
 
       const dx=candidate.x-rect.x;
