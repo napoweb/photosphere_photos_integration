@@ -7866,4 +7866,116 @@ label > input[type="checkbox"] {
 
 /* END PPI HIGHLIGHT DRAWER V1 */
 
+
+
+/* PPI HIGHLIGHT DRAWER V1.1 */
+
+/* 1. Originalen inneren Panoramarahmen
+      auf den gesamten sichtbaren Bereich legen. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+)::after {
+  content:"";
+  position:absolute;
+  inset:0;
+  z-index:29;
+  border-radius:inherit;
+  box-shadow:
+    inset 0 0 12px 3px rgba(0,0,0,.25),
+    inset 0 0 2px 1px rgba(0,0,0,.15),
+    inset 0 9px 14px -9px rgba(0,0,0,.42);
+  pointer-events:none;
+}
+
+/* Doppelte Schatten vermeiden. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) #ppi-preview-sphere::after {
+  display:none!important;
+}
+
+
+/* 2. Geschlossenes Schubfach komplett verbergen.
+      Nur die Griffleiste bleibt sichtbar. */
+
+#ppi-tour-preview #ppi-highlight-drawer {
+  background:transparent!important;
+  box-shadow:none!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body {
+  visibility:visible;
+  transition:visibility 0s;
+}
+
+#ppi-tour-preview
+#ppi-highlight-drawer[data-open="false"]
+#ppi-highlight-drawer-body {
+  visibility:hidden;
+  box-shadow:none!important;
+  transition:visibility 0s linear 350ms;
+  pointer-events:none!important;
+}
+
+#ppi-tour-preview
+#ppi-highlight-drawer[data-open="true"]
+#ppi-highlight-drawer-body {
+  visibility:visible;
+  transition:visibility 0s;
+}
+
+/* Beim Starthinweis nur den Griff bewegen. */
+
+#ppi-tour-preview
+#ppi-highlight-drawer.ppi-drawer-hint[data-open="false"]
+#ppi-highlight-drawer-body {
+  visibility:hidden!important;
+  transition:none!important;
+}
+
+
+/* 3. Editorfenster an den Inhalt anpassen.
+      Alte Platzreserve unterhalb der Galerie entfernen. */
+
+#ppi-tour-preview .ppi-preview-window:has(
+  .ppi-preview-viewport:is(
+    [data-ppi-hd="open"],
+    [data-ppi-hd="closed"]
+  )
+) {
+  height:auto!important;
+  padding-bottom:12px!important;
+}
+
+#ppi-tour-preview .ppi-preview-window:has(
+  .ppi-preview-viewport:is(
+    [data-ppi-hd="open"],
+    [data-ppi-hd="closed"]
+  )
+) .ppi-preview-scroll {
+  padding-bottom:0!important;
+}
+
+#ppi-tour-preview .ppi-preview-window:has(
+  .ppi-preview-viewport:is(
+    [data-ppi-hd="open"],
+    [data-ppi-hd="closed"]
+  )
+) .ppi-preview-action-footer {
+  padding-bottom:0!important;
+  margin-bottom:0!important;
+}
+
+@media(prefers-reduced-motion:reduce) {
+  #ppi-tour-preview #ppi-highlight-drawer-body {
+    transition:none!important;
+  }
+}
+
+/* END PPI HIGHLIGHT DRAWER V1.1 */
+
 </style>
