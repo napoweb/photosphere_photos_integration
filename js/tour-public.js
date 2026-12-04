@@ -4680,11 +4680,20 @@
 
       }else{
 
-        n.joint.removeAttribute('hidden');
+        /* PPI INFO BOARD STRAIGHT LINE V6.1 */
+
+        n.joint.setAttribute('hidden','');
+
+        const endX=
+          layout.label.x+layout.label.w/2;
+
+        const endY=
+          layout.label.y+layout.label.h;
 
         n.labelLine.setAttribute(
           'd',
-          ppiTownSignPath(point,layout.label,n.joint)
+          `M ${point.x} ${point.y}
+           L ${endX} ${endY}`
         );
       }
 
