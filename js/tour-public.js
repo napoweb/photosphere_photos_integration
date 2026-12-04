@@ -3823,6 +3823,18 @@
 
   /* PPI REALISTIC TOWN SIGN V4.6 */
 
+  /* PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+
+  function ppiTownSignFitSize(max,min,fits){
+
+    for(let size=max;size>min;size-=.5){
+
+      if(fits(size))return size;
+    }
+
+    return min;
+  }
+
   function ppiFitTownSignText(state,view){
 
     if(display.highlightStyle!=='town-sign')return;
@@ -3832,61 +3844,145 @@
 
     if(!face)return;
 
+    const excerpt=face.querySelector(
+      '.ppi-town-sign-excerpt'
+    );
+
+    const hasDescription=Boolean(
+      excerpt?.textContent.trim()
+    );
+
     const key=[
       view.width,
       view.height,
-      name.textContent
+      name.textContent,
+      excerpt?.textContent||''
     ].join(':');
+
+    // No repeated measurements during normal rotation.
 
     if(state.townSignTextKey===key)return;
 
-    const previousDisplay=name.style.display;
-    const previousMaxHeight=name.style.maxHeight;
+    const css=getComputedStyle(face);
 
-    name.style.removeProperty('font-size');
-    name.style.display='block';
-    name.style.maxHeight='none';
+    const numeric=(key,fallback)=>
+      parseFloat(css.getPropertyValue(key))||fallback;
 
-    try{
+    const availableHeight=
+      face.clientHeight-
+      (parseFloat(css.paddingTop)||0)-
+      (parseFloat(css.paddingBottom)||0);
 
-      const style=getComputedStyle(face);
+    const availableWidth=
+      face.clientWidth-
+      (parseFloat(css.paddingLeft)||0)-
+      (parseFloat(css.paddingRight)||0);
 
-      const maxSize=
-        parseFloat(style.fontSize)||10;
+    if(availableWidth<=0 ||
+       availableHeight<=0)return;
 
-      const availableHeight=(
-        face.clientHeight-
-        (parseFloat(style.paddingTop)||0)-
-        (parseFloat(style.paddingBottom)||0)
-      )*.55;
+    const titleHeight=hasDescription
+      ? availableHeight*.55
+      : availableHeight;
 
-      if(name.clientWidth<=0 ||
-         availableHeight<=0)return;
+    const descriptionHeight=availableHeight*.45;
 
-      for(let size=maxSize;size>=5.5;size-=.5){
+    function fit(element,max,min,height,lineHeight){
 
-        name.style.fontSize=size+'px';
+      if(!element||height<=0)return false;
 
-        const allowed=Math.min(
-          availableHeight,
-          size*2.2
+      const properties=[
+        'display',
+        'maxHeight',
+        'height',
+        'alignSelf',
+        'webkitLineClamp'
+      ];
+
+      const previous=Object.fromEntries(
+        properties.map(
+          key=>[key,element.style[key]]
+        )
+      );
+
+      try{
+
+        // Temporarily measure the complete text,
+        // without the normal two-line clipping.
+
+        element.style.display='block';
+        element.style.maxHeight='none';
+        element.style.height='auto';
+        element.style.alignSelf='start';
+        element.style.webkitLineClamp='unset';
+
+        if(element.clientWidth<=0)return false;
+
+        const size=ppiTownSignFitSize(
+          max,min,candidate=>{
+
+            element.style.fontSize=candidate+'px';
+
+            const measured=
+              element.getBoundingClientRect().height;
+
+            const allowed=Math.min(
+              height,
+              candidate*lineHeight*2
+            );
+
+            return (
+              measured<=allowed+.25 &&
+              element.scrollWidth<=
+                element.clientWidth+1
+            );
+          }
         );
 
-        if(name.scrollHeight<=Math.ceil(allowed)+1 &&
-           name.scrollWidth<=name.clientWidth+1){
+        element.style.fontSize=size+'px';
 
-          break;
+        return true;
+
+      }finally{
+
+        // Restore normal clipping and grid alignment.
+
+        for(const key of properties){
+
+          element.style[key]=previous[key];
         }
       }
+    }
+
+    const titleMax=hasDescription
+      ? numeric('--ppi-town-title-max',20)
+      : numeric('--ppi-town-title-only-max',28);
+
+    const titleReady=fit(
+      name,
+      titleMax,
+      numeric('--ppi-town-title-min',5.5),
+      titleHeight,
+      1.1
+    );
+
+    const descriptionReady=!hasDescription||fit(
+      excerpt,
+      numeric('--ppi-town-description-max',8),
+      numeric('--ppi-town-description-min',5),
+      descriptionHeight,
+      1.15
+    );
+
+    // Cache only successful measurements.
+
+    if(titleReady&&descriptionReady){
 
       state.townSignTextKey=key;
-
-    }finally{
-
-      name.style.display=previousDisplay;
-      name.style.maxHeight=previousMaxHeight;
     }
   }
+
+  /* END PPI DYNAMIC TOWN SIGN TEXT V4.8 */
 
   /* END PPI REALISTIC TOWN SIGN V4.6 */
 

@@ -7421,4 +7421,28 @@ label > input[type="checkbox"] {
 
 /* END PPI COMPACT TOWN SIGN V4.7 */
 
+
+
+/* PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-town-sign-preview-title {
+
+    font-size:14px;
+    font-weight:700;
+    line-height:1.1;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-town-sign-preview-excerpt {
+
+    font-size:5.5px;
+    font-weight:500;
+    line-height:1.15;
+}
+
+/* END PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+
 </style>

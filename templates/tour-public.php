@@ -3086,4 +3086,85 @@
 
 /* END PPI COMPACT TOWN SIGN V4.7 */
 
+
+
+/* PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label {
+
+    --ppi-town-title-max:20px;
+    --ppi-town-title-only-max:28px;
+    --ppi-town-title-min:5.5px;
+
+    --ppi-town-description-max:8px;
+    --ppi-town-description-min:5px;
+}
+
+/* Without a description, use the complete sign. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-has-description="false"]
+.ppi-sign-face {
+
+    grid-template-rows:minmax(0,1fr) 0;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-has-description="false"]
+.ppi-town-sign-excerpt {
+
+    display:none!important;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-name {
+
+    font-size:var(--ppi-town-title-max);
+    font-weight:700;
+    line-height:1.1;
+
+    min-width:0;
+    min-height:0;
+    width:100%;
+
+    text-align:center;
+    overflow-wrap:anywhere;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-town-sign-excerpt {
+
+    font-size:var(--ppi-town-description-max);
+    font-weight:500;
+    line-height:1.15;
+
+    min-width:0;
+    min-height:0;
+    width:100%;
+
+    text-align:center;
+    overflow-wrap:anywhere;
+}
+
+@media(max-width:620px), (pointer:coarse) {
+
+    #ppi-public-tour[data-highlight-style="town-sign"]
+    :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+    .ppi-anchor-label {
+
+        --ppi-town-title-max:16px;
+        --ppi-town-title-only-max:22px;
+        --ppi-town-title-min:5px;
+
+        --ppi-town-description-max:6.4px;
+        --ppi-town-description-min:4px;
+    }
+}
+
+/* END PPI DYNAMIC TOWN SIGN TEXT V4.8 */
+
 </style>
