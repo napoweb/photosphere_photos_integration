@@ -385,6 +385,227 @@
     return next;
   }
 
+
+  /* PPI HIGHLIGHT DRAWER V1 */
+
+  let ppiHighlightDrawer=null;
+
+  function ppiHighlightDrawerCreate(){
+
+    if(ppiHighlightDrawer)return ppiHighlightDrawer;
+
+    const viewport=sphereRoot.closest(
+      '.ppi-preview-viewport'
+    );
+
+    const panel=byId('ppi-preview-highlight-panel');
+
+    if(!viewport || !panel){
+      console.warn('Photo Sphere: Highlight-Schubfach nicht verfügbar.');
+      return null;
+    }
+
+    const host=document.createElement('div');
+
+    host.id='ppi-highlight-drawer';
+    host.hidden=true;
+
+    const grip=document.createElement('button');
+
+    grip.type='button';
+    grip.id='ppi-highlight-drawer-grip';
+
+    grip.title='Highlights einblenden';
+
+    grip.setAttribute(
+      'aria-label','Highlights einblenden'
+    );
+
+    grip.setAttribute(
+      'aria-expanded','false'
+    );
+
+    grip.setAttribute(
+      'aria-controls','ppi-highlight-drawer-body'
+    );
+
+    const arrow=document.createElement('span');
+
+    arrow.className='ppi-highlight-drawer-arrow';
+    arrow.textContent='‹';
+    arrow.setAttribute('aria-hidden','true');
+
+    grip.append(arrow);
+
+    const body=document.createElement('section');
+
+    body.id='ppi-highlight-drawer-body';
+
+    body.setAttribute(
+      'aria-label','Highlights dieses Panoramas'
+    );
+
+    body.inert=true;
+    body.setAttribute('aria-hidden','true');
+
+    // Keep the original panel and every existing
+    // event listener, control and highlight action.
+
+    body.append(panel);
+
+    host.append(grip,body);
+
+    viewport.append(host);
+
+    ppiHighlightDrawer={
+      viewport,
+      host,
+      grip,
+      body,
+      panel,
+      arrow,
+      open:false,
+      serial:null,
+      hadDraft:false
+    };
+
+    grip.addEventListener('click',()=>{
+
+      ppiHighlightDrawerSetOpen(
+        !ppiHighlightDrawer.open
+      );
+
+    });
+
+    return ppiHighlightDrawer;
+  }
+
+  function ppiHighlightDrawerSetOpen(open){
+
+    const d=ppiHighlightDrawer;
+
+    if(!d)return;
+
+    d.open=Boolean(open);
+
+    d.host.classList.remove('ppi-drawer-hint');
+
+    d.viewport.dataset.ppiHd=
+      d.host.hidden
+        ? 'off'
+        : d.open?'open':'closed';
+
+    d.host.dataset.open=String(d.open);
+
+    d.body.inert=!d.open;
+
+    d.body.setAttribute(
+      'aria-hidden',String(!d.open)
+    );
+
+    d.grip.setAttribute(
+      'aria-expanded',String(d.open)
+    );
+
+    d.grip.title=d.open
+      ? 'Highlights ausblenden'
+      : 'Highlights einblenden';
+
+    d.grip.setAttribute(
+      'aria-label',d.grip.title
+    );
+
+    d.arrow.textContent=d.open?'›':'‹';
+
+    if(!d.open &&
+       d.body.contains(document.activeElement) &&
+       !d.host.hidden){
+
+      d.grip.focus({preventScroll:true});
+    }
+
+    // The existing ResizeObserver updates WebGL
+    // and all marker projections automatically.
+
+    sphere?.refreshMarkers?.();
+  }
+
+  function ppiHighlightDrawerReset(){
+
+    const d=ppiHighlightDrawer;
+
+    if(!d)return;
+
+    d.host.hidden=true;
+    d.serial=null;
+    d.hadDraft=false;
+
+    ppiHighlightDrawerSetOpen(false);
+  }
+
+  function ppiHighlightDrawerSync(draft){
+
+    const d=ppiHighlightDrawerCreate();
+
+    if(!d)return;
+
+    const available=Boolean(
+      ppiHighlightVisible &&
+      !previewDialog.hidden &&
+      !sphereRoot.hidden &&
+      sphere?.isReady?.()
+    );
+
+    if(!available){
+
+      d.host.hidden=true;
+
+      ppiHighlightDrawerSetOpen(false);
+
+      return;
+    }
+
+    d.host.hidden=false;
+
+    if(d.serial!==ppiPreviewLoadSerial){
+
+      d.serial=ppiPreviewLoadSerial;
+
+      d.hadDraft=false;
+
+      ppiHighlightDrawerSetOpen(false);
+
+      // Two short drawer movements, once per
+      // opened panorama. No extra timers needed.
+
+      if(!window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches){
+
+        d.host.classList.add('ppi-drawer-hint');
+      }
+
+    }else{
+
+      d.viewport.dataset.ppiHd=
+        d.open?'open':'closed';
+    }
+
+    d.panel.hidden=false;
+    d.panel.style.display='block';
+
+    // When adding or editing a highlight, expose
+    // the existing instructions and cancel action.
+
+    if(draft && !d.hadDraft){
+      ppiHighlightDrawerSetOpen(true);
+    }
+
+    d.hadDraft=Boolean(draft);
+  }
+
+  /* END PPI HIGHLIGHT DRAWER V1 */
+
   function ppiHighlightRender(){
     const items=ppiHighlightItems();
     const ready=ppiHighlightReady();
@@ -606,6 +827,7 @@
         ,
       Boolean(draft && !ppiHighlightPicking)
     );
+    ppiHighlightDrawerSync(draft);
   }
 
   function ppiHighlightReset(){
@@ -913,6 +1135,7 @@
     ppiHighlightRender();
   }
   function closePreview() {
+    ppiHighlightDrawerReset();
     ++ppiPreviewLoadSerial;
     ppiPreviewStartViewSync(false);
     ppiPreviewStartViewMessage('');
@@ -923,6 +1146,7 @@
     sphereRoot.hidden = true; sphereRoot.style.display = 'none';
   }
   async function openSphereImage(id) {
+    ppiHighlightDrawerReset();
     const loadSerial = ++ppiPreviewLoadSerial;
     ppiPreviewStartViewMessage('');
     clearPlacement();

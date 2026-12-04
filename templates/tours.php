@@ -7519,4 +7519,351 @@ label > input[type="checkbox"] {
 
 /* END PPI PANORAMA HIGHLIGHT DESIGN V1 */
 
+
+
+/* PPI HIGHLIGHT DRAWER V1 */
+
+#ppi-tour-preview .ppi-preview-viewport {
+  --ppi-hd-panel:min(320px,54%);
+  --ppi-hd-grip:18px;
+  --ppi-hd-space:0px;
+  --ppi-hd-motion:350ms cubic-bezier(.25,.8,.25,1);
+}
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) {
+  position:relative;
+  overflow:hidden;
+  isolation:isolate;
+  border-radius:7px;
+  background:#202830;
+}
+
+#ppi-tour-preview .ppi-preview-viewport[data-ppi-hd="open"] {
+  --ppi-hd-space:calc(
+    var(--ppi-hd-panel) + var(--ppi-hd-grip)
+  );
+}
+
+/* The interactive WebGL area always matches
+   the remaining visible panorama. */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) #ppi-preview-sphere {
+  width:calc(100% - var(--ppi-hd-space))!important;
+  min-width:0!important;
+  max-width:100%!important;
+  margin-left:0!important;
+  margin-right:auto!important;
+  transition:width var(--ppi-hd-motion);
+}
+
+/* Drawer moves from behind the right frame. */
+
+#ppi-tour-preview #ppi-highlight-drawer {
+  position:absolute;
+  z-index:30;
+  top:0;
+  bottom:0;
+  right:0;
+  width:calc(
+    var(--ppi-hd-panel) + var(--ppi-hd-grip)
+  );
+  display:flex;
+  align-items:center;
+  transform:translateX(
+    calc(100% - var(--ppi-hd-grip))
+  );
+  transition:transform var(--ppi-hd-motion);
+  pointer-events:none;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer[hidden] {
+  display:none!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer[data-open="true"] {
+  transform:translateX(0);
+}
+
+/* Long ribbed handle. */
+
+#ppi-tour-preview #ppi-highlight-drawer-grip {
+  position:relative;
+  flex:0 0 var(--ppi-hd-grip);
+  width:var(--ppi-hd-grip)!important;
+  min-width:var(--ppi-hd-grip)!important;
+  max-width:var(--ppi-hd-grip)!important;
+  height:85%;
+  min-height:48px;
+  margin:0!important;
+  padding:0!important;
+  border:1px solid rgba(255,255,255,.25)!important;
+  border-right:0!important;
+  border-radius:10px 0 0 10px!important;
+  background:
+    repeating-linear-gradient(
+      to bottom,
+      rgba(255,255,255,.10) 0px,
+      rgba(255,255,255,.10) 1px,
+      transparent 2px,
+      transparent 5px
+    ),
+    linear-gradient(
+      to right,
+      #4a535c,
+      #252e36
+    )!important;
+  box-shadow:
+    -3px 0 8px rgba(0,0,0,.38),
+    inset 1px 0 rgba(255,255,255,.15);
+  color:#fff!important;
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  pointer-events:auto;
+  cursor:pointer;
+  touch-action:manipulation;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-grip:hover {
+  filter:brightness(1.25);
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-grip:focus-visible {
+  outline:2px solid #fff;
+  outline-offset:-3px;
+}
+
+#ppi-tour-preview .ppi-highlight-drawer-arrow {
+  display:grid;
+  place-items:center;
+  width:100%;
+  height:34px;
+  background:rgba(25,32,39,.75);
+  color:white;
+  font-size:23px;
+  line-height:1;
+  font-weight:600;
+  pointer-events:none;
+}
+
+/* Compact drawer surface. */
+
+#ppi-tour-preview #ppi-highlight-drawer-body {
+  align-self:stretch;
+  flex:1 1 auto;
+  min-width:0;
+  height:100%;
+  box-sizing:border-box;
+  overflow:hidden;
+  background:rgba(27,34,42,.96);
+  color:#f1f5f8;
+  border-left:1px solid rgba(255,255,255,.22);
+  box-shadow:-7px 0 18px rgba(0,0,0,.32);
+  pointer-events:auto;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer[data-open="false"]
+#ppi-highlight-drawer-body {
+  pointer-events:none;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-panel {
+  box-sizing:border-box;
+  height:100%;
+  min-height:0;
+  overflow-x:hidden;
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  touch-action:pan-y;
+  padding:10px!important;
+  margin:0!important;
+  border:0!important;
+  border-radius:0!important;
+  background:transparent!important;
+  color:#f1f5f8!important;
+  scrollbar-width:thin;
+  scrollbar-color:#65717d transparent;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-heading {
+  display:block;
+  font-size:13px;
+  line-height:1.35;
+  padding-bottom:8px;
+  color:#fff;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list > div {
+  padding:5px 3px!important;
+  margin:3px 0;
+  gap:4px!important;
+  border:1px solid rgba(255,255,255,.10)!important;
+  border-radius:6px;
+  background:rgba(255,255,255,.045);
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list > div:hover {
+  background:rgba(255,255,255,.09);
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list > div > span {
+  font-size:12px;
+  line-height:1.3;
+  flex:1 1 96px!important;
+  overflow-wrap:anywhere;
+  color:#f1f5f8;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body button {
+  min-width:30px!important;
+  min-height:30px!important;
+  margin:0!important;
+  padding:3px 7px!important;
+  border-radius:5px!important;
+  border:1px solid rgba(255,255,255,.09)!important;
+  background:rgba(255,255,255,.10)!important;
+  color:#fff!important;
+  font-size:12px;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body button:hover {
+  background:rgba(255,255,255,.23)!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body button:disabled {
+  opacity:.45;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body input {
+  max-width:100%;
+  box-sizing:border-box;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-edit {
+  padding-bottom:8px;
+  margin-bottom:8px;
+  border-bottom:1px solid rgba(255,255,255,.16);
+  font-size:12px;
+  line-height:1.4;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-status {
+  font-size:11px;
+  color:#d5dde5;
+  margin:6px 0 0;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list:empty::after {
+  content:"Noch keine Highlights vorhanden.";
+  display:block;
+  font-size:12px;
+  color:#c1cbd4;
+  padding:8px 0;
+}
+
+/* Start-view buttons move with the drawer. */
+
+#ppi-tour-preview .ppi-preview-viewport[data-ppi-hd="closed"]
+#ppi-preview-start-view-actions {
+  right:28px!important;
+}
+
+#ppi-tour-preview .ppi-preview-viewport[data-ppi-hd="open"]
+#ppi-preview-start-view-actions {
+  right:calc(var(--ppi-hd-space) + 10px)!important;
+  max-width:calc(100% - var(--ppi-hd-space) - 20px);
+}
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="closed"],
+  [data-ppi-hd="open"]
+) #ppi-preview-start-view-actions {
+  transition:right var(--ppi-hd-motion);
+}
+
+/* Start hint: two short, subtle drawer movements. */
+
+@keyframes ppiHighlightDrawerHint {
+  0%,35%,50%,85%,100% {
+    transform:translateX(
+      calc(100% - var(--ppi-hd-grip))
+    );
+  }
+  17.5%,67.5% {
+    transform:translateX(
+      calc(100% - var(--ppi-hd-grip) - 16px)
+    );
+  }
+}
+
+#ppi-tour-preview
+#ppi-highlight-drawer.ppi-drawer-hint[data-open="false"] {
+  animation:ppiHighlightDrawerHint
+    1.4s ease-in-out .5s both;
+}
+
+/* Responsive and touch-friendly. */
+
+@media(max-width:700px) {
+
+  #ppi-tour-preview .ppi-preview-viewport {
+    --ppi-hd-panel:min(320px,56%);
+    --ppi-hd-grip:24px;
+  }
+
+  #ppi-tour-preview #ppi-highlight-drawer-body
+  #ppi-preview-highlight-panel {
+    padding:6px!important;
+  }
+
+  #ppi-tour-preview #ppi-highlight-drawer-body
+  #ppi-preview-highlight-list > div > span {
+    flex:1 0 100%!important;
+  }
+
+  #ppi-tour-preview #ppi-highlight-drawer-body button {
+    min-width:36px!important;
+    min-height:36px!important;
+  }
+
+  #ppi-tour-preview
+  .ppi-preview-viewport[data-ppi-hd="open"]
+  #ppi-preview-start-view-actions {
+    flex-wrap:wrap;
+    justify-content:flex-end;
+  }
+
+  #ppi-tour-preview
+  .ppi-preview-viewport[data-ppi-hd="open"]
+  #ppi-preview-start-view-save-label {
+    display:none;
+  }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+  #ppi-tour-preview #ppi-highlight-drawer,
+  #ppi-tour-preview .ppi-preview-viewport #ppi-preview-sphere,
+  #ppi-tour-preview .ppi-preview-viewport #ppi-preview-start-view-actions {
+    animation:none!important;
+    transition:none!important;
+  }
+}
+
+/* END PPI HIGHLIGHT DRAWER V1 */
+
 </style>
