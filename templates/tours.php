@@ -9389,4 +9389,99 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI INDIVIDUAL HIGHLIGHT DESIGN V1 */
 
+
+/* PPI INDIVIDUAL HIGHLIGHT LAYOUT V1.1 */
+
+#ppi-tours-app .ppi-highlight-action-row {
+    display:grid;
+    grid-template-columns:minmax(0,1fr) 150px;
+    align-items:start;
+    gap:10px;
+}
+
+#ppi-tours-app .ppi-highlight-action-row > details {
+    min-width:0;
+}
+
+#ppi-tours-app .ppi-highlight-action-row summary {
+    padding-inline-end:0;
+}
+
+#ppi-tours-app .ppi-highlight-right-controls {
+    display:flex;
+    flex-direction:column;
+    align-items:stretch;
+    gap:3px;
+    min-width:0;
+}
+
+#ppi-tours-app .ppi-highlight-right-controls
+.ppi-highlight-quick-actions {
+    position:static;
+    justify-content:flex-end;
+    margin:0;
+    height:27px;
+}
+
+#ppi-tours-app .ppi-highlight-right-controls
+.ppi-individual-highlight-design {
+    display:block;
+    width:100%;
+    margin:0;
+    padding:0;
+}
+
+#ppi-tours-app .ppi-highlight-right-controls
+.ppi-individual-highlight-design > span {
+    display:none;
+}
+
+#ppi-tours-app .ppi-highlight-right-controls
+.ppi-individual-highlight-design select {
+    box-sizing:border-box;
+    display:block;
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%;
+    height:27px;
+    min-height:27px;
+    margin:0;
+    padding-block:0;
+    font-size:11px;
+    border-radius:5px;
+}
+
+@media(pointer:coarse) {
+
+    #ppi-tours-app .ppi-highlight-action-row {
+        grid-template-columns:minmax(0,1fr) 164px;
+    }
+
+    #ppi-tours-app .ppi-highlight-right-controls
+    .ppi-highlight-quick-actions {
+        height:34px;
+    }
+
+    #ppi-tours-app .ppi-highlight-right-controls
+    .ppi-individual-highlight-design select {
+        height:44px;
+        min-height:44px;
+    }
+}
+
+@media(max-width:480px) {
+
+    #ppi-tours-app .ppi-highlight-action-row {
+        grid-template-columns:minmax(0,1fr);
+        gap:5px;
+    }
+
+    #ppi-tours-app .ppi-highlight-right-controls {
+        width:164px;
+        justify-self:end;
+    }
+}
+
+/* END PPI INDIVIDUAL HIGHLIGHT LAYOUT V1.1 */
+
 </style>

@@ -3843,7 +3843,16 @@
           designLabel,designSelect
         );
 
-        row.append(details,actions,designControl);
+        /* PPI INDIVIDUAL HIGHLIGHT LAYOUT V1.1 */
+
+        const rightControls=document.createElement('div');
+
+        rightControls.className=
+          'ppi-highlight-right-controls';
+
+        rightControls.append(actions,designControl);
+
+        row.append(details,rightControls);
 
         group.append(row);
 
