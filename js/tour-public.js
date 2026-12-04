@@ -3678,7 +3678,7 @@
     // Anker mittig: Tafel mittig.
     // Anker links: Tafel weiter links.
     const shift=townSign
-      ? ppiSmoothAnchorShift(x,w)*.70
+      ? ppiSmoothAnchorShift(x,w)*.50
       : 0;
 
     /* PPI FREE LABEL MOTION V4.4 */
@@ -3781,6 +3781,14 @@
 
     // Existing exit and re-entry thresholds.
 
+    // PPI HIGHLIGHT MOTION V5.3
+    // Fade earlier on the departing side.
+    // Keep hysteresis to prevent repeated fading.
+    if(direction){
+      return active?8:7;
+    }
+
+    // Preserve the initial stationary behaviour.
     return active?14:13;
   }
 
@@ -3798,7 +3806,7 @@
       !Number.isFinite(state.fadeSince);
 
     // Einblenden 18 Grad bei Annaeherung.
-    // Ausblenden 14 Grad (V5.1).
+    // Ausblenden 8 Grad bei Entfernung (V5.3).
 
     const limit=ppiAnchorVisibilityLimit(
       active,point,view,ppiAnchorMotionDirection
@@ -3864,7 +3872,7 @@
     if(!state||reduced)return 'hide';
 
     if(Number.isFinite(state.fadeSince)&&
-       now-state.fadeSince>=600){
+       now-state.fadeSince>=400){
 
       return 'hide';
     }

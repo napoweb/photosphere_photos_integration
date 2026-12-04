@@ -2618,8 +2618,8 @@
   visibility:hidden;
 
   transition:
-    opacity 600ms cubic-bezier(.16,1,.30,1),
-    visibility 0s linear 600ms;
+    opacity 400ms cubic-bezier(.16,1,.30,1),
+    visibility 0s linear 400ms;
 }
 
 #ppi-public-tour:is(
