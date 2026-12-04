@@ -3570,6 +3570,17 @@
       );
   }
 
+
+  /* PPI TOWN SIGN FIXED POLE V6.0 */
+
+  const ppiTownSignFixedStem=60;
+
+  function ppiFixedTownSignPath(point,rect){
+
+    return `M ${point.x} ${point.y}
+            L ${point.x} ${rect.y+rect.h}`;
+  }
+
   function ppiTownSignPath(point,rect,joint=null){
     const x=rect.x+rect.w/2;
     const y=rect.y+rect.h/2<point.y
@@ -3689,15 +3700,17 @@
 
   /* END PPI SMOOTH HIGHLIGHT MOTION V5.1 */
 
-  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false,townFov=NaN,townLimits=null){
+  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false,townFov=NaN,townLimits=null,fixedTownSign=false){
     const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
     const left=8,right=Math.max(left,w-8);
     const t=Math.max(8,Math.min(top,h-8));
     const b=Math.max(t,h-Math.max(8,bottom));
     const x=point.x,y=point.y;
-    const stem=townSign
-      ? ppiTownSignStem(w,townFov,townLimits)
-      : 22;
+    const stem=fixedTownSign
+      ? ppiTownSignFixedStem
+      : townSign
+        ? ppiTownSignStem(w,townFov,townLimits)
+        : 22;
 
     // Die Tafel folgt der Kamera mit einer anderen
     // Verschiebung als der fest projizierte Anker.
@@ -3705,9 +3718,11 @@
     // Anker rechts: Tafel weiter rechts.
     // Anker mittig: Tafel mittig.
     // Anker links: Tafel weiter links.
-    const shift=townSign
-      ? ppiSmoothAnchorShift(x,w)*.50
-      : 0;
+    const shift=fixedTownSign
+      ? 0
+      : townSign
+        ? ppiSmoothAnchorShift(x,w)*.50
+        : 0;
 
     /* PPI FREE LABEL MOTION V4.4 */
     const labelX=x-lw/2+shift;
@@ -4551,7 +4566,8 @@
         view.width,view.height,
         lw,lh,cw,ch,
         top,bottom,true,
-        view.fov,limits
+        view.fov,limits,
+        state.style==='town-sign'
       );
 
       visible.push({
@@ -4585,11 +4601,14 @@
 
       const n=state.n;
 
-      layout.label=ppiAnchorAvoidCollision(
-        layout.label,occupied,
-        view.width,view.height,
-        top,bottom
-      );
+      if(state.style!=='town-sign'){
+
+        layout.label=ppiAnchorAvoidCollision(
+          layout.label,occupied,
+          view.width,view.height,
+          top,bottom
+        );
+      }
 
       /* PPI LABEL EDGE FADE V4.4 */
 
@@ -4650,10 +4669,24 @@
         `0 0 ${view.width} ${view.height}`
       );
 
-      n.labelLine.setAttribute(
-        'd',
-        ppiTownSignPath(point,layout.label,n.joint)
-      );
+      if(state.style==='town-sign'){
+
+        n.joint.setAttribute('hidden','');
+
+        n.labelLine.setAttribute(
+          'd',
+          ppiFixedTownSignPath(point,layout.label)
+        );
+
+      }else{
+
+        n.joint.removeAttribute('hidden');
+
+        n.labelLine.setAttribute(
+          'd',
+          ppiTownSignPath(point,layout.label,n.joint)
+        );
+      }
 
       if(layout.card){
 
