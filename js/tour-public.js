@@ -3578,9 +3578,12 @@
           description.replace(/\s+/g,' ').trim()
         );
 
-        excerpt.textContent=
-          chars.slice(0,90).join('')+
-          (chars.length>90?'…':'');
+        /* PPI TOWN SIGN DEFAULT TEXT V5.0 */
+
+        excerpt.textContent=chars.length
+          ? chars.slice(0,90).join('')+
+            (chars.length>90?'…':'')
+          : 'Informationen über diesen besonderen Ort';
       }
     }
 

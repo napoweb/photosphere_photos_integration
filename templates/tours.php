@@ -746,7 +746,7 @@
               <span class="ppi-sign-face">
                 <span class="ppi-highlight-design-symbol">ⓘ</span><span class="ppi-town-sign-preview-title">Highlight</span>
                 <span class="ppi-town-sign-preview-excerpt">
-                  Individuelle Informationen zum Highlight
+                  Informationen über diesen besonderen Ort
                 </span><span class="ppi-highlight-design-arrow">⌃</span>
               </span>
             </div>

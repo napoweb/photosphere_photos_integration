@@ -3111,12 +3111,7 @@
     grid-template-rows:minmax(0,55fr) minmax(0,45fr);
 }
 
-#ppi-public-tour[data-highlight-style="town-sign"]
-:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-has-description="false"]
-.ppi-town-sign-excerpt {
-
-    display:none!important;
-}
+/* PPI TOWN SIGN DEFAULT TEXT V5.0 */
 
 #ppi-public-tour[data-highlight-style="town-sign"]
 :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
