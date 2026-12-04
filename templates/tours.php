@@ -9339,4 +9339,14 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI HIGHLIGHT THUMBNAILS V1 */
 
+
+/* PPI HIGHLIGHT THUMBNAIL SHADOW V1.1 */
+
+#ppi-tours-app .ppi-highlight-panorama-card img,
+#ppi-tours-app .ppi-highlight-thumbnail {
+    box-shadow: 0 2px 6px rgba(0,0,0,.24);
+}
+
+/* END PPI HIGHLIGHT THUMBNAIL SHADOW V1.1 */
+
 </style>
