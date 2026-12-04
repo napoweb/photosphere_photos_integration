@@ -7805,7 +7805,7 @@ label > input[type="checkbox"] {
   }
   17.5%,67.5% {
     transform:translateX(
-      calc(100% - var(--ppi-hd-grip) - 16px)
+      calc(100% - var(--ppi-hd-grip) - 24px)
     );
   }
 }
@@ -7980,142 +7980,212 @@ label > input[type="checkbox"] {
 
 
 
-/* PPI HIGHLIGHT DRAWER LIGHT V1 */
+/* PPI HIGHLIGHT DRAWER LIGHT V1.2 */
+
+/* Unified, light Nextcloud appearance. */
+
+#ppi-tour-preview .ppi-preview-viewport {
+  --ppi-hd-background:var(--color-main-background,#fff);
+  --ppi-hd-text:var(--color-main-text,#222);
+  --ppi-hd-secondary:var(--color-background-hover,#edf2f6);
+  --ppi-hd-border:var(--color-border,#d6dfe5);
+  --ppi-hd-button:#e4edf4;
+  --ppi-hd-button-hover:#d0e3ef;
+}
+
+/* =================================================
+   PANORAMA EXTENDS BEHIND THE GRIP
+   ================================================= */
+
+#ppi-tour-preview .ppi-preview-viewport:is(
+  [data-ppi-hd="open"],
+  [data-ppi-hd="closed"]
+) {
+  background:var(--ppi-hd-background)!important;
+}
+
+#ppi-tour-preview
+.ppi-preview-viewport[data-ppi-hd="open"]
+#ppi-preview-sphere {
+  width:calc(100% - var(--ppi-hd-panel))!important;
+  border-top-right-radius:0!important;
+  border-bottom-right-radius:0!important;
+}
+
+/* =================================================
+   DRAWER SURFACE
+   ================================================= */
 
 #ppi-tour-preview #ppi-highlight-drawer {
-  background: transparent !important;
-  box-shadow: none !important;
+  background:transparent!important;
+  box-shadow:none!important;
 }
 
 #ppi-tour-preview #ppi-highlight-drawer-body {
-  color: var(--color-main-text) !important;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(248,250,252,.96) 0%,
-      rgba(238,243,247,.95) 100%
-    ) !important;
-  border-left: 1px solid rgba(120,140,160,.28) !important;
-  box-shadow:
-    -10px 0 24px rgba(0,0,0,.12),
-    -2px 0 8px rgba(0,0,0,.08) !important;
-  backdrop-filter: blur(10px);
+  background:var(--ppi-hd-background)!important;
+  color:var(--ppi-hd-text)!important;
+  border-left:1px solid var(--ppi-hd-border)!important;
+  box-shadow:-4px 0 12px rgba(0,0,0,.13)!important;
+  backdrop-filter:none!important;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer[data-open="false"] #ppi-highlight-drawer-body {
-  box-shadow: none !important;
+/* No visible drawer surface when fully closed. */
+
+#ppi-tour-preview
+#ppi-highlight-drawer[data-open="false"]
+#ppi-highlight-drawer-body {
+  box-shadow:none!important;
+  pointer-events:none!important;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer-handle {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(234,239,244,.98) 0%,
-      rgba(222,229,236,.98) 100%
-    ) !important;
-  border-left: 1px solid rgba(255,255,255,.72) !important;
-  border-right: 1px solid rgba(120,140,160,.24) !important;
-  box-shadow:
-    inset 1px 0 0 rgba(255,255,255,.65),
-    inset -1px 0 0 rgba(130,145,160,.18),
-    -4px 0 14px rgba(0,0,0,.10) !important;
+/* The complete drawer moves during both hints. */
+
+#ppi-tour-preview
+#ppi-highlight-drawer.ppi-drawer-hint[data-open="false"]
+#ppi-highlight-drawer-body {
+  visibility:visible!important;
+  transition:none!important;
+  pointer-events:none!important;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer-handle::before {
+/* =================================================
+   LIGHT RIBBED GRIP
+   ================================================= */
+
+#ppi-tour-preview #ppi-highlight-drawer-grip {
   background:
     repeating-linear-gradient(
-      180deg,
-      rgba(110,125,140,.18) 0 2px,
-      rgba(255,255,255,.38) 2px 4px
-    ) !important;
-  border-radius: 999px !important;
-  opacity: .95 !important;
-}
-
-#ppi-tour-preview #ppi-highlight-drawer-handle,
-#ppi-tour-preview #ppi-highlight-drawer-handle * {
-  color: #314252 !important;
-}
-
-#ppi-tour-preview #ppi-highlight-drawer-title,
-#ppi-tour-preview #ppi-highlight-drawer h3,
-#ppi-tour-preview #ppi-highlight-drawer h4 {
-  color: #203040 !important;
-}
-
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-list,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-items {
-  background: transparent !important;
-}
-
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-card,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-button {
-  color: #203040 !important;
-  background:
+      to bottom,
+      rgba(255,255,255,.62) 0px,
+      rgba(255,255,255,.62) 1px,
+      rgba(105,125,140,.13) 2px,
+      transparent 4px,
+      transparent 5px
+    ),
     linear-gradient(
-      180deg,
-      rgba(255,255,255,.92) 0%,
-      rgba(245,248,250,.90) 100%
-    ) !important;
-  border: 1px solid rgba(120,140,160,.24) !important;
+      to right,
+      #d3dee6,
+      #e7edf1
+    )!important;
+
+  border:1px solid #b9c8d3!important;
+  border-right:0!important;
+  border-radius:10px 0 0 10px!important;
+
   box-shadow:
-    0 1px 2px rgba(0,0,0,.04),
-    0 4px 10px rgba(0,0,0,.05) !important;
+    -2px 0 6px rgba(0,0,0,.18),
+    inset 1px 0 rgba(255,255,255,.8);
+
+  color:#344e60!important;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item:hover,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry:hover,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-card:hover,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-button:hover {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(255,255,255,.98) 0%,
-      rgba(247,250,252,.96) 100%
-    ) !important;
-  border-color: rgba(60,120,180,.35) !important;
-  box-shadow:
-    0 2px 4px rgba(0,0,0,.06),
-    0 8px 16px rgba(0,0,0,.07) !important;
+#ppi-tour-preview #ppi-highlight-drawer-grip:hover {
+  filter:brightness(1.05);
 }
 
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item.is-active,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry.is-active,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-card.is-active,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-button.is-active,
-#ppi-tour-preview #ppi-highlight-drawer [aria-current="true"] {
-  background:
-    linear-gradient(
-      180deg,
-      rgba(230,241,250,.98) 0%,
-      rgba(220,235,247,.96) 100%
-    ) !important;
-  border-color: rgba(0,110,190,.42) !important;
-  box-shadow:
-    0 0 0 1px rgba(0,110,190,.12),
-    0 6px 14px rgba(0,110,190,.10) !important;
+#ppi-tour-preview .ppi-highlight-drawer-arrow {
+  background:#e4ebf0!important;
+  color:#344e60!important;
+  font-weight:600;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-item small,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-entry small,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-meta,
-#ppi-tour-preview #ppi-highlight-drawer .ppi-highlight-drawer-subtitle {
-  color: #5a6b79 !important;
+#ppi-tour-preview #ppi-highlight-drawer-grip:focus-visible {
+  outline:2px solid var(--color-primary-element,#00679e);
+  outline-offset:-3px;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer .icon,
-#ppi-tour-preview #ppi-highlight-drawer button,
-#ppi-tour-preview #ppi-highlight-drawer [role="button"] {
-  color: #203040 !important;
+/* =================================================
+   ORIGINAL HIGHLIGHT PANEL AND TEXT
+   ================================================= */
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-panel {
+  background:transparent!important;
+  color:var(--ppi-hd-text)!important;
+
+  scrollbar-color:
+    #b6c4ce transparent;
 }
 
-#ppi-tour-preview #ppi-highlight-drawer button:hover,
-#ppi-tour-preview #ppi-highlight-drawer [role="button"]:hover {
-  color: #0b5e96 !important;
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-heading {
+  color:var(--ppi-hd-text)!important;
+  font-weight:600;
 }
 
-/* END PPI HIGHLIGHT DRAWER LIGHT V1 */
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list > div {
+  color:var(--ppi-hd-text)!important;
+  background:var(--ppi-hd-background)!important;
+  border:1px solid var(--ppi-hd-border)!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list > div:hover {
+  background:var(--ppi-hd-secondary)!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list > div > span {
+  color:var(--ppi-hd-text)!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-edit {
+  color:var(--ppi-hd-text)!important;
+  border-bottom-color:var(--ppi-hd-border)!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-status {
+  color:var(--color-text-maxcontrast,#586773)!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+#ppi-preview-highlight-list:empty::after {
+  color:var(--color-text-maxcontrast,#586773)!important;
+}
+
+/* =================================================
+   HIGHLIGHT BUTTONS
+   ================================================= */
+
+#ppi-tour-preview #ppi-highlight-drawer-body button {
+  background:var(--ppi-hd-button)!important;
+  color:#20465e!important;
+
+  border:1px solid rgba(80,125,155,.12)!important;
+
+  box-shadow:none!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+button:hover:not(:disabled) {
+  background:var(--ppi-hd-button-hover)!important;
+  color:#005b8f!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+button[aria-pressed="true"] {
+  background:#00679e!important;
+  color:#fff!important;
+}
+
+#ppi-tour-preview #ppi-highlight-drawer-body
+button:disabled {
+  opacity:.45;
+}
+
+/* Respect reduced motion. */
+
+@media(prefers-reduced-motion:reduce) {
+
+  #ppi-tour-preview #ppi-highlight-drawer {
+    animation:none!important;
+    transition:none!important;
+  }
+}
+
+/* END PPI HIGHLIGHT DRAWER LIGHT V1.2 */
 
 </style>
