@@ -537,7 +537,10 @@
 
     for(let i=0;i<Math.min(20,items.length);i++){
 
-      if(!ppiHighlightIsVisible(items[i]))continue;
+      if(!ppiHighlightIsVisible(items[i]) ||
+         ppiIsAnchoredStyle(
+           ppiIndividualHighlightStyle(items[i])
+         ))continue;
 
       visible.push(items[i]);
       indices.push(i);
@@ -558,10 +561,6 @@
   }
 
   function ppiHighlightInfoUpdate(time,plan){
-    if(ppiUsesAnchoredHighlight()){
-      ppiHighlightInfoHide();return;
-    }
-
     if(display.showHighlights===false ||
        !sphere ||
        !autoEnabled ||
@@ -610,6 +609,9 @@
     ppiInfoIndex=selected.index;
 
     const item=selected.item;
+
+    panel.dataset.highlightStyle=
+      ppiIndividualHighlightStyle(item);
 
     const name=typeof item.name==='string' &&
                item.name.trim()
@@ -3537,9 +3539,35 @@
   // PPI SHARED ANCHOR V4.0
   // Gemeinsame Geometrie und Animation fuer
   // Objektgebunden und Ortsschild.
+  /* PPI INDIVIDUAL HIGHLIGHT DESIGN V1 */
+
+  function ppiIndividualHighlightStyle(item){
+
+    return ppiResolvePanoramaHighlightStyle(
+      item?.highlightStyle,
+      ppiEffectiveHighlightStyle
+    );
+  }
+
+  function ppiIsAnchoredStyle(style){
+
+    return style==='anchored' ||
+           style==='town-sign';
+  }
+
   function ppiUsesAnchoredHighlight(){
-    return ppiEffectiveHighlightStyle==='anchored' ||
-           ppiEffectiveHighlightStyle==='town-sign';
+
+    const image=tour?.images?.find(
+      item=>Number(item.id)===Number(current)
+    );
+
+    return Array.isArray(image?.highlights) &&
+      image.highlights.slice(0,20).some(
+        item=>ppiHighlightIsVisible(item) &&
+          ppiIsAnchoredStyle(
+            ppiIndividualHighlightStyle(item)
+          )
+      );
   }
 
   function ppiTownSignPath(point,rect,joint=null){
@@ -3907,6 +3935,10 @@
       'aria-labelledby',n.title.id
     );
 
+    const style=ppiIndividualHighlightStyle(item);
+
+    layer.dataset.highlightStyle=style;
+
     layer.dataset.highlightIndex=String(index);
     layer.dataset.visible='false';
     layer.dataset.immediate='true';
@@ -3933,7 +3965,7 @@
 
     /* PPI COMPACT TOWN SIGN V4.7 */
 
-    if(ppiEffectiveHighlightStyle==='town-sign'){
+    if(style==='town-sign'){
 
       const excerpt=n.label.querySelector(
         '.ppi-town-sign-excerpt'
@@ -3968,6 +4000,7 @@
     const state={
       token:loaderToken,
       index,
+      style,
       n,
       open:false,
       fadeSince:null,
@@ -4226,7 +4259,7 @@
 
   function ppiFitTownSignText(state,view){
 
-    if(ppiEffectiveHighlightStyle!=='town-sign')return;
+    if(state.style!=='town-sign')return;
 
     const name=state.n.name;
     const face=name.closest('.ppi-sign-face');
@@ -4448,7 +4481,10 @@
 
       const item=items[index];
 
-      if(!ppiHighlightIsVisible(item)){
+      if(!ppiHighlightIsVisible(item) ||
+         !ppiIsAnchoredStyle(
+           ppiIndividualHighlightStyle(item)
+         )){
 
         ppiAnchorRemove(index);
 

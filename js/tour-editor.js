@@ -1610,7 +1610,9 @@
              (a.visible!==false)!==
                (b.visible!==false) ||
              (a.cameraEnabled!==false)!==
-               (b.cameraEnabled!==false)){
+               (b.cameraEnabled!==false) ||
+             (a.highlightStyle??null)!==
+               (b.highlightStyle??null)){
 
             throw new Error(
               'Server hat die Highlight-Daten nicht bestätigt.'
@@ -2244,6 +2246,26 @@
           ? 'cameraEnabled'
           : 'visible']:value
       };
+
+    }else if(operation==='design'){
+
+      /* PPI INDIVIDUAL HIGHLIGHT DESIGN V1 */
+
+      if(typeof value!=='string' ||
+         ppiPanoramaDesignValue(value)!==value){
+
+        throw new Error(
+          'Ungültiges Highlight-Design.'
+        );
+      }
+
+      updated={...expected};
+
+      if(value){
+        updated.highlightStyle=value;
+      }else{
+        delete updated.highlightStyle;
+      }
 
     }else if(operation==='rename'){
 
@@ -3779,7 +3801,49 @@
 
         details.append(descriptionEditor);
 
-        row.append(details,actions);
+        /* PPI INDIVIDUAL HIGHLIGHT DESIGN CONTROL V1 */
+
+        const designControl=document.createElement('label');
+
+        designControl.className=
+          'ppi-individual-highlight-design';
+
+        const designLabel=document.createElement('span');
+
+        designLabel.textContent='Highlight-Design';
+
+        const designSelect=document.createElement('select');
+
+        designSelect.setAttribute(
+          'aria-label',
+          'Design für '+ppiHighlightName(initial,index)
+        );
+
+        for(const [value,label] of ppiPanoramaDesignOptions){
+
+          const option=document.createElement('option');
+
+          option.value=value;
+
+          option.textContent=value
+            ? label
+            : 'Panorama-Standard';
+
+          designSelect.append(option);
+        }
+
+        designSelect.addEventListener('change',async()=>{
+
+          await perform(
+            'design',designSelect.value
+          );
+        });
+
+        designControl.append(
+          designLabel,designSelect
+        );
+
+        row.append(details,actions,designControl);
 
         group.append(row);
 
@@ -3811,6 +3875,18 @@
           camera.checked=view.cameraEnabled!==false;
 
           visibility.checked=view.visible!==false;
+
+          designSelect.value=ppiPanoramaDesignValue(
+            view.highlightStyle
+          );
+
+          designSelect.setAttribute(
+            'aria-label',
+            'Design für '+ppiHighlightName(view,index)
+          );
+
+          designControl.dataset.individual=
+            String(Boolean(designSelect.value));
 
           visibility.title=visibility.checked
             ? 'Anzeigen aktiv – Anzeige deaktivieren'

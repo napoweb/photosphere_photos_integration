@@ -2236,6 +2236,24 @@ final class TourController extends Controller {
                 $view['visible'] = $item['visible'];
             }
 
+
+            // PPI INDIVIDUAL HIGHLIGHT DESIGN V1
+            if (array_key_exists('highlightStyle', $item)) {
+                $rawStyle = $item['highlightStyle'];
+
+                if ($rawStyle !== null) {
+                    $style = $this->normalizePanoramaHighlightStyle(
+                        $rawStyle
+                    );
+
+                    if ($style === null) {
+                        return null;
+                    }
+
+                    $view['highlightStyle'] = $style;
+                }
+            }
+
             // PPI HIGHLIGHT NAMES V1: optional plain text.
             if (array_key_exists('name', $item)) {
 

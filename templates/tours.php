@@ -9349,4 +9349,44 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI HIGHLIGHT THUMBNAIL SHADOW V1.1 */
 
+
+/* PPI INDIVIDUAL HIGHLIGHT DESIGN V1 */
+
+#ppi-tours-app .ppi-individual-highlight-design {
+    display:flex;
+    align-items:center;
+    justify-content:flex-start;
+    flex-wrap:wrap;
+    gap:6px;
+    margin-top:6px;
+    min-width:0;
+    font-size:11px;
+    color:var(--color-text-maxcontrast);
+}
+
+#ppi-tours-app .ppi-individual-highlight-design select {
+    box-sizing:border-box;
+    min-width:0;
+    width:auto;
+    max-width:100%;
+    min-height:30px;
+    height:30px;
+    padding-block:2px;
+    font-size:12px;
+}
+
+#ppi-tours-app
+.ppi-individual-highlight-design[data-individual="true"] select {
+    border-color:var(--color-primary-element);
+}
+
+@media(pointer:coarse) {
+    #ppi-tours-app .ppi-individual-highlight-design select {
+        min-height:44px;
+        height:44px;
+    }
+}
+
+/* END PPI INDIVIDUAL HIGHLIGHT DESIGN V1 */
+
 </style>
