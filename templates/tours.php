@@ -752,7 +752,7 @@
             <option value="glass">Transparent</option>
             <option value="minimal">Minimalistisch</option>
             <option value="card">Infokarte</option>
-            <option value="anchored">Objektgebunden</option>
+            <option value="anchored">Infotafel</option>
             <option value="town-sign">Ortsschild</option>
           </select>
         </div>
@@ -7228,5 +7228,17 @@ label > input[type="checkbox"] {
 }
 
 /* END PPI START VIEW TOOLBAR V1.1 */
+
+
+
+/* PPI INFOTAFEL V4.5 */
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="anchored"]
+.ppi-highlight-design-sample {
+    border-radius:5px!important;
+}
+
+/* END PPI INFOTAFEL V4.5 */
 
 </style>

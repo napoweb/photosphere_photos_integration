@@ -2718,4 +2718,22 @@
 
 /* END PPI TOWN SIGN SHADOW V4.3 */
 
+
+
+/* PPI INFOTAFEL V4.5 */
+
+#ppi-public-tour[data-highlight-style="anchored"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label {
+    border-radius:5px!important;
+}
+
+#ppi-public-tour[data-highlight-style="anchored"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-card {
+    border-radius:5px!important;
+}
+
+/* END PPI INFOTAFEL V4.5 */
+
 </style>
