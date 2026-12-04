@@ -696,12 +696,13 @@
            class="ppi-tour-autosave-heading-row"
            style="display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
         <h2>Highlights verwalten</h2>
-      </div>
-
-      <p class="ppi-step-help"
+        <p class="ppi-step-help"
          id="ppi-highlight-management-summary">
         Wähle ein Panorama aus, um dessen Highlights zu verwalten.
       </p>
+      </div>
+
+
 
       <div id="ppi-highlight-management-layout">
 
@@ -6990,5 +6991,39 @@ label > input[type="checkbox"] {
 }
 
 /* END PPI HIGHLIGHT VISIBILITY V3.3 */
+
+
+
+/* PPI HIGHLIGHT COMPACT HEADING V3.4 */
+
+#ppi-tours-app #ppi-highlight-autosave-heading {
+    display:flex!important;
+    align-items:center;
+    justify-content:flex-start!important;
+    flex-wrap:wrap;
+    gap:6px 12px!important;
+}
+
+#ppi-tours-app #ppi-highlight-autosave-heading h2 {
+    margin:0!important;
+    flex-shrink:0;
+}
+
+#ppi-tours-app #ppi-highlight-management-summary {
+    display:inline-block;
+    width:auto!important;
+    margin:0!important;
+    padding:0!important;
+    font-size:12px;
+    font-weight:400;
+    color:var(--color-text-maxcontrast);
+}
+
+#ppi-tours-app #ppi-highlight-autosave-heading
+> :not(h2):not(#ppi-highlight-management-summary) {
+    margin-inline-start:auto!important;
+}
+
+/* END PPI HIGHLIGHT COMPACT HEADING V3.4 */
 
 </style>
