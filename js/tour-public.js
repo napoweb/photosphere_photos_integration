@@ -5024,6 +5024,31 @@
         const endY=
           layout.label.y+layout.label.h;
 
+        /* PPI INFO BOARD PIVOT V6.2 */
+
+        if(!n.boardPivot){
+
+          n.boardPivot=n.dot.cloneNode(true);
+
+          n.boardPivot.classList.add(
+            'ppi-info-board-pivot'
+          );
+
+          n.boardPivot.setAttribute(
+            'aria-hidden','true'
+          );
+
+          n.layer.insertBefore(
+            n.boardPivot,n.label
+          );
+        }
+
+        move(
+          n.boardPivot,
+          endX-n.boardPivot.offsetWidth/2,
+          endY-n.boardPivot.offsetHeight/2
+        );
+
         n.labelLine.setAttribute(
           'd',
           `M ${point.x} ${point.y}

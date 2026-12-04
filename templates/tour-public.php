@@ -3409,4 +3409,21 @@
 
 /* END PPI CINEMATIC INFO V1 */
 
+
+/* PPI INFO BOARD PIVOT V6.2 */
+
+#ppi-public-tour
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-info-board-pivot {
+
+    pointer-events:none!important;
+
+    clip-path:inset(50% -12px -12px -12px);
+
+    transition:none!important;
+    animation:none!important;
+}
+
+/* END PPI INFO BOARD PIVOT V6.2 */
+
 </style>
