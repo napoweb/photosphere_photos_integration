@@ -3799,6 +3799,7 @@
   ){
 
     /* PPI MULTI ANCHOR FADE V4.2 */
+    /* PPI HIGHLIGHT FADE V5.4 */
 
     if(!point)return 'hide';
 
@@ -3872,7 +3873,7 @@
     if(!state||reduced)return 'hide';
 
     if(Number.isFinite(state.fadeSince)&&
-       now-state.fadeSince>=400){
+       now-state.fadeSince>=500){
 
       return 'hide';
     }

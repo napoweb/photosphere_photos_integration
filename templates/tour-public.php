@@ -2605,6 +2605,7 @@
 
 
 /* PPI MULTI ANCHOR FADE V4.2 */
+/* PPI HIGHLIGHT FADE V5.4 */
 
 
 
@@ -2618,8 +2619,8 @@
   visibility:hidden;
 
   transition:
-    opacity 400ms cubic-bezier(.16,1,.30,1),
-    visibility 0s linear 400ms;
+    opacity 500ms cubic-bezier(.33,0,.67,1),
+    visibility 0s linear 500ms;
 }
 
 #ppi-public-tour:is(
@@ -2632,7 +2633,7 @@
   visibility:visible;
 
   transition:
-    opacity 650ms cubic-bezier(.42,0,.50,1),
+    opacity 750ms cubic-bezier(.33,0,.67,1),
     visibility 0s;
 }
 
