@@ -1135,6 +1135,7 @@
     ppiHighlightRender();
   }
   function closePreview() {
+    ppiPreviewHelpClose();
     ppiHighlightDrawerReset();
     ++ppiPreviewLoadSerial;
     ppiPreviewStartViewSync(false);
@@ -1190,7 +1191,9 @@
           if (loadSerial !== ppiPreviewLoadSerial ||
               previewImageId !== id || previewDialog.hidden) return;
 
-          status.textContent = message;
+          status.textContent =
+            message.startsWith('360°-Panorama geladen.')
+              ? '' : message;
 
           if (message.startsWith('360°-Panorama geladen.')) {
             finishSphereLoader(loadingVeil);
@@ -1349,6 +1352,66 @@
     }
     byId('ppi-preview-close').focus({preventScroll: true});
   }
+
+  /* PPI PANORAMA EDITOR HELP V1 */
+
+  const ppiPreviewHelp=byId('ppi-preview-help-dialog');
+
+  const ppiPreviewHelpButton=
+    byId('ppi-preview-help-button');
+
+  function ppiPreviewHelpClose(){
+    if(ppiPreviewHelp?.open){
+      ppiPreviewHelp.close();
+    }
+  }
+
+  ppiPreviewHelpButton.addEventListener('click',()=>{
+
+    if(previewDialog.hidden || ppiPreviewHelp.open)return;
+
+    ppiPreviewHelp.showModal();
+
+    ppiPreviewHelp.querySelector(
+      '.ppi-editor-help-scroll'
+    ).scrollTop=0;
+
+    byId('ppi-preview-help-close').focus({
+      preventScroll:true
+    });
+  });
+
+  byId('ppi-preview-help-close').addEventListener(
+    'click',ppiPreviewHelpClose
+  );
+
+  byId('ppi-preview-help-done').addEventListener(
+    'click',ppiPreviewHelpClose
+  );
+
+  ppiPreviewHelp.addEventListener('close',()=>{
+
+    if(!previewDialog.hidden){
+
+      ppiPreviewHelpButton.focus({
+        preventScroll:true
+      });
+    }
+  });
+
+  window.addEventListener('keydown',event=>{
+
+    if(event.key!=='Escape' || !ppiPreviewHelp.open)return;
+
+    event.preventDefault();
+    event.stopImmediatePropagation();
+
+    ppiPreviewHelpClose();
+
+  },true);
+
+  /* END PPI PANORAMA EDITOR HELP V1 */
+
   byId('ppi-preview-close').addEventListener('click', closePreview);
   previewDialog.addEventListener('click', event => {if(event.target===previewDialog)closePreview();});
   // Panorama wheel zoom is handled by the sphere canvas.

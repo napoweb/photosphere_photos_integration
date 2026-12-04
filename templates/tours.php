@@ -967,8 +967,506 @@
   </section>
   <div id="ppi-tour-preview" class="ppi-tour-preview" role="dialog" aria-modal="true" aria-label="360°-Tour-Panorama" hidden>
     <div class="ppi-preview-window" tabindex="-1">
-      <div class="ppi-preview-header"><strong id="ppi-preview-title">Panorama</strong><button type="button" id="ppi-preview-close">Schließen ×</button></div>
-      <div class="ppi-preview-scroll" tabindex="0" aria-label="Panorama und Verbindungseinstellungen – scrollbar">
+      <div class="ppi-preview-header"><strong id="ppi-preview-title">Panorama</strong><div class="ppi-preview-header-actions"><button type="button"
+        id="ppi-preview-help-button"
+        aria-haspopup="dialog"
+        aria-controls="ppi-preview-help-dialog"
+        aria-label="Hilfe zum Panoramaeditor"
+        title="Hilfe zum Panoramaeditor">
+  <svg width="19" height="19" viewBox="0 0 24 24"
+       fill="none" stroke="currentColor"
+       stroke-width="1.8" stroke-linecap="round"
+       aria-hidden="true">
+    <circle cx="12" cy="12" r="9"/>
+    <path d="M9 9a3 3 0 1 1 4.5 2.6C12 12.5 12 13 12 14"/>
+    <circle cx="12" cy="17" r=".7" fill="currentColor"/>
+  </svg>
+  <span>Hilfe</span>
+</button><button type="button" id="ppi-preview-close">Schließen ×</button></div></div>
+
+<!-- PPI PANORAMA EDITOR HELP V1 -->
+
+<dialog id="ppi-preview-help-dialog"
+        aria-labelledby="ppi-preview-help-title">
+
+  <header class="ppi-editor-help-header">
+    <div>
+      <h2 id="ppi-preview-help-title">Hilfe zum Panoramaeditor</h2>
+      <p>Photo Sphere – 360° Panorama</p>
+    </div>
+    <button type="button"
+            id="ppi-preview-help-close"
+            aria-label="Hilfe schließen"
+            title="Hilfe schließen">×</button>
+  </header>
+
+  <div class="ppi-editor-help-scroll">
+
+    <p class="ppi-editor-help-intro">
+      Gestalten Sie individuelle 360°-Touren mit
+      Wechselpunkten, Startansichten und Highlights.
+      Wählen Sie ein Thema aus, um die ausführliche
+      Erklärung zu öffnen.
+    </p>
+
+<details class="ppi-editor-help-topic"><summary>1. Das Panorama bedienen</summary><div class="ppi-editor-help-content"><svg class="ppi-editor-help-graphic" viewBox="0 0 360 144" role="img" aria-label="Panorama drehen und neigen">
+<rect x="4" y="4" width="352" height="112"
+      rx="7" fill="#b9dbe9"/>
+<path d="M4 72 Q70 37 130 72 T260 58
+         T356 70 V116 H4Z" fill="#78956c"/>
+<path d="M4 93 Q150 81 356 88 V116 H4Z"
+      fill="#77a2b3"/>
+
+    <g stroke="white" stroke-width="2.5"
+       fill="none" stroke-linecap="round">
+      <path d="M75 53 H285
+               M86 43 L75 53 L86 63
+               M274 43 L285 53 L274 63"/>
+      <path d="M180 18 V91
+               M171 27 L180 18 L189 27
+               M171 82 L180 91 L189 82"/>
+      <circle cx="180" cy="53" r="12"/>
+    </g>
+    <text x="180" y="136" text-anchor="middle"
+          font-size="11" fill="currentColor">
+      Horizontal und vertikal frei bewegen
+    </text>
+    </svg>
+    <dl>
+      <dt>Panorama drehen</dt>
+      <dd>Mit gedrückter Maustaste nach links oder rechts
+      ziehen. Dadurch verändert sich die horizontale
+      Blickrichtung.</dd>
+
+      <dt>Blickhöhe verändern</dt>
+      <dd>Das Panorama nach oben oder unten ziehen.</dd>
+
+      <dt>Zoom einstellen</dt>
+      <dd>Im Panoramaeditor mit Strg und Mausrad
+      den Bildausschnitt verändern.
+      Das normale Mausrad dient dem Scrollen im Editor.
+      Die Zoomgrenzen werden durch die
+      Viewer-Einstellungen bestimmt.</dd>
+
+      <dt>Touchscreen</dt>
+      <dd>Mit einem Finger die Blickrichtung verändern,
+      mit zwei Fingern den Bildausschnitt vergrößern
+      oder verkleinern.</dd>
+    </dl>
+    </div></details>
+<details class="ppi-editor-help-topic" open><summary>2. Individuelle Startansicht und Startanimation</summary><div class="ppi-editor-help-content"><svg class="ppi-editor-help-graphic" viewBox="0 0 360 145" role="img" aria-label="Vergleich der Zoomstufen">
+    <rect x="4" y="4" width="164" height="112"
+          rx="7" fill="#b9dbe9"/>
+    <rect x="192" y="4" width="164" height="112"
+          rx="7" fill="#b9dbe9"/>
+
+    <path d="M4 71 Q70 39 168 67 V116 H4Z"
+          fill="#78956c"/>
+    <path d="M192 70 Q250 32 356 64 V116 H192Z"
+          fill="#78956c"/>
+
+    <rect x="69" y="61" width="33" height="29"
+          fill="#e9ddc9"/>
+    <path d="M63 61 L85 44 L108 61Z"
+          fill="#925e4d"/>
+
+    <rect x="236" y="48" width="76" height="61"
+          fill="#e9ddc9"/>
+    <path d="M225 48 L274 12 L323 48Z"
+          fill="#925e4d"/>
+
+    <rect x="51" y="29" width="70" height="75"
+          rx="4" fill="none" stroke="white"
+          stroke-width="2" stroke-dasharray="4 3"/>
+
+    <path d="M173 60 H187 M181 54 L187 60 L181 66"
+          fill="none" stroke="currentColor"
+          stroke-width="2"/>
+
+    <g fill="currentColor" font-size="11"
+       text-anchor="middle">
+      <text x="86" y="135">Weiter Bildausschnitt</text>
+      <text x="274" y="135">Gespeicherter Zoom</text>
+    </g>
+    </svg>
+    <p>Für jedes Panorama einer Tour kann eine eigene
+    Startansicht gespeichert werden. Diese bestimmt,
+    welchen Bildausschnitt Besucher beim Öffnen sehen.</p>
+
+    <ol>
+      <li>Das Panorama in die gewünschte Richtung drehen.</li>
+      <li>Die gewünschte Blickhöhe einstellen.</li>
+      <li>Den gewünschten Bildausschnitt heranzoomen.</li>
+      <li>„Startansicht speichern“ im Panorama drücken.</li>
+    </ol>
+
+    <div class="ppi-editor-help-note">
+      <strong>Wichtig: Die Zoomstufe wird mitgespeichert!</strong>
+      Die Startansicht besteht aus horizontaler Blickrichtung,
+      vertikaler Blickrichtung und Zoomstufe.
+    </div>
+
+    <h4>Verhalten der Startanimation</h4>
+
+    <p>Die gespeicherte Ansicht wird auch bei der
+    Startanimation der fertigen Tour berücksichtigt.
+    Die Animation kann zunächst einen anderen
+    Bildausschnitt zeigen und anschließend weich
+    zur gespeicherten Zielansicht übergehen.</p>
+
+    <p>Dadurch lassen sich beispielsweise Gebäude,
+    Landschaftsdetails oder besondere Orte gezielt
+    beim Öffnen eines Panoramas hervorheben.</p>
+
+    <h4>Startansicht zurücksetzen</h4>
+
+    <p>Mit der Schaltfläche ↶ wird die individuelle
+    Startansicht entfernt. Danach gelten wieder
+    die entsprechenden Standardwerte.</p>
+
+    <p>Eine Änderung der Startansicht verändert
+    nicht die ursprüngliche Panoramabilddatei.</p>
+    </div></details>
+<details class="ppi-editor-help-topic"><summary>3. Wechselpunkte und Zielpanoramen</summary><div class="ppi-editor-help-content"><svg class="ppi-editor-help-graphic" viewBox="0 0 360 116" role="img" aria-label="Verbindung zwischen zwei Panoramen">
+    <rect x="4" y="4" width="144" height="86"
+          rx="7" fill="#a5c9db"/>
+    <rect x="212" y="4" width="144" height="86"
+          rx="7" fill="#b9dbe9"/>
+    <path d="M4 60 Q75 30 148 53 V90 H4Z"
+          fill="#739066"/>
+    <path d="M212 63 Q270 31 356 54 V90 H212Z"
+          fill="#78956c"/>
+    <circle cx="108" cy="50" r="13"
+            fill="#00679e" stroke="white"
+            stroke-width="2"/>
+    <path d="M102 50 H114 M109 45 L114 50 L109 55"
+          fill="none" stroke="white" stroke-width="2"/>
+    <path d="M157 47 H203 M194 39 L203 47 L194 55"
+          fill="none" stroke="#00679e" stroke-width="2.5"/>
+    <g fill="currentColor" font-size="11"
+       text-anchor="middle">
+      <text x="76" y="108">Panorama A</text>
+      <text x="284" y="108">Panorama B</text>
+    </g>
+    </svg>
+    <p>Wechselpunkte verbinden die einzelnen Panoramen
+    zu einer interaktiven 360°-Tour. Besucher können
+    damit zu anderen Standorten wechseln.</p>
+
+    <ol>
+      <li>„Wechselpunkt im Bild setzen“ auswählen.</li>
+      <li>Die gewünschte Position im Panorama anklicken.</li>
+      <li>Das passende Zielpanorama unterhalb auswählen.</li>
+      <li>Die Verbindung speichern und den
+      Speichervorgang kontrollieren.</li>
+    </ol>
+
+    <p>Die Zielpanoramen werden als Vorschaubilder
+    angezeigt. Vorhandene Wechselpunkte ermöglichen
+    den direkten Wechsel zum verbundenen Panorama.</p>
+
+    <div class="ppi-editor-help-note">
+      Eine Verbindung von Panorama A zu Panorama B
+      ist nicht automatisch eine Rückverbindung.
+      Legen Sie bei Bedarf auch die Gegenrichtung an.
+    </div>
+
+    <p>Nicht mehr benötigte Wechselpunkte können
+    über die vorhandene Löschfunktion entfernt werden.
+    Das verknüpfte Panorama selbst bleibt erhalten.</p>
+    </div></details>
+<details class="ppi-editor-help-topic" open><summary>4. Highlights erstellen – Blickrichtung und Zoom</summary><div class="ppi-editor-help-content"><svg class="ppi-editor-help-graphic" viewBox="0 0 360 155" role="img" aria-label="Ein Highlight speichert Blickrichtung und Zoom">
+<rect x="4" y="4" width="352" height="112"
+      rx="7" fill="#b9dbe9"/>
+<path d="M4 72 Q70 37 130 72 T260 58
+         T356 70 V116 H4Z" fill="#78956c"/>
+<path d="M4 93 Q150 81 356 88 V116 H4Z"
+      fill="#77a2b3"/>
+
+    <rect x="148" y="48" width="64" height="47"
+          fill="#e9ddc9"/>
+    <path d="M137 48 L180 16 L223 48Z"
+          fill="#925e4d"/>
+    <rect x="131" y="11" width="98" height="91"
+          rx="5" fill="none" stroke="white"
+          stroke-width="2" stroke-dasharray="5 3"/>
+    <circle cx="180" cy="65" r="13"
+            fill="#00679e" stroke="white"
+            stroke-width="2"/>
+    <text x="180" y="71" font-size="19"
+          text-anchor="middle" fill="white">★</text>
+    <g fill="#00679e">
+      <rect x="4" y="122" width="112" height="29" rx="5"/>
+      <rect x="124" y="122" width="112" height="29" rx="5"/>
+      <rect x="244" y="122" width="112" height="29" rx="5"/>
+    </g>
+    <g fill="white" font-size="10" text-anchor="middle">
+      <text x="60" y="134">Horizontal</text>
+      <text x="60" y="145">Blickrichtung</text>
+      <text x="180" y="134">Vertikal</text>
+      <text x="180" y="145">Blickhöhe</text>
+      <text x="300" y="134">Zoom</text>
+      <text x="300" y="145">Blickwinkel</text>
+    </g>
+    </svg>
+    <p>Highlights markieren besondere Orte,
+    Gebäude, Sehenswürdigkeiten oder Details
+    innerhalb eines Panoramas.</p>
+
+    <ol>
+      <li>„Highlight im Bild setzen“ auswählen.</li>
+      <li>Den gewünschten Bildausschnitt heranzoomen.</li>
+      <li>Das gewünschte Objekt im Panorama anklicken.</li>
+      <li>Den Speichervorgang kontrollieren.</li>
+    </ol>
+
+    <div class="ppi-editor-help-note">
+      <strong>Jedes Highlight speichert drei Kamerawerte:</strong>
+      <br>Horizontale Blickrichtung (Yaw)
+      <br>Vertikale Blickrichtung (Pitch)
+      <br>Blickwinkel beziehungsweise Zoomstufe (FOV)
+    </div>
+
+    <p>Ein entferntes Gebäude kann beispielsweise
+    mit stärkerem Zoom als Highlight gespeichert werden.
+    Beim späteren Anfahren des Highlights wird
+    der gespeicherte Zoom berücksichtigt.</p>
+
+    <h4>Was bedeutet „Goyatz · 83°“?</h4>
+
+    <p>Die Gradzahl beschreibt den gespeicherten
+    horizontalen Blickwinkel, auch Field of View
+    (FOV) genannt. Sie beschreibt nicht die
+    Himmelsrichtung des Highlights.</p>
+
+    <div class="ppi-editor-help-examples">
+      <div><strong>35°</strong>Enger Bildausschnitt</div>
+      <div><strong>83°</strong>Mittlerer Bildausschnitt</div>
+      <div><strong>125°</strong>Weiter Bildausschnitt</div>
+    </div>
+
+    <p>Je kleiner der Blickwinkel, desto stärker
+    ist der Zoom. Die tatsächliche Darstellung
+    berücksichtigt die Zoomgrenzen und die
+    geräteabhängige Anpassung.</p>
+    </div></details>
+<details class="ppi-editor-help-topic"><summary>5. Das Highlight-Schubfach</summary><div class="ppi-editor-help-content"><svg class="ppi-editor-help-graphic" viewBox="0 0 360 120" role="img" aria-label="Highlight-Schubfach im festen Panoramarahmen">
+<rect x="4" y="4" width="352" height="112"
+      rx="7" fill="#b9dbe9"/>
+<path d="M4 72 Q70 37 130 72 T260 58
+         T356 70 V116 H4Z" fill="#78956c"/>
+<path d="M4 93 Q150 81 356 88 V116 H4Z"
+      fill="#77a2b3"/>
+
+    <rect x="230" y="4" width="126" height="112"
+          fill="#f3f6f8"/>
+
+    <path d="M230 12 H221 Q212 12 212 21
+             V99 Q212 108 221 108 H230Z"
+          fill="#cbd7df" stroke="#aab9c5"/>
+
+    <text x="242" y="19" font-size="10"
+          font-weight="bold" fill="#253b48">
+      Highlights
+    </text>
+
+    <circle cx="108" cy="65" r="12"
+            fill="#00679e" stroke="white"
+            stroke-width="2"/>
+    <text x="108" y="70" font-size="16"
+          fill="white" text-anchor="middle">★</text>
+    <path d="M216 20 H230" stroke="#99aab7"/><path d="M216 25 H230" stroke="#99aab7"/><path d="M216 30 H230" stroke="#99aab7"/><path d="M216 35 H230" stroke="#99aab7"/><path d="M216 40 H230" stroke="#99aab7"/><path d="M216 45 H230" stroke="#99aab7"/><path d="M216 50 H230" stroke="#99aab7"/><path d="M216 55 H230" stroke="#99aab7"/><path d="M216 60 H230" stroke="#99aab7"/><path d="M216 65 H230" stroke="#99aab7"/><path d="M216 70 H230" stroke="#99aab7"/><path d="M216 75 H230" stroke="#99aab7"/><path d="M216 80 H230" stroke="#99aab7"/><path d="M216 85 H230" stroke="#99aab7"/><path d="M216 90 H230" stroke="#99aab7"/><path d="M216 95 H230" stroke="#99aab7"/><path d="M216 100 H230" stroke="#99aab7"/>
+    <rect x="238" y="28" width="110" height="23"
+          rx="4" fill="white" stroke="#d4dfe5"/>
+    <text x="244" y="38" font-size="9"
+          fill="#253b48">★ Highlight 1</text>
+    <text x="286" y="48" font-size="9"
+          fill="#00679e">◎ ✎ Aa ×</text>
+
+    <rect x="238" y="54" width="110" height="23"
+          rx="4" fill="white" stroke="#d4dfe5"/>
+    <text x="244" y="64" font-size="9"
+          fill="#253b48">★ Highlight 2</text>
+    <text x="286" y="74" font-size="9"
+          fill="#00679e">◎ ✎ Aa ×</text>
+
+    <rect x="238" y="80" width="110" height="23"
+          rx="4" fill="white" stroke="#d4dfe5"/>
+    <text x="244" y="90" font-size="9"
+          fill="#253b48">★ Highlight 3</text>
+    <text x="286" y="100" font-size="9"
+          fill="#00679e">◎ ✎ Aa ×</text>
+
+    <rect x="214" y="49" width="16" height="23"
+          fill="#dbe4eb"/>
+    <text x="222" y="65" fill="#314b60"
+          text-anchor="middle" font-size="18">›</text>
+    <rect x="5" y="5" width="350" height="110"
+          rx="7" fill="none" stroke="#52626e"
+          stroke-width="3" opacity=".4"/>
+    </svg>
+    <p>Die geriffelte Lasche am rechten Panoramarand
+    öffnet und schließt die Highlight-Verwaltung.
+    Beim Laden weist eine kurze doppelte Bewegung
+    auf das Schubfach hin.</p>
+
+    <p>Auch bei geöffnetem Schubfach lässt sich
+    das Panorama weiterhin drehen und zoomen.
+    Bei vielen Highlights ist die Liste scrollbar.</p>
+    <div class="ppi-editor-help-action"><span aria-hidden="true">◎</span><div><strong>Highlight anzeigen</strong><p>Ruft die gespeicherte Blickrichtung und Zoomstufe auf. Das Highlight erscheint im verbleibenden sichtbaren Panoramabereich.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">✎</span><div><strong>Highlight bearbeiten</strong><p>Ruft die bestehende Ansicht auf. Stellen Sie den gewünschten Zoom ein und wählen Sie die neue Position des Highlights.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">Aa</span><div><strong>Highlight umbenennen</strong><p>Vergibt einen individuellen Namen. Position und gespeicherter Zoom bleiben erhalten.</p></div></div><div class="ppi-editor-help-action"><span aria-hidden="true">×</span><div><strong>Highlight löschen</strong><p>Entfernt das ausgewählte Highlight. Das Panorama selbst bleibt erhalten.</p></div></div></div></details>
+<details class="ppi-editor-help-topic"><summary>6. Highlights und automatische Kameraführung</summary><div class="ppi-editor-help-content">
+    <p>Bei aktiver automatischer Highlight-Kameraführung
+    berücksichtigt die Tour die gespeicherten
+    Blickrichtungen und Zoomstufen.</p>
+
+    <p>Zwischen den Highlights erfolgt ein
+    kontinuierlicher Übergang. Die Kamera kann
+    einen herangezoomten Ausschnitt wieder verlassen
+    und zur nächsten gespeicherten Ansicht wechseln.</p>
+
+    <div class="ppi-editor-help-note">
+      <strong>Kameraführung und visuelle Anzeige
+      sind voneinander unabhängig.</strong>
+    </div>
+
+    <p>Im Bereich „Highlights verwalten“ stehen
+    zwei getrennte Einstellungen zur Verfügung:</p>
+
+    <table class="ppi-editor-help-table">
+      <thead>
+        <tr>
+          <th>Anfahren</th>
+          <th>Anzeigen</th>
+          <th>Verhalten</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr><td>✓</td><td>✓</td><td>Kamera und Anzeige</td></tr>
+        <tr><td>✓</td><td>–</td><td>Nur Kameraführung</td></tr>
+        <tr><td>–</td><td>✓</td><td>Nur visuelle Anzeige</td></tr>
+        <tr><td>–</td><td>–</td><td>Highlight inaktiv</td></tr>
+      </tbody>
+    </table>
+
+    <p>So lassen sich beispielsweise interessante
+    Kamerafahrten erstellen, ohne dass dabei
+    ein sichtbares Ortsschild eingeblendet wird.</p>
+
+    <p>Die gespeicherten Highlights bleiben bei
+    deaktivierten Optionen erhalten. Übergeordnete
+    Einstellungen der Tour und der Autorotation
+    werden ebenfalls berücksichtigt.</p>
+    </div></details>
+<details class="ppi-editor-help-topic"><summary>7. Highlight-Namen, Beschreibungen und Designs</summary><div class="ppi-editor-help-content"><svg class="ppi-editor-help-graphic" viewBox="0 0 360 120" role="img" aria-label="Infotafel und Ortsschild">
+<rect x="4" y="4" width="352" height="112"
+      rx="7" fill="#b9dbe9"/>
+<path d="M4 72 Q70 37 130 72 T260 58
+         T356 70 V116 H4Z" fill="#78956c"/>
+<path d="M4 93 Q150 81 356 88 V116 H4Z"
+      fill="#77a2b3"/>
+
+    <rect x="26" y="15" width="122" height="31"
+          rx="5" fill="#283746"/>
+    <text x="87" y="34" text-anchor="middle"
+          font-size="12" fill="white">ⓘ Infotafel</text>
+    <path d="M87 46 L95 62 L98 84"
+          fill="none" stroke="white" stroke-width="2"/>
+    <circle cx="98" cy="84" r="4"
+            fill="white" stroke="#344653"/>
+
+    <rect x="220" y="10" width="90" height="60"
+          rx="5" fill="#b5bdb9" stroke="#778480"/>
+    <rect x="224" y="14" width="82" height="52"
+          rx="3" fill="#ffbf00"/>
+    <rect x="227" y="17" width="76" height="46"
+          rx="2" fill="none" stroke="#222"/>
+    <text x="265" y="36" text-anchor="middle"
+          font-weight="bold" font-size="12"
+          fill="#222">Ortsschild</text>
+    <g text-anchor="middle" font-size="6" fill="#222">
+      <text x="265" y="49">Informationen über</text>
+      <text x="265" y="57">diesen besonderen Ort</text>
+    </g>
+    <path d="M265 70 L258 80 L255 91"
+          fill="none" stroke="white" stroke-width="2"/>
+    <circle cx="255" cy="91" r="4"
+            fill="white" stroke="#344653"/>
+    </svg>
+    <p>Im separaten Bereich „Highlights verwalten“
+    können für einzelne Highlights individuelle
+    Beschreibungstexte ergänzt werden.</p>
+
+    <p>Unter „Darstellung“ wird das Standarddesign
+    der Tour eingestellt. Einzelnen Panoramen kann
+    ein abweichendes Design zugewiesen werden.</p>
+
+    <dl>
+      <dt>Transparent</dt>
+      <dd>Dezente transparente Informationsdarstellung.</dd>
+
+      <dt>Minimalistisch</dt>
+      <dd>Reduzierte Darstellung mit wenig Ablenkung.</dd>
+
+      <dt>Infokarte</dt>
+      <dd>Informationsorientierte Kartendarstellung.</dd>
+
+      <dt>Infotafel</dt>
+      <dd>Objektbezogene Tafel mit sichtbarer Verbindung
+      zur Position des Highlights.</dd>
+
+      <dt>Ortsschild</dt>
+      <dd>Gelbes Schild mit Rahmen und Verbindungsstab.
+      Ohne individuellen Beschreibungstext wird
+      ein neutraler Standardtext dargestellt.</dd>
+    </dl>
+
+    <p>Infotafel und Ortsschild erscheinen mit
+    einer weichen Ein- und Ausblendanimation und
+    folgen ihrem jeweiligen Ankerpunkt.</p>
+
+    <p>Die Darstellung im Editor dient der Bearbeitung.
+    Das gewählte Highlight-Design wird in der fertigen
+    Tour dargestellt.</p>
+    </div></details>
+<details class="ppi-editor-help-topic"><summary>8. Automatisches Speichern und wichtige Hinweise</summary><div class="ppi-editor-help-content">
+    <p>Änderungen an Highlights und Verbindungen
+    werden über die Speicherfunktionen der Tour
+    übernommen. Die individuelle Startansicht wird
+    über die vorgesehene Schaltfläche gespeichert.</p>
+
+    <p>Beachten Sie die jeweiligen Speichermeldungen.
+    Schließen Sie den Editor möglichst erst,
+    wenn der Speichervorgang erfolgreich beendet ist.</p>
+
+    <p>Bei einem Fehler bleiben entsprechende
+    Statusmeldungen sichtbar.</p>
+
+    <p>Wechselpunkte, Highlights und Startansichten
+    gehören zur jeweiligen Tour. Die ursprüngliche
+    Panoramabilddatei in Nextcloud wird durch diese
+    Bearbeitung nicht verändert.</p>
+
+    <div class="ppi-editor-help-note">
+      Prüfen Sie die fertige Tour anschließend
+      in der Touransicht. Kontrollieren Sie besonders
+      Startansicht, Zoomstufen, Wechselpunkte und
+      die automatische Kameraführung.
+    </div>
+    </div></details>
+
+  </div>
+
+  <footer class="ppi-editor-help-footer">
+    <button type="button" class="primary"
+            id="ppi-preview-help-done">
+      Hilfe schließen
+    </button>
+  </footer>
+
+</dialog>
+
+<!-- END PPI PANORAMA EDITOR HELP V1 -->
+<div class="ppi-preview-scroll" tabindex="0" aria-label="Panorama und Verbindungseinstellungen – scrollbar">
       <div class="ppi-preview-body">
         <!-- PPI START VIEW TOOLBAR V1.1 -->
         <div class="ppi-preview-viewport">
@@ -1009,7 +1507,7 @@
         <div class="ppi-preview-info-row">
           <div class="ppi-preview-info-text">
             <p id="ppi-preview-status" role="status">Panorama-Vorschau</p>
-            <details class="ppi-preview-help"><summary>Bedienung und Hinweise</summary><p>Mit Maus oder Finger drehen, mit Mausrad oder zwei Fingern zoomen. Zum Verknüpfen „Wechselpunkt im Bild setzen“ auswählen, eine Stelle im Panorama anklicken und anschließend unten ein Zielpanorama wählen. Vorhandene Pfeile öffnen das verknüpfte Panorama. Einzelbilder in Nextcloud Dateien bleiben ohne Wechselpunkte.</p></details>
+
           </div>
         </div>
       </div>
@@ -8261,5 +8759,300 @@ button:disabled {
 }
 
 /* END PPI HIGHLIGHT DRAWER FRAME V1.3 */
+
+
+
+/* PPI PANORAMA EDITOR HELP V1 */
+
+#ppi-tour-preview #ppi-preview-status:empty {
+  display:none!important;
+  margin:0!important;
+  padding:0!important;
+}
+
+#ppi-tour-preview .ppi-preview-body:has(
+  > #ppi-preview-status:empty
+) {
+  padding-bottom:0!important;
+}
+
+#ppi-tour-preview
+.ppi-preview-info-text:has(
+  > #ppi-preview-status:only-child:empty
+) {
+  display:none!important;
+}
+
+#ppi-tour-preview
+.ppi-preview-info-row:has(
+  > .ppi-preview-info-text:only-child
+  > #ppi-preview-status:only-child:empty
+) {
+  display:none!important;
+  margin:0!important;
+  padding:0!important;
+}
+
+#ppi-tour-preview .ppi-preview-header-actions {
+  display:flex;
+  align-items:center;
+  justify-content:flex-end;
+  flex:0 0 auto;
+  gap:6px;
+  margin-left:auto;
+}
+
+#ppi-tour-preview .ppi-preview-header-actions
+#ppi-preview-close {
+  max-width:none!important;
+}
+
+#ppi-tour-preview #ppi-preview-help-button {
+  display:inline-flex!important;
+  align-items:center;
+  justify-content:center;
+  gap:6px;
+  flex:0 0 auto!important;
+  white-space:nowrap;
+}
+
+#ppi-tour-preview #ppi-preview-help-dialog:not([open]) {
+  display:none!important;
+}
+
+#ppi-tour-preview #ppi-preview-help-dialog[open] {
+  position:fixed;
+  inset:0;
+  display:flex;
+  flex-direction:column;
+  box-sizing:border-box;
+  width:min(820px,calc(100vw - 28px));
+  max-width:calc(100vw - 28px);
+  max-height:calc(100dvh - 40px);
+  margin:auto;
+  padding:0;
+  border:1px solid var(--color-border,#ccc);
+  border-radius:12px;
+  overflow:hidden;
+  color:var(--color-main-text,#222);
+  background:var(--color-main-background,#fff);
+  box-shadow:0 15px 60px rgba(0,0,0,.4);
+}
+
+#ppi-preview-help-dialog::backdrop {
+  background:rgba(0,0,0,.5);
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-header {
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  flex:0 0 auto;
+  gap:12px;
+  padding:16px 20px;
+  border-bottom:1px solid var(--color-border,#ddd);
+}
+
+#ppi-preview-help-dialog h2 {
+  margin:0;
+  font-size:19px;
+  line-height:1.35;
+  color:var(--color-main-text,#222);
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-header p {
+  margin:3px 0 0!important;
+  font-size:12px;
+}
+
+#ppi-preview-help-dialog #ppi-preview-help-close {
+  width:36px;
+  min-width:36px;
+  height:36px;
+  padding:0;
+  font-size:24px;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-scroll {
+  flex:1 1 auto;
+  min-height:0;
+  overflow:auto;
+  overscroll-behavior:contain;
+  padding:14px 20px;
+  touch-action:pan-y;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-scroll p,
+#ppi-preview-help-dialog .ppi-editor-help-scroll li,
+#ppi-preview-help-dialog .ppi-editor-help-scroll dd {
+  color:var(--color-main-text,#222);
+  font-size:13px;
+  line-height:1.65;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-intro {
+  margin:0 0 16px!important;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-topic {
+  border:1px solid var(--color-border,#ddd);
+  border-radius:8px;
+  margin:0 0 10px;
+  overflow:hidden;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-topic > summary {
+  padding:12px 14px;
+  background:var(--color-background-hover,#f1f3f5);
+  color:var(--color-main-text,#222);
+  font-size:14px;
+  font-weight:600;
+  cursor:pointer;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-content {
+  padding:14px;
+  font-size:13px;
+  line-height:1.6;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-content p {
+  margin:8px 0!important;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-graphic {
+  display:block;
+  width:100%;
+  max-width:520px;
+  height:auto;
+  margin:5px auto 16px;
+  border-radius:6px;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-content ol {
+  list-style:decimal;
+  padding-left:25px;
+  margin:12px 0;
+}
+
+#ppi-preview-help-dialog dt {
+  font-size:13px;
+  font-weight:600;
+  margin-top:12px;
+}
+
+#ppi-preview-help-dialog dd {
+  margin:3px 0 8px 12px;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-note {
+  padding:12px;
+  margin:12px 0;
+  border-left:3px solid var(--color-primary-element,#00679e);
+  background:var(--color-background-hover,#f1f3f5);
+  border-radius:4px;
+  font-size:13px;
+  line-height:1.6;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-examples {
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:7px;
+  margin:12px 0;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-examples > div {
+  padding:10px 6px;
+  border:1px solid var(--color-border,#ddd);
+  border-radius:6px;
+  text-align:center;
+  font-size:11px;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-examples strong {
+  display:block;
+  font-size:22px;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-action {
+  display:flex;
+  align-items:flex-start;
+  gap:12px;
+  padding:10px 0;
+  border-bottom:1px solid var(--color-border,#ddd);
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-action > span {
+  flex:0 0 36px;
+  display:grid;
+  place-items:center;
+  width:36px;
+  height:36px;
+  border-radius:5px;
+  font-size:18px;
+  color:#20465e;
+  background:#e4edf4;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-action p {
+  margin:3px 0!important;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-table {
+  width:100%;
+  border-collapse:collapse;
+  font-size:12px;
+  margin:12px 0;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-table th,
+#ppi-preview-help-dialog .ppi-editor-help-table td {
+  padding:8px;
+  border-bottom:1px solid var(--color-border,#ddd);
+  text-align:left;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-table th {
+  background:var(--color-background-hover,#f1f3f5);
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-table td:nth-child(1),
+#ppi-preview-help-dialog .ppi-editor-help-table td:nth-child(2) {
+  text-align:center;
+}
+
+#ppi-preview-help-dialog .ppi-editor-help-footer {
+  display:flex;
+  flex:0 0 auto;
+  justify-content:flex-end;
+  padding:12px 20px;
+  border-top:1px solid var(--color-border,#ddd);
+}
+
+@media(max-width:600px) {
+
+  #ppi-tour-preview #ppi-preview-help-button {
+    padding:5px 8px;
+  }
+
+  #ppi-tour-preview #ppi-preview-help-button span {
+    display:none;
+  }
+
+  #ppi-tour-preview #ppi-preview-help-dialog[open] {
+    width:calc(100vw - 12px);
+    max-width:calc(100vw - 12px);
+    max-height:calc(100dvh - 16px);
+  }
+
+  #ppi-preview-help-dialog .ppi-editor-help-scroll,
+  #ppi-preview-help-dialog .ppi-editor-help-header,
+  #ppi-preview-help-dialog .ppi-editor-help-footer {
+    padding:10px;
+  }
+}
+
+/* END PPI PANORAMA EDITOR HELP V1 */
 
 </style>
