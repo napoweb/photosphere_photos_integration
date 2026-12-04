@@ -119,25 +119,25 @@
 - Der äußere Panoramarahmen und sein innerer Schlagschatten bleiben beim Öffnen und Schließen des Schubfachs fest positioniert.
 - Verschiedene Abstands-, Ausrichtungs- und Darstellungsprobleme im Panoramaeditor und in der Highlight-Verwaltung korrigiert.
 
-## 0.4.68
+### Versionshistorie
 
-### Neue Funktionen
+#### Version 0.4.68 – 2026-12-02
 
-- Optionale Linkvorschau mit Titel, Beschreibung und Bild auch für passwortgeschützte Touren und Startseiten. Wer den Freigabelink hat, kann die Vorschau ohne Passwort abrufen. Für den Inhalt der Freigabe ist weiterhin das Passwort erforderlich.
+##### Fehlerbehebungen
 
-### Verbesserungen
+- Die automatische Rotation einzelner 360°-Panoramen in der Dateien- und Fotos-App läuft beim Wechsel zu einem anderen Fenster weiter.
+- Beim Zurückwechseln zum Panoramafenster wird die laufende Rotation nicht mehr neu gestartet.
 
-- Der Touren-Editor zeigt die Panoramakarten früher. Verbindungspfeile werden schrittweise gezeichnet und Vorschaubilder bei Bedarf geladen.
-- Kompaktere Einstellungen für Linkvorschauen. Die neutrale Vorschau ist als empfohlen gekennzeichnet.
+##### Verbesserungen
 
-### Fehlerbehebungen
+- Die manuelle Panoramasteuerung unterbricht die automatische Rotation weiterhin vorübergehend.
+- Beim Wechsel zu einem anderen Browser-Tab pausiert die automatische Rotation weiterhin, um Ressourcen zu schonen.
 
-- Das Autorotationsmenü bleibt offen, solange sich der Mauszeiger darüber befindet.
-- Sichtbare Einzelpanoramen können weiterdrehen, wenn ein anderes Fenster den Fokus erhält.
 
-## 0.4.67
 
-### Neue Funktionen
+#### Version 0.4.67 – 2026-12-01
+
+##### Neue Funktionen
 
 - Unterstützung für Nextcloud 34 und 35.
 - Neuer einheitlicher Werkzeugbereich für einzelne 360°-Panoramen in Dateien, Fotos und unterstützten öffentlichen Freigaben.
@@ -148,7 +148,7 @@
 - Integrierter Dateiauswahldialog für Wasserzeichen mit Ordnernavigation, Suche und Bildvorschauen.
 - Hotspot-Verbindungen können direkt in der Panorama-Vorschau des Touren-Editors entfernt werden.
 
-### Verbesserungen
+##### Verbesserungen
 
 - Einheitliche Gestaltung der Panorama-Werkzeugleisten für Desktop und Mobilgeräte.
 - Kompakte, horizontal ausklappbare Werkzeugleiste für einzelne Panoramen.
@@ -164,32 +164,28 @@
 - Verbesserte Darstellung der Wasserzeichen-Verwaltung im Administrationsbereich.
 - Deutlichere Darstellung des Löschsymbols für Hotspot-Verbindungen.
 
-### Fehlerbehebungen
+##### Fehlerbehebungen
 
 - Fehlerhafte Höhenberechnung des App-Inhaltsbereichs korrigiert.
 - Unnötige Leerflächen im Darstellungsbereich des Touren-Editors reduziert.
 - Veralteten Hinweis zu einer zukünftigen Funktion der automatischen Rotation entfernt.
 - Ausrichtungs- und Abstandsprobleme verschiedener Bedienelemente korrigiert.
 
-### Kompatibilität
+##### Kompatibilität
 
 - Nextcloud 34 und 35.
 - Umfangreiche Funktionsprüfungen unter Nextcloud 34 durchgeführt.
 - Serverseitige Panorama-Erzeugung und Cache-Bereinigung unter Nextcloud 34 erfolgreich geprüft.
 
----
-
-### Vollständige Versionshistorie
-
 #### Version 0.4.66
 
-#### Verbesserungen
+##### Verbesserungen
 
 - **Übersichtlichere Werkzeugleiste:** Die Schaltfläche „Bedienung“ befindet sich jetzt an erster Stelle der Desktop-Werkzeugleiste.
 - **Vereinfachte Darstellungseinstellungen:** Die separate Einstellung zur Sichtbarkeit der Vollbildschaltfläche wurde entfernt.
 - **Einheitliche Vollbildsteuerung:** Die Vollbildfunktion bleibt auf Desktop und Mobilgeräten unabhängig von früher gespeicherten Tour-Einstellungen verfügbar, sofern der Browser sie unterstützt.
 
-#### Fehlerbehebungen
+##### Fehlerbehebungen
 
 - **Werkzeugleiste:** Korrekte rechtsbündige Position auch bei ausgeblendetem Tour-Titel.
 - **Panorama-Navigation:** Die gespeicherte Einstellung wird auf Desktop und Mobilgeräten berücksichtigt.
@@ -197,7 +193,7 @@
 - **Panorama-Vorschauleiste:** Das manuelle Ein- und Ausblenden berücksichtigt die gespeicherten Tour-Einstellungen.
 - **Vollbild:** Veraltete Einstellungen zur Sichtbarkeit der Vollbildschaltfläche werden nicht mehr berücksichtigt.
 
-#### Technische Hinweise
+##### Technische Hinweise
 
 - Unterstützte Nextcloud-Hauptversion: 35.
 - Bestehende Touren, Hotspots und Freigaben bleiben erhalten.
@@ -207,7 +203,7 @@
 
 #### Version 0.4.65
 
-#### Neue Funktionen
+##### Neue Funktionen
 
 - **Dynamische Autorotation:** Automatische horizontale Drehung mit optionaler vertikaler Kamerabewegung und sanftem Ein- und Auszoomen in öffentlichen 360°-Touren.
 - **Individuelle Kamerafahrt:** Besucher können Drehgeschwindigkeit, Neigungswinkel, Bewegungszyklen und Zoomverhalten direkt im Tour-Viewer einstellen.
@@ -220,7 +216,7 @@
 - **Benutzerspezifische Speicherung:** Das gewählte Erscheinungsbild wird automatisch im Nextcloud-Benutzerkonto gespeichert.
 - **Schnellzugriff:** Touren direkt aus dem Startseiten-Editor bearbeiten oder als Vorschau öffnen.
 
-#### Verbesserungen
+##### Verbesserungen
 
 - **Geräteabhängige Autorotation:** Standard-Drehgeschwindigkeit in öffentlichen Touren von 2,0° pro Sekunde auf Desktop und 3,3° pro Sekunde auf Mobilgeräten.
 - Sanfte Beschleunigung der automatischen Kamerafahrt.
@@ -234,7 +230,7 @@
 - Verbesserte responsive Darstellung öffentlicher Startseiten und Tour-Kacheln.
 - Übersichtlicher strukturierte globale Einstellungen für Touren und Startseiten.
 
-#### Fehlerbehebungen
+##### Fehlerbehebungen
 
 - Verbesserte Initialisierung der Autorotation auf Android-Geräten.
 - Korrektur der mobilen Steuerung im integrierten Dateien- und Fotos-Viewer.
@@ -243,7 +239,7 @@
 - Korrektur der Symbolausrichtung und Abstände verschiedener Bedienelemente.
 - Entfernung temporärer Entwicklungs- und Diagnoseausgaben.
 
-#### Technische Hinweise
+##### Technische Hinweise
 
 - Unterstützte Nextcloud-Hauptversion: 35.
 - Autorotations-Einstellungen von Besuchern gelten für den aktuell geöffneten Tour-Viewer und verändern nicht die gespeicherten Tour-Daten.
@@ -254,13 +250,13 @@
 
 #### Version 0.4.64
 
-#### Neue Funktionen
+##### Neue Funktionen
 
 - **Öffentliche Startseiten:** Verbesserte Präsentation mehrerer virtueller 360°-Touren mit responsiven Kacheln und Mosaiklayouts.
 - **Tour-Präsentation:** Öffentliche Startseiten bieten individuell gestaltbare Übersichten mit Tour-Vorschaubildern, Titeln und Beschreibungen.
 - **Startseiten-Vorlagen:** Die vorhandenen Gestaltungsmöglichkeiten und Vorlagen lassen sich direkt im Startseiten-Editor verwenden.
 
-#### Verbesserungen
+##### Verbesserungen
 
 - **Vorschaubilder:** Festes Seitenverhältnis von 16:9 bei unterschiedlichen Browserfensterbreiten. Die Bilder werden proportional dargestellt und bei Bedarf passend zugeschnitten.
 - **Beschreibungstexte:** Einheitliche, kompakte Schriftgröße von 12 px auf öffentlichen Startseiten und Tour-Kacheln.
@@ -269,13 +265,13 @@
 - **Tour-Editor:** Besser lesbarer Dateiname des ausgewählten Startpanoramas im dunklen Nextcloud-Design.
 - **Oberfläche:** Bereinigung und Vereinheitlichung bestehender CSS-Regeln.
 
-#### Fehlerbehebungen
+##### Fehlerbehebungen
 
 - **Startpanorama:** Kontrastproblem beim Dateinamen einer ausgewählten Startpanorama-Kachel behoben.
 - **Öffentliche Startseiten:** Uneinheitliche Bildproportionen beim Ändern der Fensterbreite korrigiert.
 - **Mobile Tour-Übersicht:** Überflüssige Passwortanzeige unter den Tour-Kacheln entfernt, ohne die Freigabeberechtigungen zu verändern.
 
-#### Entwicklung der App – bisherige Meilensteine
+##### Entwicklung der App – bisherige Meilensteine
 
 - **Version 0.4.63:** Veröffentlichung des vorangegangenen, App-Store-kompatiblen Entwicklungsstands.
 - **Versionen 0.4.62.x:** Ausbau der öffentlichen Startseiten, der Vorlagenverwaltung und der responsiven Tourdarstellung.
@@ -759,78 +755,78 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 
 #### Version 0.4.33 – Testversion – 2026-11-19
 
-#### Verbessert
+##### Verbessert
 - Schnellere Panorama-Erkennung: Nextcloud-Bildwechsel werden zusätzlich unmittelbar über DOM-Änderungen erkannt, ohne auf den nächsten 450-ms-Prüflauf warten zu müssen.
 - Vorhandene periodische Erkennung bleibt als Fallback aktiv; Mehrfachprüfungen werden pro Animationsframe zusammengefasst.
 
-#### Unverändert
+##### Unverändert
 - Vollständiger Funktionsstand der 0.4.32: mobile Öffnungsgrafik, Gyroskop, Zoom, Wasserzeichen, Ordnerzuweisungen, Galerie, Ladeanimation, öffentliche Freigaben und Einstellungen.
 
 #### Version 0.4.32 – Testversion – 2026-11-19
 
-#### Verbessert
+##### Verbessert
 - Auf Smartphones werden die Steuerungshinweise in der ungeöffneten Panorama-Vorschau nicht mehr angezeigt.
 - Die 360°-Öffnungsgrafik ist mobil etwa 15 % größer (145 statt 126 Pixel maximale mobile Basisbreite; relative Breite entsprechend angepasst).
 - Die Grafik wird exakt mittig auf der aktiven Nextcloud-Bildfläche positioniert; nach Laden der Grafik wird ihre tatsächliche Höhe berücksichtigt.
 - Auf Smartphones bleibt die Grafik eine echte Öffnen-Schaltfläche, die bisherige Touch-Erkennung bleibt erhalten.
 
-#### Unverändert
+##### Unverändert
 - Desktop-Grafik und Bedienhinweise, Nextcloud-Navigationspfeile links/rechts, Gyroskop, Zoom, Wasserzeichen, Sicherheitsprüfungen und öffentliche Freigaben bleiben unverändert.
 - Interne Testversion. Beim nächsten öffentlichen Release werden sämtliche Änderungen seit 0.4.27 zusammengefasst.
 
 #### Version 0.4.31 – Testversion – 2026-11-19
 
-#### Verbessert
+##### Verbessert
 - Mobile Panorama-Vorschau: Das 360°-Öffnungssymbol sitzt nun ungefähr in der Bildmitte (8 Pixel darüber); die Steuerungshinweise stehen unmittelbar darunter.
 - Unsichtbares Abstandselement zwischen 360°-Grafik und Hinweisen entfernt. Beide bleiben gemeinsam ein einziges Touch-Ziel.
 - Position wird nach dem Laden der Öffnungsgrafik erneut anhand ihrer tatsächlichen Höhe berechnet.
 
-#### Unverändert
+##### Unverändert
 - Seitliche Nextcloud-Bildnavigation, Desktop-Positionierung, Gyroskop, Zoom, Wasserzeichen und Zugriffsprüfung bleiben unverändert.
 - Interne Testversion. Beim nächsten öffentlichen Release werden alle Änderungen seit 0.4.27 zusammengefasst.
 
 #### Version 0.4.30 – Testversion – 2026-11-19
 
-#### Behoben
+##### Behoben
 - Mobile Panorama-Vorschau: 360°-Grafik, Zwischenraum und Steuerungshinweise sind nun eine gemeinsame semantische Öffnen-Schaltfläche mit einheitlicher Touch-Fläche.
 - Zusätzlich werden Touch-Bestätigungen im Capture-Abschnitt abgefangen, bevor der Nextcloud Viewer sie als eigene Bildgeste konsumieren kann; Wischbewegungen bleiben unbeeinflusst.
 - Der Öffnungsbereich bleibt mittig und schmal. Die seitlichen Nextcloud-Pfeile zum vorherigen/nächsten Bild bleiben frei.
 
-#### Unverändert
+##### Unverändert
 - Desktop-Bedienung, Gyroskop, Zoom (mobiler Startwert 75°), Wasserzeichen, Freigaben und normale Nextcloud-Bildnavigation.
 - Interne Testversion; beim nächsten öffentlichen Release werden alle Änderungen seit 0.4.27 zusammengefasst.
 
 #### Version 0.4.29 – Testversion – 2026-11-19
 
-#### Behoben
+##### Behoben
 - Mobile Öffnungsfläche: 360°-Symbol und Steuerungshinweise sind eigenständige, anklickbare Elemente; ein schmaler mittiger Bereich zwischen ihnen öffnet das Panorama ebenfalls.
 - Die linke und rechte Nextcloud-Bildnavigation bleibt vollständig außerhalb der vergrößerten Touch-Ziele. Es wird weder das gesamte Vorschaubild noch ein breiter unsichtbarer Klickbereich überlagert.
 
-#### Unverändert
+##### Unverändert
 - Desktop-Bedienung, mobiler Start-Blickwinkel 75°, Gyroskop, Wasserzeichen, Freigaben und bestehende Nextcloud-Navigation.
 - Interne Testversion: Änderungen seit der letzten öffentlichen Version 0.4.27 werden beim nächsten öffentlichen Release zusammengefasst.
 
 #### Version 0.4.28 – Testversion – 2026-11-19
 
-#### Neu und verbessert
+##### Neu und verbessert
 - Auf kleinen Smartphones mit Touch-Bedienung öffnet ein Tipp auf das 360°-Symbol, die Steuerungshinweise oder den dazwischenliegenden Bereich das Panorama. Größe und Darstellung von Symbol und Hinweis bleiben unverändert; Desktop bleibt unverändert.
 - Mobiler Standard-Start-Blickwinkel von 90° auf 75° geändert. Bereits gespeicherte individuelle Zoomwerte bleiben bestehen; die Funktion „Standardwerte wiederherstellen“ setzt künftig 75°.
 - Die beiden Wasserzeichen-Punkte in der App-Store-Beschreibung zu einer zusammenhängenden Funktion zusammengefasst.
 
-#### Unverändert
+##### Unverändert
 - Gyroskop, Ladeanimation, Panorama-Navigation, Zoomdynamik, Wasserzeichen-Rechteprüfung und öffentliche Freigaben.
 
-#### Veröffentlichungshinweis
+##### Veröffentlichungshinweis
 - Dies ist eine interne Testversion. Für den nächsten offiziellen App-Store-Release werden alle Änderungen seit der letzten veröffentlichten Version 0.4.27 im Abschnitt des neuen öffentlichen Releases zusammengefasst.
 
 #### Version 0.4.27 – 2026-11-18
 
-#### Verbessert
+##### Verbessert
 - Admin-Bereich thematisch geordnet: Wasserzeichen-Einstellungen, Galerie, Upload und Ordnerhilfe bilden einen gemeinsamen Abschnitt; Zoom und Blickwinkel stehen anschließend separat.
 - Klar erkennbare Überschriften für die beiden Einstellungsgruppen.
 - CHANGELOG.md für den Nextcloud App Store in einem einheitlichen, kompatiblen Versionsformat gepflegt (## Versionsnummer).
 
-#### Unverändert
+##### Unverändert
 - Gyroskop- und Touchsteuerung, Zoom-Berechnung, Wasserzeichen, Ordnerregeln und öffentliche Freigaben unverändert.
 
 #### Version 0.4.26 – Testversion – 2026-11-18
@@ -898,12 +894,12 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 
 #### Version 0.4.18
 
-#### Security
+##### Security
 - Added share type and read permission checks for folder-specific watermark resolution.
 - Added frontend session authentication checks for password-protected public links.
 - Uses Nextcloud's share manager for share validity checks.
 
-#### Notes
+##### Notes
 - Release candidate tested on Nextcloud 35.0.3.
 - Manual tests covered Photos, Files, panorama controls, watermarks and public shares.
 
@@ -1042,64 +1038,64 @@ Die vollständige, chronologisch geordnete Versionshistorie ist weiterhin in der
 
 #### Version 0.4.0 – 2026-11-09
 
-#### Neu
+##### Neu
 - Integrierter 360°-WebGL-Betrachter ohne Abhängigkeit von `files_photospheres`.
 - Eigene Kugelprojektion für equirektanguläre JPEG-Panoramen mit Maus, Zoom und sanfter Pfeiltastensteuerung.
 - XMP-Fallback aus JPEG-Headern bei angemeldeten Benutzern ohne die vorherige WebDAV-Viewer-Erweiterung.
 - Bestehende Bedienoberfläche und öffentliche Freigaben übernommen.
 
-#### Hinweis
+##### Hinweis
 - Experimentelle Erstversion: Browserprüfung einschließlich großer und zugeschnittener Panoramen erforderlich.
 
 #### Version 0.3.20 – 2026-11-09
 
-#### Behoben
+##### Behoben
 - Einbindung der Erweiterung auf öffentlichen Datei- und Ordnerfreigabeseiten ergänzt.
 - Erkennung von öffentlichen JPEG-Dateiquellen über den vorhandenen Freigabezugriff ergänzt.
 
-#### Geändert
+##### Geändert
 - App-Beschreibung auf die dauerhaften Funktionen konzentriert; Versionshinweise in diese separate `CHANGELOG.md` ausgelagert.
 - Dateiaktionsschutz auf öffentliche Dateifreigaben erweitert, ohne die Original-App zu verändern.
 
 #### Version 0.3.19 – 2026-11-09
 
-#### Hinzugefügt
+##### Hinzugefügt
 - Unterstützung des normalen Bildbetrachters in der Nextcloud Dateien-App; 360°-Ansicht wird auf Wunsch gestartet.
 
-#### Geändert
+##### Geändert
 - Sanftes Beschleunigen und Abbremsen mit den Pfeiltasten verstärkt.
 
 #### Version 0.3.18 – 2026-11-08
 
-#### Hinzugefügt
+##### Hinzugefügt
 - Sanftes Beschleunigen, Abbremsen und weiche Richtungswechsel bei Pfeiltastensteuerung.
 
 #### Version 0.3.17 – 2026-11-08
 
-#### Geändert
+##### Geändert
 - Weiße Umrandung und dezenter Schlagschatten für die gesamte Steuerungshilfe.
 
 #### Version 0.3.16 – 2026-11-08
 
-#### Geändert
+##### Geändert
 - Pfeiltastensymbole hervorgehoben und Druckeffekt für Schließen-Button ergänzt.
 
 #### Version 0.3.15 – 2026-11-08
 
-#### Hinzugefügt
+##### Hinzugefügt
 - Sanfter Hover- und Druckeffekt für die Öffnen-Grafik.
 
 #### Version 0.3.14 – 2026-11-08
 
-#### Geändert
+##### Geändert
 - Öffnen-Grafik verkleinert und Steuerungshinweise auf zwei Zeilen verteilt.
 
 #### Version 0.3.13 – 2026-11-08
 
-#### Hinzugefügt
+##### Hinzugefügt
 - Eigenes grafisches 360°-Öffnen-Motiv und Steuerungshilfe.
 
 #### Version 0.3.12 – 2026-11-08
 
-#### Hinzugefügt
+##### Hinzugefügt
 - Unterstützung öffentlicher Nextcloud Fotos-Alben mit XMP-Erkennung aus freigegebenen JPEG-Dateien.
