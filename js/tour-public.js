@@ -3615,6 +3615,52 @@
 
   /* END PPI TOWN SIGN ZOOM V3.6 */
 
+
+  /* PPI SMOOTH HIGHLIGHT MOTION V5.1 */
+
+  function ppiSmoothAnchorShift(x,w){
+
+    const reference=Math.min(80,w*.15);
+
+    if(!Number.isFinite(x) ||
+       !Number.isFinite(w) ||
+       reference<=0){
+
+      return 0;
+    }
+
+    // Preserve the established movement around
+    // the center of the panorama.
+
+    const raw=(x-w/2)*.45;
+
+    const magnitude=Math.abs(raw);
+
+    const knee=reference*.75;
+
+    if(magnitude<=knee){
+
+      return raw;
+    }
+
+    // Gradually reduce relative movement speed.
+    // Unlike a hard clamp, the slope never reaches 0.
+
+    const extra=magnitude-knee;
+
+    const softness=reference*.5;
+
+    const compressed=
+      knee+
+      extra*.35+
+      softness*.65*
+        (1-Math.exp(-extra/softness));
+
+    return Math.sign(raw)*compressed;
+  }
+
+  /* END PPI SMOOTH HIGHLIGHT MOTION V5.1 */
+
   function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false,townFov=NaN,townLimits=null){
     const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
     const left=8,right=Math.max(left,w-8);
@@ -3631,10 +3677,8 @@
     // Anker rechts: Tafel weiter rechts.
     // Anker mittig: Tafel mittig.
     // Anker links: Tafel weiter links.
-    const maxShift=Math.min(80,w*.15);
-
     const shift=townSign
-      ? clamp((x-w/2)*.45,-maxShift,maxShift)
+      ? ppiSmoothAnchorShift(x,w)
       : 0;
 
     /* PPI FREE LABEL MOTION V4.4 */
@@ -3690,9 +3734,9 @@
       !Number.isFinite(state.fadeSince);
 
     // Einblenden 13 Grad.
-    // Ausblenden 15 Grad.
+    // Ausblenden 14 Grad (V5.1).
 
-    const limit=(active?15:13)*Math.PI/180;
+    const limit=(active?14:13)*Math.PI/180;
 
     let inside=true;
 
