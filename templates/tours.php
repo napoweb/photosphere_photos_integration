@@ -9247,4 +9247,96 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI HIGHLIGHT MANAGEMENT LAYOUT V2 */
 
+
+/* PPI HIGHLIGHT THUMBNAILS V1 */
+
+#ppi-tours-app .ppi-highlight-thumbnail-summary {
+
+  display:inline-flex;
+  align-items:center;
+  flex-wrap:wrap;
+  gap:9px;
+
+  width:calc(100% - 16px);
+  min-width:0;
+
+  vertical-align:middle;
+}
+
+#ppi-tours-app .ppi-highlight-thumbnail {
+
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+
+  box-sizing:border-box;
+
+  flex:0 0 96px;
+
+  width:96px;
+  height:54px;
+
+  border-radius:6px;
+  overflow:hidden;
+
+  background:var(--color-background-dark);
+  color:var(--color-text-maxcontrast);
+
+  font-size:18px;
+
+  box-shadow:inset 0 0 5px rgba(0,0,0,.12);
+}
+
+#ppi-tours-app .ppi-highlight-thumbnail canvas {
+
+  display:block;
+
+  width:100%;
+  height:100%;
+
+  pointer-events:none;
+}
+
+#ppi-tours-app .ppi-highlight-thumbnail-text {
+
+  display:block;
+
+  flex:1 1 90px;
+
+  min-width:0;
+  overflow-wrap:anywhere;
+}
+
+#ppi-tours-app .ppi-highlight-thumbnail-text
+.ppi-highlight-action-name {
+
+  display:block;
+}
+
+#ppi-tours-app .ppi-highlight-thumbnail-text
+.ppi-highlight-action-description {
+
+  white-space:normal;
+}
+
+@media(max-width:700px){
+
+  #ppi-tours-app .ppi-highlight-action-row summary {
+
+    padding-inline-end:0;
+  }
+
+  #ppi-tours-app .ppi-highlight-action-row
+  .ppi-highlight-quick-actions {
+
+    position:static;
+
+    justify-content:flex-end;
+
+    margin-top:5px;
+  }
+}
+
+/* END PPI HIGHLIGHT THUMBNAILS V1 */
+
 </style>

@@ -2808,6 +2808,470 @@
 
   /* END PPI HIGHLIGHT MANAGEMENT LAYOUT V2 */
 
+
+  /* PPI HIGHLIGHT THUMBNAILS V1 */
+
+  const ppiHtWidth=160;
+  const ppiHtHeight=90;
+  const ppiHtSources=new Map();
+  const ppiHtMaxSources=2;
+
+  let ppiHtObserver=null;
+  let ppiHtQueue=Promise.resolve();
+
+  function ppiHtValid(view){
+
+    return view &&
+      Number.isFinite(view.yaw) &&
+      Number.isFinite(view.pitch) &&
+      Number.isFinite(view.fov) &&
+      Math.abs(view.yaw)<=Math.PI &&
+      Math.abs(view.pitch)<=1.54 &&
+      view.fov>0 &&
+      view.fov<180;
+  }
+
+  function ppiHtProject(source,view,width,height){
+
+    const result=new Uint8ClampedArray(
+      width*height*4
+    );
+
+    const sw=source.width;
+    const sh=source.height;
+    const pixels=source.data;
+
+    const sy=Math.sin(view.yaw);
+    const cy=Math.cos(view.yaw);
+    const sp=Math.sin(view.pitch);
+    const cp=Math.cos(view.pitch);
+
+    const scale=Math.tan(
+      view.fov*Math.PI/360
+    );
+
+    const aspect=width/height;
+
+    for(let y=0;y<height;y++){
+
+      const dy=(
+        1-2*(y+.5)/height
+      )*scale/aspect;
+
+      for(let x=0;x<width;x++){
+
+        const dx=(
+          2*(x+.5)/width-1
+        )*scale;
+
+        // Same camera basis as tour-sphere.js.
+
+        const rx=sy*cp+cy*dx-sy*sp*dy;
+        const ry=sp+cp*dy;
+        const rz=-cy*cp+sy*dx+cy*sp*dy;
+
+        const length=Math.hypot(rx,ry,rz);
+
+        const longitude=Math.atan2(
+          rx,-rz
+        );
+
+        const latitude=Math.asin(
+          Math.max(-1,Math.min(1,ry/length))
+        );
+
+        let u=longitude/(2*Math.PI)+.5;
+
+        u-=Math.floor(u);
+
+        const v=.5-latitude/Math.PI;
+
+        // Pixel-centred bilinear interpolation.
+        // Wrap horizontally across the panorama seam.
+
+        const sx=u*sw-.5;
+
+        const yy=Math.max(
+          0,Math.min(sh-1,v*sh-.5)
+        );
+
+        const ix=Math.floor(sx);
+        const iy=Math.floor(yy);
+
+        const ax=sx-ix;
+        const ay=yy-iy;
+
+        const x0=(ix%sw+sw)%sw;
+        const x1=(x0+1)%sw;
+
+        const y0=iy;
+        const y1=Math.min(sh-1,iy+1);
+
+        const a=(y0*sw+x0)*4;
+        const b=(y0*sw+x1)*4;
+        const c=(y1*sw+x0)*4;
+        const d=(y1*sw+x1)*4;
+
+        const out=(y*width+x)*4;
+
+        for(let channel=0;channel<3;channel++){
+
+          const top=
+            pixels[a+channel]*(1-ax)+
+            pixels[b+channel]*ax;
+
+          const bottom=
+            pixels[c+channel]*(1-ax)+
+            pixels[d+channel]*ax;
+
+          result[out+channel]=
+            top*(1-ay)+bottom*ay;
+        }
+
+        result[out+3]=255;
+      }
+    }
+
+    return result;
+  }
+
+  async function ppiHtLoadSource(id){
+
+    const response=await fetch(
+      previewUrl(id,1024,512),
+      {
+        credentials:'same-origin',
+        cache:'no-cache',
+        redirect:'error'
+      }
+    );
+
+    if(!response.ok){
+      throw new Error(
+        'Panoramavorschau nicht verfügbar'
+      );
+    }
+
+    const blob=await response.blob();
+
+    if(!/^image\/(?:jpeg|png|webp)$/i.test(blob.type)){
+      throw new Error(
+        'Ungültiges Vorschauformat'
+      );
+    }
+
+    if(blob.size>8*1024*1024){
+      throw new Error(
+        'Panoramavorschau zu groß'
+      );
+    }
+
+    let image=null;
+    let objectUrl=null;
+
+    try{
+
+      if(typeof createImageBitmap==='function'){
+
+        try{
+          image=await createImageBitmap(blob);
+        }catch(_){}
+      }
+
+      if(!image){
+
+        objectUrl=URL.createObjectURL(blob);
+
+        image=await new Promise((resolve,reject)=>{
+
+          const img=new Image();
+
+          img.onload=()=>resolve(img);
+          img.onerror=reject;
+
+          img.src=objectUrl;
+        });
+      }
+
+      const iw=image.width;
+      const ih=image.height;
+
+      // A cropped or non-spherical preview is not
+      // suitable for reconstructing the camera view.
+
+      if(!iw || !ih ||
+         Math.abs(iw/ih-2)>.015 ||
+         iw>2048 || ih>1024){
+
+        throw new Error(
+          'Keine geeignete 2:1-Panoramavorschau'
+        );
+      }
+
+      const canvas=document.createElement('canvas');
+
+      canvas.width=iw;
+      canvas.height=ih;
+
+      const ctx=canvas.getContext('2d',{
+        willReadFrequently:true
+      });
+
+      if(!ctx){
+        throw new Error(
+          'Canvas nicht verfügbar'
+        );
+      }
+
+      ctx.drawImage(image,0,0);
+
+      const data=ctx.getImageData(0,0,iw,ih);
+
+      canvas.width=0;
+      canvas.height=0;
+
+      return data;
+
+    }finally{
+
+      image?.close?.();
+
+      if(objectUrl){
+        URL.revokeObjectURL(objectUrl);
+      }
+    }
+  }
+
+  function ppiHtSource(image){
+
+    const id=Number(image.id);
+
+    if(!Number.isSafeInteger(id) || id<=0){
+      return Promise.reject(
+        new Error('Ungültige Bild-ID')
+      );
+    }
+
+    const key=JSON.stringify([
+      id,
+      image.etag||'',
+      image.mtime||'',
+      image.name||''
+    ]);
+
+    let entry=ppiHtSources.get(key);
+
+    if(entry &&
+       Date.now()-entry.created<60000){
+
+      ppiHtSources.delete(key);
+      ppiHtSources.set(key,entry);
+
+      return entry.promise;
+    }
+
+    ppiHtSources.delete(key);
+
+    entry={
+      created:Date.now(),
+      promise:null
+    };
+
+    entry.promise=ppiHtLoadSource(id).then(
+      data=>({
+        data,
+        thumbnails:new Map()
+      })
+    );
+
+    ppiHtSources.set(key,entry);
+
+    while(ppiHtSources.size>ppiHtMaxSources){
+
+      const oldest=
+        ppiHtSources.keys().next().value;
+
+      ppiHtSources.delete(oldest);
+    }
+
+    return entry.promise;
+  }
+
+  async function ppiHtRender(element,image,view){
+
+    if(!element.isConnected)return;
+
+    try{
+
+      const source=await ppiHtSource(image);
+
+      if(!element.isConnected)return;
+
+      const key=JSON.stringify([
+        view.yaw,
+        view.pitch,
+        view.fov
+      ]);
+
+      let pixels=source.thumbnails.get(key);
+
+      if(!pixels){
+
+        pixels=ppiHtProject(
+          source.data,
+          view,
+          ppiHtWidth,
+          ppiHtHeight
+        );
+
+        if(source.thumbnails.size>=40){
+
+          source.thumbnails.delete(
+            source.thumbnails.keys().next().value
+          );
+        }
+
+        source.thumbnails.set(key,pixels);
+      }
+
+      const canvas=document.createElement('canvas');
+
+      canvas.width=ppiHtWidth;
+      canvas.height=ppiHtHeight;
+
+      canvas.setAttribute('aria-hidden','true');
+
+      const ctx=canvas.getContext('2d');
+
+      if(!ctx)throw new Error('Canvas fehlt');
+
+      ctx.putImageData(
+        new ImageData(
+          pixels,ppiHtWidth,ppiHtHeight
+        ),
+        0,0
+      );
+
+      if(!element.isConnected)return;
+
+      element.replaceChildren(canvas);
+
+      element.dataset.state='ready';
+
+      element.title='Gespeicherte Highlight-Ansicht';
+
+    }catch(error){
+
+      if(!element.isConnected)return;
+
+      element.dataset.state='error';
+
+      element.textContent='☆';
+
+      element.title=
+        'Highlight-Vorschau nicht verfügbar';
+    }
+  }
+
+  function ppiHtSchedule(element){
+
+    const task=element.ppiHtTask;
+
+    if(!task)return;
+
+    delete element.ppiHtTask;
+
+    ppiHtQueue=ppiHtQueue.catch(()=>{}).then(
+      ()=>new Promise(resolve=>{
+
+        const run=()=>{
+          ppiHtRender(
+            element,task.image,task.view
+          ).finally(resolve);
+        };
+
+        if(typeof requestIdleCallback==='function'){
+          requestIdleCallback(run,{timeout:250});
+        }else{
+          setTimeout(run,0);
+        }
+      })
+    );
+  }
+
+  function ppiHtResetObserver(){
+
+    ppiHtObserver?.disconnect();
+
+    ppiHtObserver=null;
+
+    if(typeof IntersectionObserver==='function'){
+
+      ppiHtObserver=new IntersectionObserver(
+        entries=>{
+
+          for(const entry of entries){
+
+            if(!entry.isIntersecting)continue;
+
+            ppiHtObserver?.unobserve(
+              entry.target
+            );
+
+            ppiHtSchedule(entry.target);
+          }
+        },
+        {rootMargin:'80px'}
+      );
+    }
+  }
+
+  function ppiHtCreate(image,view){
+
+    const element=document.createElement('span');
+
+    element.className='ppi-highlight-thumbnail';
+
+    element.dataset.state='loading';
+
+    element.setAttribute('aria-hidden','true');
+
+    element.textContent='…';
+
+    if(!ppiHtValid(view)){
+
+      element.dataset.state='error';
+      element.textContent='☆';
+
+      return element;
+    }
+
+    // Snapshot the saved values, not the live camera.
+
+    element.ppiHtTask={
+      image,
+      view:{
+        yaw:view.yaw,
+        pitch:view.pitch,
+        fov:view.fov
+      }
+    };
+
+    if(ppiHtObserver){
+
+      ppiHtObserver.observe(element);
+
+    }else{
+
+      // Fallback for older browsers.
+      ppiHtSchedule(element);
+    }
+
+    return element;
+  }
+
+  /* END PPI HIGHLIGHT THUMBNAILS V1 */
+
   function ppiRenderHighlightInformation(){
 
     const host=byId('ppi-step-highlights');
@@ -2876,6 +3340,8 @@
 
       return;
     }
+
+    ppiHtResetObserver();
 
     const previousScroll=sidebar.scrollTop;
     sidebar.replaceChildren();
@@ -3155,7 +3621,24 @@
 
         status.className='ppi-highlight-action-description';
 
-        summary.append(name,status);
+        const summaryBody=document.createElement('span');
+
+        summaryBody.className=
+          'ppi-highlight-thumbnail-summary';
+
+        const summaryText=document.createElement('span');
+
+        summaryText.className=
+          'ppi-highlight-thumbnail-text';
+
+        summaryText.append(name,status);
+
+        summaryBody.append(
+          ppiHtCreate(image,initial),
+          summaryText
+        );
+
+        summary.append(summaryBody);
         details.append(summary);
 
         // Actions are siblings of details, not children
