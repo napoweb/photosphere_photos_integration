@@ -6939,14 +6939,14 @@ label > input[type="checkbox"] {
 
 
 
-/* PPI HIGHLIGHT VISIBILITY V3.2 */
+/* PPI HIGHLIGHT VISIBILITY V3.3 */
 
 #ppi-tours-app .ppi-highlight-option {
     display:inline-flex!important;
     align-items:center;
     justify-content:center;
     flex:0 0 auto;
-    gap:2px;
+    gap:4px;
     width:auto!important;
     margin:0!important;
     padding:0!important;
@@ -6954,8 +6954,15 @@ label > input[type="checkbox"] {
     color:var(--color-text-maxcontrast);
 }
 
+#ppi-tours-app .ppi-highlight-option
++ .ppi-highlight-option {
+    margin-inline-start:4px!important;
+}
+
 #ppi-tours-app .ppi-highlight-option svg {
     display:block;
+    width:16px;
+    height:16px;
     flex-shrink:0;
     pointer-events:none;
 }
@@ -6967,7 +6974,7 @@ label > input[type="checkbox"] {
 }
 
 #ppi-tours-app .ppi-highlight-action-row summary {
-    padding-inline-end:140px;
+    padding-inline-end:150px;
 }
 
 #ppi-tours-app .ppi-highlight-action-description {
@@ -6978,10 +6985,10 @@ label > input[type="checkbox"] {
 
 @media(pointer:coarse) {
     #ppi-tours-app .ppi-highlight-action-row summary {
-        padding-inline-end:154px;
+        padding-inline-end:164px;
     }
 }
 
-/* END PPI HIGHLIGHT VISIBILITY V3.2 */
+/* END PPI HIGHLIGHT VISIBILITY V3.3 */
 
 </style>
