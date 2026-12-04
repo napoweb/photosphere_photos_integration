@@ -744,7 +744,10 @@
           <div class="ppi-design-mini-image" id="ppi-highlight-design-preview" data-highlight-style="glass" aria-hidden="true">
             <div class="ppi-highlight-design-sample">
               <span class="ppi-sign-face">
-                <span class="ppi-highlight-design-symbol">ⓘ</span><span>Highlight</span><span class="ppi-highlight-design-arrow">⌃</span>
+                <span class="ppi-highlight-design-symbol">ⓘ</span><span class="ppi-town-sign-preview-title">Highlight</span>
+                <span class="ppi-town-sign-preview-excerpt">
+                  Individuelle Informationen zum Highlight
+                </span><span class="ppi-highlight-design-arrow">⌃</span>
               </span>
             </div>
           </div>
@@ -7342,5 +7345,80 @@ label > input[type="checkbox"] {
 }
 
 /* END PPI REALISTIC TOWN SIGN V4.6 */
+
+
+
+/* PPI COMPACT TOWN SIGN V4.7 */
+
+#ppi-tours-app .ppi-town-sign-preview-excerpt {
+    display:none;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample {
+
+    width:90px;
+    height:60px;
+    min-height:0;
+    aspect-ratio:3/2;
+
+    border-radius:6px;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-sign-face {
+
+    inset:3px;
+
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,55fr) minmax(0,45fr);
+
+    justify-items:center;
+    align-items:center;
+    gap:0;
+
+    padding:5px 4px;
+
+    border-radius:3.5px;
+
+    box-shadow:
+        inset 0 0 0 1.6px #ffbf00,
+        inset 0 0 0 2.9px #181818;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-town-sign-preview-title {
+
+    grid-row:1;
+    font-size:10px;
+    font-weight:700;
+    line-height:1.1;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-town-sign-preview-excerpt {
+
+    grid-row:2;
+
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+
+    font-size:4.5px;
+    font-weight:500;
+    line-height:1.15;
+
+    white-space:normal;
+    text-align:center;
+    overflow:hidden;
+    max-height:2.3em;
+}
+
+/* END PPI COMPACT TOWN SIGN V4.7 */
 
 </style>

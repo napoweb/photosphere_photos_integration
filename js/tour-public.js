@@ -3564,6 +3564,26 @@
 
     n.description.textContent=description;
 
+    /* PPI COMPACT TOWN SIGN V4.7 */
+
+    if(display.highlightStyle==='town-sign'){
+
+      const excerpt=n.label.querySelector(
+        '.ppi-town-sign-excerpt'
+      );
+
+      if(excerpt){
+
+        const chars=Array.from(
+          description.replace(/\s+/g,' ').trim()
+        );
+
+        excerpt.textContent=
+          chars.slice(0,90).join('')+
+          (chars.length>90?'…':'');
+      }
+    }
+
     n.label.disabled=!description;
 
     layer.dataset.hasDescription=
@@ -3808,6 +3828,9 @@
     if(display.highlightStyle!=='town-sign')return;
 
     const name=state.n.name;
+    const face=name.closest('.ppi-sign-face');
+
+    if(!face)return;
 
     const key=[
       view.width,
@@ -3820,34 +3843,40 @@
     const previousDisplay=name.style.display;
     const previousMaxHeight=name.style.maxHeight;
 
-    // Temporarily measure unrestricted text.
-
     name.style.removeProperty('font-size');
     name.style.display='block';
     name.style.maxHeight='none';
 
     try{
 
-      const maxSize=Math.min(
-        15,
-        Math.round(
-          parseFloat(getComputedStyle(name).fontSize)
-        )||15
-      );
+      const style=getComputedStyle(face);
 
-      if(name.clientWidth<=0)return;
+      const maxSize=
+        parseFloat(style.fontSize)||10;
 
-      for(let size=maxSize;size>=9;size--){
+      const availableHeight=(
+        face.clientHeight-
+        (parseFloat(style.paddingTop)||0)-
+        (parseFloat(style.paddingBottom)||0)
+      )*.55;
+
+      if(name.clientWidth<=0 ||
+         availableHeight<=0)return;
+
+      for(let size=maxSize;size>=5.5;size-=.5){
 
         name.style.fontSize=size+'px';
 
-        const lineHeight=size*1.15;
+        const allowed=Math.min(
+          availableHeight,
+          size*2.2
+        );
 
-        const fits=
-          name.scrollHeight<=Math.ceil(lineHeight*2)+1 &&
-          name.scrollWidth<=name.clientWidth+1;
+        if(name.scrollHeight<=Math.ceil(allowed)+1 &&
+           name.scrollWidth<=name.clientWidth+1){
 
-        if(fits)break;
+          break;
+        }
       }
 
       state.townSignTextKey=key;

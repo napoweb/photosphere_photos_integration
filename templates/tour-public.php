@@ -65,6 +65,8 @@
         <span class="ppi-sign-face">
           <span class="ppi-anchor-info-icon" aria-hidden="true">ⓘ</span>
           <span class="ppi-anchor-name"></span>
+          <span class="ppi-town-sign-excerpt"
+                aria-hidden="true"></span>
           <span class="ppi-anchor-arrow" aria-hidden="true">⌃</span>
         </span>
       </button>
@@ -2916,5 +2918,172 @@
 }
 
 /* END PPI REALISTIC TOWN SIGN V4.6 */
+
+
+
+/* PPI COMPACT TOWN SIGN V4.7 */
+
+#ppi-public-tour .ppi-town-sign-excerpt {
+    display:none;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label {
+
+    width:90px!important;
+    height:60px!important;
+    min-width:0!important;
+    min-height:0!important;
+    aspect-ratio:3/2;
+
+    border-width:2px!important;
+    border-radius:6px!important;
+}
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label .ppi-sign-face {
+
+    inset:3px;
+
+    display:grid;
+    grid-template-columns:minmax(0,1fr);
+    grid-template-rows:minmax(0,55fr) minmax(0,45fr);
+
+    align-items:center;
+    justify-items:center;
+    gap:0;
+
+    padding:5px 4px;
+
+    border-radius:3.5px;
+
+    box-shadow:
+        inset 0 0 0 1.6px #ffbf00,
+        inset 0 0 0 2.9px #181818;
+
+    font-size:10px;
+    line-height:1.1;
+}
+
+/* Large title in the upper part of the sign. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-name {
+
+    grid-column:1;
+    grid-row:1;
+
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+
+    width:100%;
+    min-width:0;
+    min-height:0;
+    max-height:2.2em;
+
+    font-size:inherit;
+    font-weight:700;
+    line-height:1.1;
+
+    text-align:center;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    overflow:hidden;
+}
+
+/* Small excerpt in the lower part.
+   The complete description remains in the card. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-town-sign-excerpt {
+
+    grid-column:1;
+    grid-row:2;
+
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+
+    width:100%;
+    min-width:0;
+    min-height:0;
+    max-height:2.3em;
+
+    font-size:4.5px;
+    font-weight:500;
+    line-height:1.15;
+    letter-spacing:0;
+
+    text-align:center;
+    white-space:normal;
+    overflow-wrap:anywhere;
+    overflow:hidden;
+}
+
+/* Scale the existing mounting brackets. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label::before,
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label::after {
+
+    height:3px;
+
+    background:
+        linear-gradient(
+            90deg,#788682,#d9e0dc,#929f9b
+        ) 23% 0 / 2px 100% no-repeat,
+
+        linear-gradient(
+            90deg,#788682,#d9e0dc,#929f9b
+        ) 77% 0 / 2px 100% no-repeat;
+}
+
+/* Mobile: same aspect ratio, 80 percent size. */
+
+@media(max-width:620px), (pointer:coarse) {
+
+    #ppi-public-tour[data-highlight-style="town-sign"]
+    :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+    .ppi-anchor-label {
+
+        width:72px!important;
+        height:48px!important;
+
+        border-radius:5px!important;
+    }
+
+    #ppi-public-tour[data-highlight-style="town-sign"]
+    :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+    .ppi-anchor-label .ppi-sign-face {
+
+        inset:2px;
+        padding:4px 3px;
+
+        font-size:8px;
+        border-radius:3px;
+
+        box-shadow:
+            inset 0 0 0 1.3px #ffbf00,
+            inset 0 0 0 2.3px #181818;
+    }
+
+    #ppi-public-tour[data-highlight-style="town-sign"]
+    :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+    .ppi-town-sign-excerpt {
+
+        font-size:3.6px;
+    }
+}
+
+/* END PPI COMPACT TOWN SIGN V4.7 */
 
 </style>
