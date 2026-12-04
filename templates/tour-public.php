@@ -81,6 +81,47 @@
     </template>
     <!-- END PPI ANCHORED HIGHLIGHT V2 -->
 
+    <!-- PPI CINEMATIC INFO V1 -->
+    <section id="ppi-cinematic-info"
+             data-visible="false"
+             data-immediate="true"
+             aria-hidden="true"
+             aria-labelledby="ppi-cinematic-info-title"
+             inert>
+
+      <div class="ppi-cinematic-info-content">
+
+        <div aria-live="polite" aria-atomic="true">
+
+          <h2 id="ppi-cinematic-info-title"></h2>
+
+          <div id="ppi-cinematic-info-text"
+               tabindex="0"></div>
+
+        </div>
+
+        <div class="ppi-cinematic-info-controls">
+
+          <span class="ppi-cinematic-info-track"
+                aria-hidden="true">
+
+            <span id="ppi-cinematic-info-progress"></span>
+
+          </span>
+
+          <button type="button"
+                  id="ppi-cinematic-info-pause"
+                  aria-label="Lesezeit anhalten"
+                  aria-pressed="false"
+                  title="Lesezeit anhalten">Ⅱ</button>
+
+        </div>
+      </div>
+    </section>
+    <!-- END PPI CINEMATIC INFO V1 -->
+
+
+
     <div class="ppi-public-overlay ppi-public-top" id="ppi-public-topbar">
       <div class="ppi-public-tourname"><span class="ppi-tour-icon" aria-hidden="true">◎</span><span id="ppi-public-title">360°-Tour</span></div>
       <div class="ppi-public-toolbar">
@@ -3185,5 +3226,187 @@
 }
 
 /* END PPI COMPACT AUTOROTATION MENU V1 */
+
+
+/* PPI CINEMATIC INFO V1 */
+
+#ppi-public-tour #ppi-cinematic-info {
+    position:absolute;
+    inset-inline:0;
+    bottom:0;
+    z-index:4;
+    box-sizing:border-box;
+
+    padding:
+        45px
+        max(20px,env(safe-area-inset-right))
+        max(var(--ppi-read-bottom,16px),env(safe-area-inset-bottom))
+        max(20px,env(safe-area-inset-left));
+
+    background:linear-gradient(
+        to bottom,
+        rgba(0,0,0,0),
+        rgba(0,0,0,.50) 35%,
+        rgba(0,0,0,.65) 75%,
+        rgba(0,0,0,.65)
+    );
+
+    color:#fff;
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none;
+
+    transition:
+        opacity 500ms cubic-bezier(.33,0,.67,1),
+        visibility 0s linear 500ms;
+}
+
+#ppi-public-tour #ppi-cinematic-info[data-visible="true"] {
+    opacity:1;
+    visibility:visible;
+
+    transition:
+        opacity 750ms cubic-bezier(.33,0,.67,1),
+        visibility 0s;
+}
+
+#ppi-public-tour #ppi-cinematic-info[data-immediate="true"] {
+    opacity:0!important;
+    visibility:hidden!important;
+    transition:none!important;
+}
+
+#ppi-public-tour .ppi-cinematic-info-content {
+    max-width:760px;
+    margin-inline:auto;
+    text-align:center;
+    text-shadow:0 2px 6px rgba(0,0,0,.9);
+}
+
+#ppi-public-tour #ppi-cinematic-info-title {
+    margin:0 0 8px!important;
+
+    font:600 clamp(17px,2vw,24px)/1.3
+        system-ui,sans-serif!important;
+
+    color:#fff!important;
+    overflow-wrap:anywhere;
+}
+
+#ppi-public-tour #ppi-cinematic-info-text {
+    font:400 clamp(14px,1.3vw,18px)/1.5
+        system-ui,sans-serif;
+
+    color:#fff;
+    white-space:pre-wrap;
+    overflow-wrap:anywhere;
+
+    max-height:min(
+        36vh,
+        var(--ppi-read-available,36vh)
+    );
+
+    overflow-y:auto;
+    overscroll-behavior:contain;
+    scrollbar-width:thin;
+    pointer-events:none;
+}
+
+#ppi-public-tour
+#ppi-cinematic-info[data-visible="true"]
+#ppi-cinematic-info-text {
+    pointer-events:auto;
+}
+
+#ppi-public-tour .ppi-cinematic-info-controls {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+    gap:10px;
+    margin-top:5px;
+}
+
+#ppi-public-tour .ppi-cinematic-info-track {
+    display:block;
+    width:110px;
+    height:2px;
+    overflow:hidden;
+    border-radius:2px;
+    background:rgba(255,255,255,.25);
+}
+
+#ppi-public-tour #ppi-cinematic-info-progress {
+    display:block;
+    width:100%;
+    height:100%;
+    background:rgba(255,255,255,.85);
+    transform-origin:left center;
+}
+
+#ppi-public-tour #ppi-cinematic-info-pause {
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    width:28px!important;
+    height:28px!important;
+    min-width:0!important;
+    min-height:0!important;
+
+    margin:0!important;
+    padding:0!important;
+
+    border:0!important;
+    border-radius:5px;
+    box-shadow:none!important;
+    background:transparent!important;
+    color:#fff!important;
+
+    font-size:13px;
+    opacity:.8;
+    pointer-events:none;
+}
+
+#ppi-public-tour
+#ppi-cinematic-info[data-visible="true"]
+#ppi-cinematic-info-pause {
+    pointer-events:auto;
+}
+
+#ppi-public-tour #ppi-cinematic-info-pause:hover {
+    background:rgba(255,255,255,.15)!important;
+    opacity:1;
+}
+
+#ppi-public-tour[data-ppi-reading="true"]
+#ppi-public-highlight-info {
+    bottom:calc(100% + var(--ppi-read-lift,0px));
+}
+
+@media(max-width:600px){
+    #ppi-public-tour #ppi-cinematic-info {
+        padding-top:32px;
+        padding-inline:16px;
+    }
+
+    #ppi-public-tour #ppi-cinematic-info-title {
+        margin-bottom:5px!important;
+    }
+}
+
+@media(pointer:coarse){
+    #ppi-public-tour #ppi-cinematic-info-pause {
+        width:44px!important;
+        height:44px!important;
+    }
+}
+
+@media(prefers-reduced-motion:reduce){
+    #ppi-public-tour #ppi-cinematic-info {
+        transition:none!important;
+    }
+}
+
+/* END PPI CINEMATIC INFO V1 */
 
 </style>

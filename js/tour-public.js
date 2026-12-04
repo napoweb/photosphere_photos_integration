@@ -440,6 +440,338 @@
     return best;
   }
 
+
+  /* PPI CINEMATIC INFO V1 */
+
+  let ppiReadState=null;
+  let ppiReadFrameId=0;
+  let ppiReadFactor=1;
+  let ppiReadLastCheck=-Infinity;
+  let ppiReadNextTime=0;
+  let ppiReadFailedToken=null;
+
+  const ppiReadSeen=new Set();
+
+  function ppiReadDuration(text){
+    return 1000*Math.max(
+      6,Math.ceil(Array.from(text).length/15)+2
+    );
+  }
+
+  function ppiReadMotionDt(dt){
+
+    const target=ppiReadState?.paused
+      ? 0
+      : ppiReadState ? .25 : 1;
+
+    ppiReadFactor+=(target-ppiReadFactor)*
+      (1-Math.exp(-dt/.7));
+
+    if(Math.abs(ppiReadFactor-target)<.0001){
+      ppiReadFactor=target;
+    }
+
+    return dt*ppiReadFactor;
+  }
+
+  function ppiReadPosition(){
+
+    const panel=byId('ppi-cinematic-info');
+
+    if(!panel || !ppiReadState)return;
+
+    const area=viewer.getBoundingClientRect();
+
+    const navVisible=
+      !nav.hidden &&
+      nav.offsetHeight>0 &&
+      getComputedStyle(nav).visibility!=='hidden';
+
+    const bottom=navVisible
+      ? Math.max(
+          16,
+          area.bottom-nav.getBoundingClientRect().top+8
+        )
+      : 16;
+
+    panel.style.setProperty(
+      '--ppi-read-bottom',bottom+'px'
+    );
+
+    panel.style.setProperty(
+      '--ppi-read-available',
+      Math.max(100,area.height-bottom-70)+'px'
+    );
+
+    const bottomBar=byId('ppi-public-bottom');
+
+    root.style.setProperty(
+      '--ppi-read-lift',
+      Math.max(
+        0,panel.offsetHeight-
+        (bottomBar?.offsetHeight||0)+8
+      )+'px'
+    );
+  }
+
+  function ppiReadHide(immediate=false){
+
+    cancelAnimationFrame(ppiReadFrameId);
+
+    ppiReadFrameId=0;
+    ppiReadState=null;
+
+    const panel=byId('ppi-cinematic-info');
+
+    if(!panel)return;
+
+    if(panel.contains(document.activeElement)){
+      surface.focus({preventScroll:true});
+    }
+
+    panel.dataset.immediate=String(immediate);
+    panel.dataset.visible='false';
+
+    panel.inert=true;
+    panel.setAttribute('aria-hidden','true');
+
+    root.dataset.ppiReading='false';
+    root.style.removeProperty('--ppi-read-lift');
+
+    ppiReadNextTime=performance.now()+800;
+  }
+
+  function ppiReadReset(){
+
+    ppiReadHide(true);
+
+    ppiReadSeen.clear();
+
+    ppiReadFactor=1;
+    ppiReadLastCheck=-Infinity;
+    ppiReadNextTime=0;
+    ppiReadFailedToken=null;
+  }
+
+  function ppiReadSchedule(){
+
+    if(ppiReadState &&
+       !ppiReadFrameId &&
+       !document.hidden){
+
+      ppiReadFrameId=
+        requestAnimationFrame(ppiReadTick);
+    }
+  }
+
+  function ppiReadTick(time){
+
+    ppiReadFrameId=0;
+
+    const state=ppiReadState;
+
+    if(!state)return;
+
+    if(state.token!==loaderToken ||
+       display.showHighlights===false ||
+       !autoReady ||
+       viewer.hidden ||
+       surface.hidden){
+
+      ppiReadHide(true);
+      return;
+    }
+
+    if(document.hidden){
+      state.previous=null;
+      return;
+    }
+
+    const dt=state.previous===null
+      ? 0
+      : Math.min(
+          250,Math.max(0,time-state.previous)
+        );
+
+    state.previous=time;
+
+    if(!state.paused){
+
+      if(state.fadeRemaining>0){
+
+        state.fadeRemaining=Math.max(
+          0,state.fadeRemaining-dt
+        );
+
+      }else{
+
+        state.remaining=Math.max(
+          0,state.remaining-dt
+        );
+      }
+    }
+
+    byId('ppi-cinematic-info-progress')
+      .style.transform=
+        `scaleX(${state.remaining/state.duration})`;
+
+    if(state.remaining<=0){
+      ppiReadHide();
+      return;
+    }
+
+    ppiReadSchedule();
+  }
+
+  function ppiReadTogglePause(){
+
+    const state=ppiReadState;
+
+    if(!state)return;
+
+    state.paused=!state.paused;
+    state.previous=null;
+
+    const button=byId('ppi-cinematic-info-pause');
+
+    button.textContent=state.paused?'▶':'Ⅱ';
+
+    button.setAttribute(
+      'aria-pressed',String(state.paused)
+    );
+
+    button.setAttribute(
+      'aria-label',
+      state.paused
+        ? 'Lesezeit fortsetzen'
+        : 'Lesezeit anhalten'
+    );
+
+    button.title=button.getAttribute('aria-label');
+
+    ppiReadSchedule();
+  }
+
+  function ppiReadShow(item,index){
+
+    const panel=byId('ppi-cinematic-info');
+
+    if(!panel)return;
+
+    const text=typeof item.description==='string'
+      ? item.description.trim()
+      : '';
+
+    if(!text)return;
+
+    const name=typeof item.name==='string' &&
+      item.name.trim()
+        ? item.name
+        : 'Highlight '+(index+1);
+
+    const duration=ppiReadDuration(text);
+
+    ppiReadState={
+      token:loaderToken,
+      index,
+      duration,
+      remaining:duration,
+      fadeRemaining:750,
+      previous:null,
+      paused:false
+    };
+
+    ppiReadSeen.add(index);
+
+    byId('ppi-cinematic-info-title')
+      .textContent=name;
+
+    const body=byId('ppi-cinematic-info-text');
+
+    body.textContent=text;
+    body.scrollTop=0;
+
+    byId('ppi-cinematic-info-progress')
+      .style.transform='scaleX(1)';
+
+    const pause=byId('ppi-cinematic-info-pause');
+
+    pause.textContent='Ⅱ';
+
+    pause.setAttribute('aria-pressed','false');
+    pause.setAttribute(
+      'aria-label','Lesezeit anhalten'
+    );
+
+    pause.title='Lesezeit anhalten';
+
+    panel.dataset.immediate='false';
+    panel.inert=false;
+    panel.setAttribute('aria-hidden','false');
+
+    panel.dataset.visible='true';
+
+    root.dataset.ppiReading='true';
+
+    ppiReadPosition();
+    ppiReadSchedule();
+  }
+
+  function ppiReadObserve(view){
+
+    if(ppiReadState ||
+       !view?.ready ||
+       !autoReady ||
+       startZoom ||
+       viewer.hidden ||
+       surface.hidden ||
+       document.hidden ||
+       display.showHighlights===false)return;
+
+    const time=performance.now();
+
+    if(time<ppiReadNextTime ||
+       time-ppiReadLastCheck<80)return;
+
+    ppiReadLastCheck=time;
+
+    const image=tour?.images?.find(
+      item=>Number(item.id)===Number(current)
+    );
+
+    const items=Array.isArray(image?.highlights)
+      ? image.highlights.slice(0,20)
+      : [];
+
+    let best=null;
+
+    for(let index=0;index<items.length;index++){
+
+      const item=items[index];
+
+      if(ppiReadSeen.has(index) ||
+         !ppiHighlightIsVisible(item) ||
+         typeof item.description!=='string' ||
+         !item.description.trim())continue;
+
+      const point=ppiAnchorProject(item,view);
+
+      if(!point ||
+         point.score>15*Math.PI/180)continue;
+
+      if(!best || point.score<best.score){
+
+        best={item,index,score:point.score};
+      }
+    }
+
+    if(best){
+      ppiReadShow(best.item,best.index);
+    }
+  }
+
+  /* END PPI CINEMATIC INFO V1 */
+
   function ppiHighlightInfoSetOpen(open){
 
     const button=byId('ppi-public-highlight-info-button');
@@ -1632,8 +1964,10 @@
        document.hidden||manualPointers.size||
        pressed.size||zoomPressed.size)return;
 
-    const dt=autoPreviousTime?
+    const realDt=autoPreviousTime?
       Math.min(.05,Math.max(0,(time-autoPreviousTime)/1000)):0;
+
+    const dt=ppiReadMotionDt(realDt);
 
     autoPreviousTime=time;
 
@@ -4787,6 +5121,8 @@
     current = Number(id);
     const token=++loaderToken;
 
+    ppiReadReset();
+
     ppiAnchorHide();
     ppiHighlightInfoHide();
 
@@ -4882,6 +5218,17 @@
         // full-resolution panorama image URL (which could be tens of MB).
         target => thumbnailUrl(target), target => tour.images.find(item=>Number(item.id)===Number(target))?.name || 'Panorama', true, zoomOptions, readyImage, view=>{
           updateTourWatermark(view);
+
+          if(token===loaderToken &&
+             ppiReadFailedToken!==token){
+            try{ppiReadObserve(view);}
+            catch(error){
+              ppiReadFailedToken=token;
+              console.warn('Photo Sphere: Cinematic Info',error);
+              try{ppiReadHide(true);}catch{}
+            }
+          }
+
           if(token===loaderToken && ppiUsesAnchoredHighlight() && ppiAnchorFailedToken!==token){
             // A presentation error must never interrupt the panorama renderer.
             try{ppiAnchorUpdate(view);}
@@ -5085,6 +5432,62 @@
   window.addEventListener('pagehide',()=>{
     ppiAnchorNavObserver.disconnect();ppiAnchorHide();
   },{once:true});
+
+  /* PPI CINEMATIC INFO V1 EVENTS */
+
+  byId('ppi-cinematic-info-pause')
+    ?.addEventListener('click',ppiReadTogglePause);
+
+  const ppiReadResizeObserver=
+    typeof ResizeObserver==='function'
+      ? new ResizeObserver(ppiReadPosition)
+      : null;
+
+  ppiReadResizeObserver?.observe(viewer);
+  ppiReadResizeObserver?.observe(nav);
+
+  const ppiReadNavObserver=
+    new MutationObserver(ppiReadPosition);
+
+  ppiReadNavObserver.observe(nav,{
+    attributes:true,
+    attributeFilter:['hidden']
+  });
+
+  document.addEventListener(
+    'visibilitychange',()=>{
+
+      if(ppiReadState){
+        ppiReadState.previous=null;
+      }
+
+      if(document.hidden){
+
+        cancelAnimationFrame(ppiReadFrameId);
+        ppiReadFrameId=0;
+
+      }else{
+
+        ppiReadPosition();
+        ppiReadSchedule();
+
+        sphere?.refreshMarkers();
+      }
+    }
+  );
+
+  window.addEventListener(
+    'pagehide',()=>{
+
+      ppiReadReset();
+
+      ppiReadResizeObserver?.disconnect();
+      ppiReadNavObserver.disconnect();
+
+    },{once:true}
+  );
+
+
   start();
 })();
 
