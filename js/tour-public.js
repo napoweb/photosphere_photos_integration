@@ -367,6 +367,11 @@
     autoMobileButton.title=label+' · Gedrückt halten: Einstellungen';
     const activeSwitch=autoSettingsPanel?.querySelector('[data-auto-active]');
     if(activeSwitch)activeSwitch.checked=autoEnabled;
+
+    if(autoSettingsPanel){
+
+      ppiSyncCompactAutoSettings(autoSettingsPanel);
+    }
   }
 
 
@@ -1849,6 +1854,144 @@
     scheduleAutoRotation();
   }
 
+
+  /* PPI COMPACT AUTOROTATION MENU V1 */
+
+  function ppiSyncCompactAutoSettings(panel){
+
+    if(!panel)return;
+
+    const setVisible=(element,visible)=>{
+
+      if(!element)return;
+
+      element.dataset.ppiAutoCompact=
+        visible?'visible':'hidden';
+
+      // Hidden controls must not receive keyboard focus.
+
+      element.inert=!visible;
+    };
+
+    const setRanges=(keys,visible)=>{
+
+      for(const key of keys){
+
+        setVisible(
+          panel.querySelector(
+            `[data-auto-range="${key}"]`
+          ),
+          visible
+        );
+      }
+    };
+
+    // Main switch: keep heading and active switch.
+
+    for(const section of panel.children){
+
+      if(section.classList.contains('ppi-auto-section')){
+
+        setVisible(section,autoEnabled);
+      }
+    }
+
+    // Dynamic speed.
+
+    setRanges(
+      ['speedVariation','speedCycle'],
+      autoSettings.speedDynamic
+    );
+
+    // Include the speed target information.
+
+    const targetCandidates=Array.from(
+      panel.querySelectorAll(
+        'p,small,div,span,output'
+      )
+    ).filter(element=>
+
+      /^Zielbereich\b/i.test(
+        element.textContent.trim()
+      ) &&
+
+      !element.querySelector(
+        'input,select,button'
+      ) &&
+
+      !element.classList.contains(
+        'ppi-auto-section'
+      )
+    );
+
+    for(const element of targetCandidates){
+
+      if(!targetCandidates.includes(
+        element.parentElement
+      )){
+
+        setVisible(
+          element,
+          autoSettings.speedDynamic
+        );
+      }
+    }
+
+    // Vertical movement.
+
+    setRanges(
+      ['up','down','pitchCycle'],
+      autoSettings.pitchEnabled &&
+      autoSettings.mode==='dynamic'
+    );
+
+    // Automatic zoom.
+
+    const zoomGroup=panel.querySelector(
+      '[data-auto-zoom-ranges]'
+    );
+
+    if(zoomGroup){
+
+      const keys=['zoomIn','zoomOut','zoomCycle'];
+
+      const containsAll=keys.every(key=>
+
+        zoomGroup.querySelector(
+          `[data-auto-range="${key}"]`
+        )
+      );
+
+      if(containsAll){
+
+        // Let the new presentation handle visibility.
+
+        zoomGroup.hidden=false;
+
+        setVisible(
+          zoomGroup,
+          autoSettings.zoomEnabled
+        );
+
+      }else{
+
+        setRanges(
+          keys,
+          autoSettings.zoomEnabled
+        );
+      }
+
+    }else{
+
+      setRanges(
+        ['zoomIn','zoomOut','zoomCycle'],
+        autoSettings.zoomEnabled
+      );
+    }
+  }
+
+  /* END PPI COMPACT AUTOROTATION MENU V1 */
+
   function buildAutoSettingsPanel(){
     if(autoSettingsPanel)return autoSettingsPanel;
 
@@ -2148,6 +2291,7 @@
 
       refreshRanges.forEach(fn=>fn());
       updateAutoStorageNote();
+      ppiSyncCompactAutoSettings(panel);
     }
 
     active.addEventListener('change',()=>{

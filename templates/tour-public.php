@@ -3162,4 +3162,81 @@
 
 /* END PPI NATURAL TOWN SIGN TEXT V4.9 */
 
+
+
+/* PPI COMPACT AUTOROTATION MENU V1 */
+
+#ppi-public-auto-settings [data-ppi-auto-compact] {
+
+    opacity:1;
+
+    transition:
+        opacity 200ms ease,
+        display 200ms allow-discrete;
+}
+
+#ppi-public-auto-settings
+[data-ppi-auto-compact="hidden"] {
+
+    display:none!important;
+    opacity:0;
+    pointer-events:none!important;
+}
+
+/* Soft appearance in supporting browsers. */
+
+@starting-style {
+
+    #ppi-public-auto-settings
+    [data-ppi-auto-compact="visible"] {
+
+        opacity:0;
+    }
+}
+
+/* Smooth height adjustment where supported. */
+
+@supports (interpolate-size:allow-keywords) {
+
+    #ppi-public-auto-settings
+    [data-ppi-auto-compact] {
+
+        interpolate-size:allow-keywords;
+        block-size:auto;
+
+        transition:
+            block-size 200ms ease,
+            opacity 200ms ease,
+            display 200ms allow-discrete;
+    }
+
+    #ppi-public-auto-settings
+    [data-ppi-auto-compact="hidden"] {
+
+        block-size:0;
+        overflow:clip;
+    }
+
+    @starting-style {
+
+        #ppi-public-auto-settings
+        [data-ppi-auto-compact="visible"] {
+
+            block-size:0;
+            opacity:0;
+        }
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    #ppi-public-auto-settings
+    [data-ppi-auto-compact] {
+
+        transition:none!important;
+    }
+}
+
+/* END PPI COMPACT AUTOROTATION MENU V1 */
+
 </style>
