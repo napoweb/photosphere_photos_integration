@@ -3800,6 +3800,67 @@
   // SHARED FRAME UPDATE
   // =================================================
 
+
+  /* PPI REALISTIC TOWN SIGN V4.6 */
+
+  function ppiFitTownSignText(state,view){
+
+    if(display.highlightStyle!=='town-sign')return;
+
+    const name=state.n.name;
+
+    const key=[
+      view.width,
+      view.height,
+      name.textContent
+    ].join(':');
+
+    if(state.townSignTextKey===key)return;
+
+    const previousDisplay=name.style.display;
+    const previousMaxHeight=name.style.maxHeight;
+
+    // Temporarily measure unrestricted text.
+
+    name.style.removeProperty('font-size');
+    name.style.display='block';
+    name.style.maxHeight='none';
+
+    try{
+
+      const maxSize=Math.min(
+        15,
+        Math.round(
+          parseFloat(getComputedStyle(name).fontSize)
+        )||15
+      );
+
+      if(name.clientWidth<=0)return;
+
+      for(let size=maxSize;size>=9;size--){
+
+        name.style.fontSize=size+'px';
+
+        const lineHeight=size*1.15;
+
+        const fits=
+          name.scrollHeight<=Math.ceil(lineHeight*2)+1 &&
+          name.scrollWidth<=name.clientWidth+1;
+
+        if(fits)break;
+      }
+
+      state.townSignTextKey=key;
+
+    }finally{
+
+      name.style.display=previousDisplay;
+      name.style.maxHeight=previousMaxHeight;
+    }
+  }
+
+  /* END PPI REALISTIC TOWN SIGN V4.6 */
+
   function ppiAnchorUpdate(view){
 
     if(!ppiUsesAnchoredHighlight() ||
@@ -3920,6 +3981,8 @@
         '--ppi-anchor-card-max',
         maxCard+'px'
       );
+
+      ppiFitTownSignText(state,view);
 
       const lw=n.label.offsetWidth;
       const lh=n.label.offsetHeight;

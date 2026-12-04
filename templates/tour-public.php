@@ -2736,4 +2736,185 @@
 
 /* END PPI INFOTAFEL V4.5 */
 
+
+
+/* PPI REALISTIC TOWN SIGN V4.6 */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label {
+
+    /* Fixed outer dimensions, independent of text. */
+
+    width:144px!important;
+    height:96px!important;
+    min-width:0!important;
+    min-height:0!important;
+    max-width:none!important;
+    max-height:none!important;
+    aspect-ratio:3/2;
+
+    box-sizing:border-box;
+    padding:0!important;
+    overflow:visible;
+
+    background:transparent!important;
+
+    /* Metallic tube frame. */
+
+    border:3px solid #aeb8b6!important;
+    border-top-color:#d6dcda!important;
+    border-left-color:#b9c3c0!important;
+    border-right-color:#828f8c!important;
+    border-bottom-color:#65736f!important;
+
+    border-radius:9px!important;
+}
+
+/* Yellow sign surface with transparent space
+   between the sign and the outer metal frame. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label .ppi-sign-face {
+
+    position:absolute;
+    inset:5px;
+
+    display:flex;
+    align-items:center;
+    justify-content:center;
+
+    min-width:0;
+    min-height:0;
+    max-width:none;
+
+    box-sizing:border-box;
+
+    padding:10px 9px;
+    margin:0;
+
+    background:#ffbf00;
+    color:#111;
+
+    border:0;
+    border-radius:6px;
+
+    /* Yellow edge and black inner border. */
+
+    box-shadow:
+        inset 0 0 0 3px #ffbf00,
+        inset 0 0 0 5px #181818;
+
+    font:700 15px/1.15
+        "Bahnschrift",
+        "DIN Alternate",
+        "Arial Narrow",
+        Arial,sans-serif;
+
+    text-align:center;
+    white-space:normal;
+    overflow:hidden;
+}
+
+/* Preserve the yellow outer edge on hover. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label:hover:not(:disabled) .ppi-sign-face {
+
+    background:#ffca20;
+}
+
+/* Text adapts to the fixed sign size. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-name {
+
+    display:-webkit-box;
+    -webkit-box-orient:vertical;
+    -webkit-line-clamp:2;
+
+    flex:0 1 100%;
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    max-height:2.3em;
+
+    font-size:inherit;
+    line-height:1.15;
+
+    white-space:normal;
+    overflow-wrap:anywhere;
+    overflow:hidden;
+    text-overflow:ellipsis;
+    text-align:center;
+}
+
+/* Real town signs do not use UI symbols. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-info-icon,
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-arrow {
+
+    display:none!important;
+}
+
+/* Four short metallic mounting brackets. */
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label::before,
+
+#ppi-public-tour[data-highlight-style="town-sign"]
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+.ppi-anchor-label::after {
+
+    height:5px;
+
+    background:
+        linear-gradient(
+            90deg,
+            #788682,
+            #d9e0dc,
+            #929f9b
+        ) 23% 0 / 3px 100% no-repeat,
+
+        linear-gradient(
+            90deg,
+            #788682,
+            #d9e0dc,
+            #929f9b
+        ) 77% 0 / 3px 100% no-repeat;
+}
+
+/* Smaller signs on mobile, same aspect ratio. */
+
+@media(max-width:620px), (pointer:coarse) {
+
+    #ppi-public-tour[data-highlight-style="town-sign"]
+    :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+    .ppi-anchor-label {
+
+        width:120px!important;
+        height:80px!important;
+        border-radius:8px!important;
+    }
+
+    #ppi-public-tour[data-highlight-style="town-sign"]
+    :is(#ppi-anchored-highlight,.ppi-anchored-highlight)
+    .ppi-anchor-label .ppi-sign-face {
+
+        font-size:13px;
+        padding:8px;
+    }
+}
+
+/* END PPI REALISTIC TOWN SIGN V4.6 */
+
 </style>

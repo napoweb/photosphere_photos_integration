@@ -7241,4 +7241,106 @@ label > input[type="checkbox"] {
 
 /* END PPI INFOTAFEL V4.5 */
 
+
+
+/* PPI REALISTIC TOWN SIGN V4.6 */
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"] {
+
+    min-height:110px;
+    padding-bottom:40px;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample {
+
+    position:relative;
+    box-sizing:border-box;
+
+    width:min(90px,100%);
+    height:auto;
+    min-height:0;
+    aspect-ratio:3/2;
+
+    flex:0 0 auto;
+    padding:0;
+
+    background:transparent;
+    border:2px solid #aeb8b6;
+    border-top-color:#d6dcda;
+    border-bottom-color:#65736f;
+    border-radius:6px;
+
+    overflow:visible;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-sign-face {
+
+    position:absolute;
+    inset:4px;
+
+    display:flex;
+    justify-content:center;
+    align-items:center;
+
+    padding:5px;
+    max-width:none;
+    min-width:0;
+
+    background:#ffbf00;
+    color:#111;
+
+    border:0;
+    border-radius:3px;
+
+    box-shadow:
+        inset 0 0 0 2px #ffbf00,
+        inset 0 0 0 3.5px #181818;
+
+    font:700 11px/1.15
+        "Bahnschrift",
+        "DIN Alternate",
+        Arial,sans-serif;
+
+    text-align:center;
+    white-space:normal;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-symbol,
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-arrow {
+
+    display:none!important;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample::before,
+
+#ppi-tours-app
+#ppi-highlight-design-preview[data-highlight-style="town-sign"]
+.ppi-highlight-design-sample::after {
+
+    height:4px;
+
+    background:
+        linear-gradient(
+            90deg,#788682,#d9e0dc,#929f9b
+        ) 23% 0 / 2px 100% no-repeat,
+
+        linear-gradient(
+            90deg,#788682,#d9e0dc,#929f9b
+        ) 77% 0 / 2px 100% no-repeat;
+}
+
+/* END PPI REALISTIC TOWN SIGN V4.6 */
+
 </style>
