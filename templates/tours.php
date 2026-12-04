@@ -967,14 +967,9 @@
       <div class="ppi-preview-header"><strong id="ppi-preview-title">Panorama</strong><button type="button" id="ppi-preview-close">Schließen ×</button></div>
       <div class="ppi-preview-scroll" tabindex="0" aria-label="Panorama und Verbindungseinstellungen – scrollbar">
       <div class="ppi-preview-body">
-        <div id="ppi-preview-sphere" class="ppi-preview-sphere" hidden aria-label="Interaktives 360°-Panorama"></div>
-        <img id="ppi-preview-image" alt="Panorama-Vorschau" />
-        <!-- PPI PREVIEW START VIEW EDITOR V1 -->
-        <div class="ppi-preview-info-row">
-          <div class="ppi-preview-info-text">
-            <p id="ppi-preview-status" role="status">Panorama-Vorschau</p>
-            <details class="ppi-preview-help"><summary>Bedienung und Hinweise</summary><p>Mit Maus oder Finger drehen, mit Mausrad oder zwei Fingern zoomen. Zum Verknüpfen „Wechselpunkt im Bild setzen“ auswählen, eine Stelle im Panorama anklicken und anschließend unten ein Zielpanorama wählen. Vorhandene Pfeile öffnen das verknüpfte Panorama. Einzelbilder in Nextcloud Dateien bleiben ohne Wechselpunkte.</p></details>
-          </div>
+        <!-- PPI START VIEW TOOLBAR V1.1 -->
+        <div class="ppi-preview-viewport">
+          <div id="ppi-preview-sphere" class="ppi-preview-sphere" hidden aria-label="Interaktives 360°-Panorama"></div>
           <div id="ppi-preview-start-view-actions"
                class="ppi-preview-start-view-actions" hidden>
             <div class="ppi-preview-start-view-buttons">
@@ -985,10 +980,33 @@
                       disabled>↶</button>
               <button type="button"
                       id="ppi-preview-start-view-save"
-                      disabled>Startansicht speichern</button>
+                      disabled>
+                <svg class="ppi-start-view-save-icon"
+                     viewBox="0 0 24 24"
+                     width="16" height="16"
+                     fill="none"
+                     stroke="currentColor"
+                     stroke-width="1.8"
+                     stroke-linecap="round"
+                     stroke-linejoin="round"
+                     aria-hidden="true"
+                     focusable="false">
+                  <path d="M4 3h13l4 4v14H3V3z"/>
+                  <path d="M7 3v6h10V3 M7 21v-8h10v8"/>
+                </svg>
+                <span id="ppi-preview-start-view-save-label">Startansicht speichern</span>
+              </button>
             </div>
             <span id="ppi-preview-start-view-status"
                   role="status" aria-live="polite"></span>
+          </div>
+        </div>
+        <img id="ppi-preview-image" alt="Panorama-Vorschau" />
+        <!-- PPI PREVIEW START VIEW EDITOR V1 -->
+        <div class="ppi-preview-info-row">
+          <div class="ppi-preview-info-text">
+            <p id="ppi-preview-status" role="status">Panorama-Vorschau</p>
+            <details class="ppi-preview-help"><summary>Bedienung und Hinweise</summary><p>Mit Maus oder Finger drehen, mit Mausrad oder zwei Fingern zoomen. Zum Verknüpfen „Wechselpunkt im Bild setzen“ auswählen, eine Stelle im Panorama anklicken und anschließend unten ein Zielpanorama wählen. Vorhandene Pfeile öffnen das verknüpfte Panorama. Einzelbilder in Nextcloud Dateien bleiben ohne Wechselpunkte.</p></details>
           </div>
         </div>
       </div>
@@ -7025,5 +7043,190 @@ label > input[type="checkbox"] {
 }
 
 /* END PPI HIGHLIGHT COMPACT HEADING V3.4 */
+
+
+
+/* PPI START VIEW TOOLBAR V1.1 */
+
+#ppi-tour-preview .ppi-preview-viewport {
+    position:relative;
+    isolation:isolate;
+    width:100%;
+    min-width:0;
+}
+
+/* Place the existing controls above the panorama.
+   Keep the renderer and its pointer events separate. */
+
+#ppi-tour-preview #ppi-preview-start-view-actions {
+    position:absolute;
+    inset-inline-end:12px;
+    bottom:12px;
+    z-index:20;
+    display:flex;
+    flex-direction:row;
+    align-items:center;
+    max-width:calc(100% - 24px);
+    box-sizing:border-box;
+    padding:5px;
+    margin:0;
+    border:1px solid rgba(255,255,255,.25);
+    border-radius:10px;
+    background:rgba(15,32,44,.76);
+    box-shadow:0 3px 12px rgba(0,0,0,.32);
+    backdrop-filter:blur(8px);
+    touch-action:manipulation;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-actions[hidden] {
+    display:none!important;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-buttons {
+    display:flex;
+    flex-wrap:nowrap;
+    align-items:center;
+    gap:6px;
+    min-width:0;
+    max-width:100%;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-reset,
+#ppi-tour-preview #ppi-preview-start-view-save {
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+    height:34px;
+    min-height:34px;
+    margin:0!important;
+    border:0!important;
+    border-radius:6px;
+    box-shadow:none;
+    cursor:pointer;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-reset {
+    flex:0 0 34px;
+    width:34px;
+    min-width:34px;
+    padding:0;
+    background:rgba(255,255,255,.12);
+    color:#fff;
+    font-size:23px;
+    line-height:1;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-reset:hover:not(:disabled) {
+    background:rgba(255,255,255,.24);
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save {
+    gap:7px;
+    min-width:0;
+    padding:0 12px;
+    background:var(--color-primary-element,#006895);
+    color:var(--color-primary-element-text,#fff);
+    font-size:13px;
+    font-weight:600;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save:hover:not(:disabled) {
+    background:var(
+        --color-primary-element-hover,
+        var(--color-primary-element,#006895)
+    );
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save-label {
+    overflow:hidden;
+    white-space:nowrap;
+    text-overflow:ellipsis;
+}
+
+#ppi-tour-preview .ppi-start-view-save-icon {
+    flex-shrink:0;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save[data-feedback="success"]
+.ppi-start-view-save-icon,
+
+#ppi-tour-preview #ppi-preview-start-view-save[data-feedback="error"]
+.ppi-start-view-save-icon {
+    display:none;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save[data-feedback="error"] {
+    background:#a52c2c;
+    color:#fff;
+}
+
+#ppi-tour-preview #ppi-preview-start-view-save[data-feedback="busy"] {
+    opacity:.8;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-buttons button:disabled {
+    cursor:default;
+}
+
+#ppi-tour-preview .ppi-preview-start-view-buttons button:focus-visible {
+    outline:2px solid #fff;
+    outline-offset:2px;
+}
+
+/* Keep the existing live status for assistive
+   technologies, but remove its visual extra row. */
+
+#ppi-tour-preview #ppi-preview-start-view-status {
+    position:absolute!important;
+    width:1px!important;
+    height:1px!important;
+    padding:0!important;
+    margin:-1px!important;
+    overflow:hidden!important;
+    clip-path:inset(50%);
+    white-space:nowrap!important;
+    border:0!important;
+}
+
+/* Only the instructions remain below the panorama. */
+
+#ppi-tour-preview .ppi-preview-info-row {
+    grid-template-columns:minmax(0,1fr)!important;
+    gap:0!important;
+    margin:4px 0!important;
+}
+
+@media(max-width:620px) {
+
+    #ppi-tour-preview #ppi-preview-start-view-actions {
+        bottom:8px;
+        inset-inline-end:8px;
+        max-width:calc(100% - 16px);
+    }
+
+    #ppi-tour-preview #ppi-preview-start-view-save {
+        font-size:12px;
+        padding-inline:9px;
+        gap:5px;
+    }
+}
+
+@media(pointer:coarse) {
+
+    #ppi-tour-preview #ppi-preview-start-view-reset,
+    #ppi-tour-preview #ppi-preview-start-view-save {
+        height:44px;
+        min-height:44px;
+    }
+
+    #ppi-tour-preview #ppi-preview-start-view-reset {
+        width:44px;
+        min-width:44px;
+        flex-basis:44px;
+    }
+}
+
+/* END PPI START VIEW TOOLBAR V1.1 */
 
 </style>

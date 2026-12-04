@@ -98,11 +98,77 @@
     };
   }
 
+  /* PPI START VIEW TOOLBAR V1.1 */
+
+  let ppiStartViewFeedbackTimer=null;
+
   function ppiPreviewStartViewMessage(message, state = '') {
-    const status = byId('ppi-preview-start-view-status');
-    status.textContent = message;
-    status.dataset.state = state;
+
+    const status=byId('ppi-preview-start-view-status');
+
+    const button=byId('ppi-preview-start-view-save');
+
+    const label=byId('ppi-preview-start-view-save-label');
+
+    clearTimeout(ppiStartViewFeedbackTimer);
+    ppiStartViewFeedbackTimer=null;
+
+    // Preserve the full accessible status message.
+
+    status.textContent=message;
+    status.dataset.state=state;
+
+    const resetLabel=()=>{
+
+      button.dataset.feedback='';
+
+      button.title='Aktuelle Startansicht speichern';
+
+      label.textContent='Startansicht speichern';
+    };
+
+    resetLabel();
+
+    if(!message)return;
+
+    if(state==='success'){
+
+      button.dataset.feedback='success';
+
+      button.title=message;
+
+      label.textContent=
+        message.includes('wiederhergestellt')
+          ? 'Zurückgesetzt ✓'
+          : 'Startansicht gespeichert ✓';
+
+      ppiStartViewFeedbackTimer=setTimeout(()=>{
+
+        resetLabel();
+
+        ppiStartViewFeedbackTimer=null;
+
+      },2500);
+
+    }else if(state==='error'){
+
+      button.dataset.feedback='error';
+
+      button.title=message;
+
+      label.textContent='Nicht gespeichert';
+
+    }else{
+
+      button.dataset.feedback='busy';
+
+      button.title=message;
+
+      label.textContent=message;
+    }
   }
+
+  /* END PPI START VIEW TOOLBAR V1.1 */
 
   function ppiPreviewStartViewSync(visible =
     !previewDialog.hidden &&
