@@ -3324,9 +3324,8 @@
       ? clamp((x-w/2)*.45,-maxShift,maxShift)
       : 0;
 
-    const labelX=clamp(
-      x-lw/2+shift,left,right-lw
-    );
+    /* PPI FREE LABEL MOTION V4.4 */
+    const labelX=x-lw/2+shift;
 
     const above=y-stem-lh;
 
@@ -3367,7 +3366,7 @@
   /* PPI MULTI ANCHOR V4.1 */
 
   function ppiAnchorPhase(
-    state,point,now,reduced=false,view=null
+    state,point,now,reduced=false,view=null,label=null
   ){
 
     /* PPI MULTI ANCHOR FADE V4.2 */
@@ -3405,6 +3404,34 @@
         point.y>=margin &&
         point.x<=view.width-margin &&
         point.y<=view.height-margin;
+    }
+
+    /* PPI LABEL EDGE FADE V4.4 */
+
+    if(view && label){
+
+      // Start fading before the label reaches
+      // the physical left or right display edge.
+
+      const preferredMargin=Math.min(
+        24,
+        Math.max(8,view.width*.04)
+      );
+
+      // Keep wide labels usable on small displays.
+
+      const availableMargin=Math.max(
+        0,(view.width-label.w)/2-1
+      );
+
+      const margin=Math.min(
+        preferredMargin+(active?0:8),
+        availableMargin
+      );
+
+      inside=inside &&
+        label.x>=margin &&
+        label.x+label.w<=view.width-margin;
     }
 
     if(inside&&point.distance<=limit){
@@ -3665,7 +3692,8 @@
 
     const make=(x,y)=>({
       ...rect,
-      x:clamp(x,8,w-8-rect.w),
+      // Keep horizontal movement free.
+      x:x,
       y:clamp(y,minY,maxY)
     });
 
@@ -3826,7 +3854,8 @@
         : null;
 
       const phase=ppiAnchorPhase(
-        state,point,now,reduced,view
+        state?.fresh?null:state,
+        point,now,reduced,view
       );
 
       if(phase==='hide'){
@@ -3838,17 +3867,6 @@
 
       if(!state){
         state=ppiAnchorNodes(index,item);
-      }
-
-      if(phase==='fade'){
-
-        if(!Number.isFinite(state.fadeSince)){
-          state.fadeSince=now;
-        }
-
-      }else{
-
-        state.fadeSince=null;
       }
 
       const n=state.n;
@@ -3878,7 +3896,7 @@
       );
 
       visible.push({
-        state,point,phase,layout
+        state,point,layout
       });
     }
 
@@ -3904,7 +3922,7 @@
 
     for(const entry of visible){
 
-      const {state,point,phase,layout}=entry;
+      const {state,point,layout}=entry;
 
       const n=state.n;
 
@@ -3913,6 +3931,41 @@
         view.width,view.height,
         top,bottom
       );
+
+      /* PPI LABEL EDGE FADE V4.4 */
+
+      // Evaluate the final rectangle, including
+      // any displacement caused by other labels.
+
+      const phase=ppiAnchorPhase(
+        state.fresh?null:state,
+        point,now,reduced,view,
+        layout.label
+      );
+
+      if(phase==='hide'){
+
+        // A newly created label may not yet fit
+        // inside the display. Keep it invisible
+        // until it enters the permitted area.
+
+        if(!state.fresh){
+          ppiAnchorRemove(state.index);
+        }
+
+        continue;
+      }
+
+      if(phase==='fade'){
+
+        if(!Number.isFinite(state.fadeSince)){
+          state.fadeSince=now;
+        }
+
+      }else{
+
+        state.fadeSince=null;
+      }
 
       occupied.push(layout.label);
 
