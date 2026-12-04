@@ -1998,6 +1998,14 @@ final class TourController extends Controller {
                     $entry['highlights'] = $highlights;
                 }
 
+                $style = $this->normalizePanoramaHighlightStyle(
+                    $item['highlightStyle'] ?? null
+                );
+
+                if ($style !== null) {
+                    $entry['highlightStyle'] = $style;
+                }
+
                 $images[] = $entry;
             }
         }
@@ -2184,6 +2192,16 @@ final class TourController extends Controller {
     }
 
     /** PPI PANORAMA HIGHLIGHTS V1 */
+
+    /** PPI PANORAMA HIGHLIGHT DESIGN V1 */
+    private function normalizePanoramaHighlightStyle($value): ?string {
+        return is_string($value) && in_array(
+            $value,
+            ['glass', 'minimal', 'card', 'anchored', 'town-sign'],
+            true
+        ) ? $value : null;
+    }
+
     private function normalizePanoramaHighlights($value): ?array {
         if (!is_array($value) ||
             !array_is_list($value) ||
@@ -2300,11 +2318,22 @@ final class TourController extends Controller {
             }
             $previousStartViews = [];
             $previousHighlights = [];
+            $previousHighlightStyles = [];
 
             foreach ($tour['images'] ?? [] as $previousImage) {
                 if (!is_array($previousImage) ||
                     !isset($previousImage['id'])) {
                     continue;
+                }
+
+                $oldStyle = $this->normalizePanoramaHighlightStyle(
+                    $previousImage['highlightStyle'] ?? null
+                );
+
+                if ($oldStyle !== null) {
+                    $previousHighlightStyles[
+                        (string)$previousImage['id']
+                    ] = $oldStyle;
                 }
 
                 $previousView = $this->normalizePanoramaStartView(
@@ -2368,6 +2397,28 @@ final class TourController extends Controller {
 
                 } elseif (!empty($previousHighlights[$key])) {
                     $node['highlights'] = $previousHighlights[$key];
+                }
+
+                // PPI PANORAMA HIGHLIGHT DESIGN V1
+                if (array_key_exists('highlightStyle', $image)) {
+                    $rawStyle = $image['highlightStyle'];
+
+                    if ($rawStyle !== null) {
+                        $style = $this->normalizePanoramaHighlightStyle(
+                            $rawStyle
+                        );
+
+                        if ($style === null) {
+                            return $this->error(
+                                'Ungültiges Panorama-Highlight-Design'
+                            );
+                        }
+
+                        $node['highlightStyle'] = $style;
+                    }
+                } elseif (isset($previousHighlightStyles[$key])) {
+                    $node['highlightStyle'] =
+                        $previousHighlightStyles[$key];
                 }
 
                 $verified[$key] = $node;

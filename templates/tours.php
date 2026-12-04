@@ -7445,4 +7445,78 @@ label > input[type="checkbox"] {
 
 /* END PPI NATURAL TOWN SIGN TEXT V4.9 */
 
+
+
+/* PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
+#ppi-tours-app .ppi-panorama-design-tile {
+    display:flex;
+    flex-direction:column;
+    gap:2px;
+    flex-shrink:0;
+    min-width:0;
+    width:100%;
+    box-sizing:border-box;
+    padding:3px;
+    border:1px solid var(--color-border);
+    border-radius:8px;
+    background:var(--color-main-background);
+}
+
+#ppi-tours-app .ppi-panorama-design-tile[data-selected="true"] {
+    border-color:var(--color-primary-element);
+    box-shadow:inset 0 0 0 1px var(--color-primary-element);
+    background:var(--color-background-hover);
+}
+
+#ppi-tours-app .ppi-panorama-design-tile
+.ppi-highlight-panorama-card {
+    border:0!important;
+    box-shadow:none!important;
+    background:transparent!important;
+    margin:0!important;
+    padding:4px;
+}
+
+#ppi-tours-app select.ppi-panorama-highlight-design {
+    width:100%!important;
+    min-width:0!important;
+    max-width:100%;
+    min-height:28px!important;
+    height:28px;
+    box-sizing:border-box;
+    padding:3px 22px 3px 8px;
+    margin:0!important;
+    font-size:12px;
+    border-radius:5px;
+    cursor:pointer;
+}
+
+#ppi-tours-app .ppi-panorama-mobile-design {
+    display:none;
+}
+
+@media(max-width:700px) {
+
+    #ppi-tours-app .ppi-panorama-mobile-design {
+        display:flex;
+        flex-direction:column;
+        gap:4px;
+        margin-top:7px;
+    }
+
+    #ppi-tours-app .ppi-panorama-mobile-design > span {
+        font-size:12px;
+        color:var(--color-text-maxcontrast);
+    }
+
+    #ppi-tours-app select.ppi-panorama-highlight-design {
+        min-height:44px!important;
+        height:44px;
+        font-size:14px;
+    }
+}
+
+/* END PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
 </style>

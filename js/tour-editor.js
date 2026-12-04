@@ -1260,6 +1260,27 @@
       });
       if (!result?.tour) throw new Error('Server hat keine gespeicherte Tour zurückgegeben.');
 
+      // PPI PANORAMA HIGHLIGHT DESIGN V1
+      for(const sent of values.images){
+
+        if(!Object.prototype.hasOwnProperty.call(
+          sent,'highlightStyle'
+        ))continue;
+
+        const saved=result.tour.images?.find(
+          image=>Number(image.id)===Number(sent.id)
+        );
+
+        if(!saved ||
+           (saved.highlightStyle??null)!==
+           (sent.highlightStyle??null)){
+
+          throw new Error(
+            'Server hat Panorama-Highlight-Design nicht bestätigt.'
+          );
+        }
+      }
+
       // PPI HIGHLIGHT CAMERA ENABLED V1
       // Verify highlight metadata as well as coordinates.
       for(const sent of values.images){
@@ -2089,6 +2110,250 @@
     return true;
   }
 
+
+  /* PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
+  const ppiPanoramaDesignOptions=[
+    ['','Standard der Tour'],
+    ['glass','Transparent'],
+    ['minimal','Minimalistisch'],
+    ['card','Infokarte'],
+    ['anchored','Infotafel'],
+    ['town-sign','Ortsschild']
+  ];
+
+  function ppiPanoramaDesignValue(value){
+
+    return ppiPanoramaDesignOptions.some(
+      option=>option[0]===value
+    ) ? value : '';
+  }
+
+  function ppiSyncPanoramaDesignControls(tour){
+
+    if(!tour || active!==tour)return;
+
+    const host=byId('ppi-step-highlights');
+
+    if(!host)return;
+
+    const globalStyle=ppiNormalizeHighlightStyle(
+      tour.display?.highlightStyle
+    );
+
+    const globalName=ppiPanoramaDesignOptions.find(
+      option=>option[0]===globalStyle
+    )?.[1]||'Transparent';
+
+    for(const input of host.querySelectorAll(
+      '[data-ppi-panorama-design]'
+    )){
+
+      const image=tour.images.find(
+        item=>String(item.id)===
+          input.dataset.ppiPanoramaDesign
+      );
+
+      if(!image)continue;
+
+      input.value=ppiPanoramaDesignValue(
+        image.highlightStyle
+      );
+
+      input.options[0].textContent=
+        'Standard ('+globalName+')';
+
+      input.title=input.value
+        ? 'Individuelles Highlight-Design: '+
+          input.options[input.selectedIndex].textContent
+        : 'Standard der Tour: '+globalName;
+
+      input.disabled=Boolean(
+        ppiHighlightInfoSave.busy
+      );
+    }
+  }
+
+  function ppiCreatePanoramaDesignSelect(tour,image){
+
+    const input=document.createElement('select');
+
+    input.className='ppi-panorama-highlight-design';
+
+    input.dataset.ppiPanoramaDesign=String(image.id);
+
+    input.setAttribute(
+      'aria-label',
+      'Highlight-Design für '+(image.name||'Panorama')
+    );
+
+    for(const [value,label] of ppiPanoramaDesignOptions){
+
+      const option=document.createElement('option');
+
+      option.value=value;
+      option.textContent=label;
+
+      input.append(option);
+    }
+
+    const globalStyle=ppiNormalizeHighlightStyle(
+      tour.display?.highlightStyle
+    );
+
+    const globalName=ppiPanoramaDesignOptions.find(
+      option=>option[0]===globalStyle
+    )?.[1]||'Transparent';
+
+    input.options[0].textContent=
+      'Standard ('+globalName+')';
+
+    input.value=ppiPanoramaDesignValue(
+      image.highlightStyle
+    );
+
+    input.title='Highlight-Design für dieses Panorama';
+
+    input.addEventListener('change',async()=>{
+
+      const id=input.dataset.ppiPanoramaDesign;
+
+      const target=active===tour
+        ? tour.images.find(
+            item=>String(item.id)===id
+          )
+        : null;
+
+      const value=ppiPanoramaDesignValue(
+        input.value
+      );
+
+      if(!target ||
+         ppiHighlightInfoSave.busy ||
+         ppiTourAutoManual){
+
+        ppiSyncPanoramaDesignControls(tour);
+        return;
+      }
+
+      if(ppiPanoramaDesignValue(
+        target.highlightStyle
+      )===value)return;
+
+      const tourId=String(tour.id);
+
+      const valid=()=>
+        active===tour &&
+        String(ppiTourAutoId)===tourId &&
+        !ppiTourAutoManual &&
+        tour.images.includes(target) &&
+        !byId('ppi-step-highlights').hidden;
+
+      if(!valid()){
+
+        ppiSyncPanoramaDesignControls(tour);
+        return;
+      }
+
+      const hadProperty=
+        Object.prototype.hasOwnProperty.call(
+          target,'highlightStyle'
+        );
+
+      const previous=target.highlightStyle;
+
+      const next=value||null;
+
+      let applied=false;
+
+      // Reuse the existing highlight save lock.
+
+      ppiHighlightInfoSave.busy=true;
+
+      ppiSyncPanoramaDesignControls(tour);
+
+      input.value=value;
+
+      try{
+
+        await ppiTourAutoWait();
+
+        if(!valid()){
+
+          throw new Error(
+            'Tour wurde gewechselt.'
+          );
+        }
+
+        target.highlightStyle=next;
+        applied=true;
+
+        ppiTourAutoMessage('Speichere …');
+
+        const signature=ppiTourAutoSignature(
+          ppiTourAutoValues()
+        );
+
+        if(signature!==ppiTourAutoLast){
+
+          await ppiTourAutoFlush();
+
+          if(!valid() ||
+             ppiTourAutoFailed ||
+             ppiTourAutoLast!==signature){
+
+            throw new Error(
+              'Server hat das Design nicht bestätigt.'
+            );
+          }
+        }
+
+      }catch(error){
+
+        // Restore only the affected panorama setting.
+
+        if(applied &&
+           active===tour &&
+           tour.images.includes(target) &&
+           target.highlightStyle===next){
+
+          if(hadProperty){
+            target.highlightStyle=previous;
+          }else{
+            delete target.highlightStyle;
+          }
+        }
+
+        notify(
+          'Highlight-Design konnte nicht gespeichert werden: '+
+          error.message,
+          true
+        );
+
+      }finally{
+
+        ppiHighlightInfoSave.busy=false;
+
+        ppiSyncPanoramaDesignControls(tour);
+
+        if(input.isConnected){
+          input.focus({preventScroll:true});
+        }
+
+        if(active===tour &&
+           !ppiTourAutoFailed &&
+           !ppiTourAutoManual){
+
+          ppiTourAutoSchedule();
+        }
+      }
+    });
+
+    return input;
+  }
+
+  /* END PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
   function ppiRenderHighlightInformation(){
 
     const host=byId('ppi-step-highlights');
@@ -2143,6 +2408,8 @@
       : '';
 
     host.ppiSelected=selectedId;
+
+    ppiSyncPanoramaDesignControls(tour);
 
     const signature=ppiHighlightInfoSignature(tour);
 
@@ -2258,10 +2525,45 @@
 
       card.addEventListener('click',()=>choose(id,true));
 
-      sidebar.append(card);
+      const tile=document.createElement('div');
+
+      tile.className='ppi-panorama-design-tile';
+
+      tile.dataset.selected=
+        card.getAttribute('aria-pressed');
+
+      tile.append(
+        card,
+        ppiCreatePanoramaDesignSelect(tour,image)
+      );
+
+      sidebar.append(tile);
     }
 
     sidebar.scrollTop=previousScroll;
+    host.querySelector(
+      '.ppi-panorama-mobile-design'
+    )?.remove();
+
+    if(selected){
+
+      const mobileDesign=document.createElement('div');
+
+      mobileDesign.className=
+        'ppi-panorama-mobile-design';
+
+      const label=document.createElement('span');
+
+      label.textContent='Highlight-Design';
+
+      mobileDesign.append(
+        label,
+        ppiCreatePanoramaDesignSelect(tour,selected)
+      );
+
+      select.after(mobileDesign);
+    }
+
     select.value=selectedId;
 
     select.disabled=!images.length;

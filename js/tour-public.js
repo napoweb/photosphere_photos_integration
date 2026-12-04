@@ -3407,8 +3407,8 @@
   // Gemeinsame Geometrie und Animation fuer
   // Objektgebunden und Ortsschild.
   function ppiUsesAnchoredHighlight(){
-    return display.highlightStyle==='anchored' ||
-           display.highlightStyle==='town-sign';
+    return ppiEffectiveHighlightStyle==='anchored' ||
+           ppiEffectiveHighlightStyle==='town-sign';
   }
 
   function ppiTownSignPath(point,rect,joint=null){
@@ -3710,7 +3710,7 @@
 
     /* PPI COMPACT TOWN SIGN V4.7 */
 
-    if(display.highlightStyle==='town-sign'){
+    if(ppiEffectiveHighlightStyle==='town-sign'){
 
       const excerpt=n.label.querySelector(
         '.ppi-town-sign-excerpt'
@@ -3984,7 +3984,7 @@
 
   function ppiFitTownSignText(state,view){
 
-    if(display.highlightStyle!=='town-sign')return;
+    if(ppiEffectiveHighlightStyle!=='town-sign')return;
 
     const name=state.n.name;
     const face=name.closest('.ppi-sign-face');
@@ -4435,12 +4435,47 @@
 
   /* END PPI ANCHORED HIGHLIGHT V2 */
 
+
+  /* PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
+  let ppiEffectiveHighlightStyle='glass';
+
+  function ppiResolvePanoramaHighlightStyle(
+    individual,global
+  ){
+
+    const allowed=[
+      'glass','minimal','card','anchored','town-sign'
+    ];
+
+    if(allowed.includes(individual)){
+      return individual;
+    }
+
+    return allowed.includes(global)
+      ? global
+      : 'glass';
+  }
+
+  /* END PPI PANORAMA HIGHLIGHT DESIGN V1 */
+
   async function showImage(id) {
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
     current = Number(id);
     const token=++loaderToken;
+
     ppiAnchorHide();
+    ppiHighlightInfoHide();
+
+    ppiEffectiveHighlightStyle=
+      ppiResolvePanoramaHighlightStyle(
+        img.highlightStyle,
+        display.highlightStyle
+      );
+
+    root.dataset.highlightStyle=
+      ppiEffectiveHighlightStyle;
     resetCinemaMode();
     clearTimeout(preloadTimer);
     // Keep the requested image's in-flight preload alive. Cancelling it here
@@ -4568,8 +4603,8 @@
       const data=await response.json();if(!data.success||!data.tour)throw new Error('Tour konnte nicht geladen werden.');
       tour=data.tour;display=tour.display||{};
       // PPI HIGHLIGHT DESIGN V1: presentation only.
-      root.dataset.highlightStyle=['glass','minimal','card','anchored','town-sign'].includes(display.highlightStyle)
-        ? display.highlightStyle : 'glass';
+      ppiEffectiveHighlightStyle=ppiResolvePanoramaHighlightStyle(null,display.highlightStyle);
+      root.dataset.highlightStyle=ppiEffectiveHighlightStyle;
       byId('ppi-public-title').textContent=tour.name;
       applyTourWatermark(display);
       // Enabled in tour settings means available, not automatically expanded.
