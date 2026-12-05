@@ -86,6 +86,8 @@ final class FreshUserConfiguration {
                 self::TOUR_KEY,
                 self::STARTPAGE_KEY,
                 self::GLOBAL_KEY,
+                'ui_appearance',
+                'startpage_design_presets',
             ],
             true
         )) {

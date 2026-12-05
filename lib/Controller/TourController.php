@@ -467,9 +467,128 @@ final class TourController extends Controller {
         return is_string($actual) && hash_equals($actual, $expected);
     }
 
+    // PPI ACCOUNT WRITE SYNCHRONIZATION V1
+    private function withAccountWriteLock(
+        string $owner,
+        ?string $type,
+        ?string $id,
+        callable $operation
+    ): JSONResponse {
+
+        $headers = [
+            'Cache-Control' => 'private, no-store',
+        ];
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            str_contains($owner, "\0")
+        ) {
+
+            return new JSONResponse([
+                'success' => false,
+                'error' => 'Anmeldung erforderlich',
+            ], 401, $headers);
+        }
+
+        if (
+            ($type === null) !== ($id === null) ||
+            ($type !== null && !in_array($type, ['tour', 'startpage'], true)) ||
+            ($id !== null && !preg_match('/^[a-f0-9]{24}$/D', $id))
+        ) {
+
+            return new JSONResponse([
+                'success' => false,
+                'error' => 'Ressource nicht gefunden',
+            ], 404, $headers);
+        }
+
+        try {
+
+            if ($id === null) {
+
+                return $this->ownerSynchronization
+                    ->withOwnerLock(
+                        $owner,
+                        $operation
+                    );
+            }
+
+            return $this->ownerSynchronization
+                ->withOwnerAndResourceLock(
+                    $owner,
+                    $type,
+                    $id,
+                    $operation
+                );
+
+        } catch (\OCP\Lock\LockedException $e) {
+
+            $response = new JSONResponse([
+                'success' => false,
+                'busy' => true,
+                'error' => 'Die Einstellungen werden gerade bearbeitet. Bitte erneut versuchen.',
+            ], 409, $headers);
+
+            $response->addHeader(
+                'Retry-After',
+                '1'
+            );
+
+            return $response;
+
+        } catch (\Throwable $e) {
+
+            try {
+
+                $this->visitorLogger->warning(
+                    'Photo Sphere synchronized account write failed.',
+                    ['app' => self::APP_ID]
+                );
+
+            } catch (\Throwable $loggingError) {
+
+                // Do not expose internal failures.
+            }
+
+            return new JSONResponse([
+                'success' => false,
+                'error' => 'Die Änderung konnte nicht sicher gespeichert werden.',
+            ], 503, $headers);
+        }
+    }
+
+    private function persistAccountValue(string $uid, string $key, string $value): void {
+        $this->ownerSynchronization->assertOwnerLockHeld($uid);
+        if ($this->userId() !== $uid) {
+            throw new \LogicException('Account persistence owner mismatch.');
+        }
+        // Validate the key and read its actual current value before writing.
+        $current = $this->freshConfiguration->getString($uid, $key);
+        if ($current !== $value) {
+            $this->config->setUserValue($uid, self::APP_ID, $key, $value);
+        }
+        if ($this->freshConfiguration->getString($uid, $key) !== $value) {
+            throw new \RuntimeException('Account configuration persistence could not be verified.');
+        }
+    }
+
+    private function removeAccountValue(string $uid, string $key): void {
+        $this->ownerSynchronization->assertOwnerLockHeld($uid);
+        if ($this->userId() !== $uid) {
+            throw new \LogicException('Account persistence owner mismatch.');
+        }
+        if ($this->freshConfiguration->getString($uid, $key) !== null) {
+            $this->config->deleteUserValue($uid, self::APP_ID, $key);
+        }
+        if ($this->freshConfiguration->getString($uid, $key) !== null) {
+            throw new \RuntimeException('Account configuration deletion could not be verified.');
+        }
+    }
+
     private function persistStartPages(string $uid, array $pages): void {
-        $this->config->setUserValue($uid, self::APP_ID, 'tour_start_pages',
-            json_encode(array_values($pages), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+        $this->persistAccountValue($uid, 'tour_start_pages',
+            json_encode(array_values($pages), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
     }
 
 
@@ -688,7 +807,12 @@ final class TourController extends Controller {
         'descriptionColor', 'backgroundColor', 'headerBackgroundColor', 'backgroundFileId'];
 
     private function startPagePresets(string $uid): array {
-        $raw = json_decode($this->config->getUserValue($uid, self::APP_ID, 'startpage_design_presets', '[]'), true);
+        $encoded = $this->freshConfiguration->getString($uid, 'startpage_design_presets', '[]');
+        $shape = json_decode($encoded, false, 512, JSON_THROW_ON_ERROR);
+        if (!is_array($shape)) {
+            throw new \UnexpectedValueException('Invalid preset list.');
+        }
+        $raw = json_decode($encoded, true, 512, JSON_THROW_ON_ERROR);
         return is_array($raw) ? array_values(array_filter($raw, static fn($p) =>
             is_array($p) && is_string($p['id'] ?? null) && is_string($p['name'] ?? null)
             && is_array($p['design'] ?? null))) : [];
@@ -724,169 +848,184 @@ final class TourController extends Controller {
     public function saveStartPagePreset(): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $name = trim((string)$this->request->getParam('name', ''));
-        $id = (string)$this->request->getParam('id', '');
-        $raw = (string)$this->request->getParam('design', '');
-        if ($name === '' || mb_strlen($name) > 80 || strlen($raw) > 4096) {
-            return $this->error('Ungültiger Preset-Name oder zu große Vorlage');
-        }
-        $design = $this->validPresetDesign(json_decode($raw, true), $uid);
-        if ($design === null) { return $this->error('Ungültiges Design oder Hintergrundbild nicht verfügbar', 400); }
-        $presets = $this->startPagePresets($uid);
-        if ($id !== '') {
-            foreach ($presets as &$preset) {
-                if ($preset['id'] !== $id) { continue; }
-                $preset['name'] = $name;
-                $preset['design'] = $design;
-                $preset['modified'] = gmdate('c');
-                $this->config->setUserValue($uid, self::APP_ID, 'startpage_design_presets', json_encode($presets, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-                return new JSONResponse(['success' => true, 'preset' => $preset]);
+
+        return $this->withAccountWriteLock($uid, null, null, function () use ($uid): JSONResponse {
+            $name = trim((string)$this->request->getParam('name', ''));
+            $id = (string)$this->request->getParam('id', '');
+            $raw = (string)$this->request->getParam('design', '');
+            if ($name === '' || mb_strlen($name) > 80 || strlen($raw) > 4096) {
+                return $this->error('Ungültiger Preset-Name oder zu große Vorlage');
             }
-            return $this->error('Preset nicht gefunden', 404);
-        }
-        if (count($presets) >= 30) { return $this->error('Maximal 30 eigene Presets'); }
-        $preset = ['id' => bin2hex(random_bytes(12)), 'name' => $name, 'design' => $design, 'modified' => gmdate('c')];
-        $presets[] = $preset;
-        $this->config->setUserValue($uid, self::APP_ID, 'startpage_design_presets', json_encode($presets, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-        return new JSONResponse(['success' => true, 'preset' => $preset]);
+            $design = $this->validPresetDesign(json_decode($raw, true), $uid);
+            if ($design === null) { return $this->error('Ungültiges Design oder Hintergrundbild nicht verfügbar', 400); }
+            $presets = $this->startPagePresets($uid);
+            if ($id !== '') {
+                foreach ($presets as &$preset) {
+                    if ($preset['id'] !== $id) { continue; }
+                    $preset['name'] = $name;
+                    $preset['design'] = $design;
+                    $preset['modified'] = gmdate('c');
+                    $this->persistAccountValue($uid, 'startpage_design_presets', json_encode($presets, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+                    return new JSONResponse(['success' => true, 'preset' => $preset]);
+                }
+                return $this->error('Preset nicht gefunden', 404);
+            }
+            if (count($presets) >= 30) { return $this->error('Maximal 30 eigene Presets'); }
+            $preset = ['id' => bin2hex(random_bytes(12)), 'name' => $name, 'design' => $design, 'modified' => gmdate('c')];
+            $presets[] = $preset;
+            $this->persistAccountValue($uid, 'startpage_design_presets', json_encode($presets, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            return new JSONResponse(['success' => true, 'preset' => $preset]);
+        });
     }
 
     #[NoAdminRequired]
     public function deleteStartPagePreset(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $presets = $this->startPagePresets($uid);
-        $remaining = array_values(array_filter($presets, static fn($preset) => $preset['id'] !== $id));
-        if (count($presets) === count($remaining)) { return $this->error('Preset nicht gefunden', 404); }
-        $this->config->setUserValue($uid, self::APP_ID, 'startpage_design_presets', json_encode($remaining, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
-        return new JSONResponse(['success' => true]);
+
+        return $this->withAccountWriteLock($uid, null, null, function () use ($uid, $id): JSONResponse {
+            $presets = $this->startPagePresets($uid);
+            $remaining = array_values(array_filter($presets, static fn($preset) => $preset['id'] !== $id));
+            if (count($presets) === count($remaining)) { return $this->error('Preset nicht gefunden', 404); }
+            $this->persistAccountValue($uid, 'startpage_design_presets', json_encode($remaining, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR));
+            return new JSONResponse(['success' => true]);
+        });
     }
 
     #[NoAdminRequired]
     public function createStartPage(): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $name = trim((string)$this->request->getParam('name', ''));
-        if ($name === '' || mb_strlen($name) > 100) { return $this->error('Name: 1 bis 100 Zeichen'); }
-        $pages = $this->startPageRecords($uid);
-        if (count($pages) >= 30) { return $this->error('Maximal 30 Startseiten pro Benutzer'); }
-        $page = ['id' => bin2hex(random_bytes(12)), 'name' => $name,
-            'headline' => $name, 'description' => '', 'layout' => 'hero',
-            'headingColor' => '#ffffff', 'descriptionColor' => '#ffffff', 'backgroundColor' => '#000000',
-            'headerBackgroundColor' => '#000000',
-            'designEffect' => 'subtle',
-            'backgroundFileId' => 0, 'tileColumns' => 'auto', 'mobileColumns' => '2',
-            'tourIds' => [], 'created' => gmdate('c'), 'modified' => gmdate('c')];
-        $pages[] = $page;
-        $this->persistStartPages($uid, $pages);
-        return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($page)]);
+
+        return $this->withAccountWriteLock($uid, null, null, function () use ($uid): JSONResponse {
+            $name = trim((string)$this->request->getParam('name', ''));
+            if ($name === '' || mb_strlen($name) > 100) { return $this->error('Name: 1 bis 100 Zeichen'); }
+            $pages = $this->startPageRecords($uid);
+            if (count($pages) >= 30) { return $this->error('Maximal 30 Startseiten pro Benutzer'); }
+            $page = ['id' => bin2hex(random_bytes(12)), 'name' => $name,
+                'headline' => $name, 'description' => '', 'layout' => 'hero',
+                'headingColor' => '#ffffff', 'descriptionColor' => '#ffffff', 'backgroundColor' => '#000000',
+                'headerBackgroundColor' => '#000000',
+                'designEffect' => 'subtle',
+                'backgroundFileId' => 0, 'tileColumns' => 'auto', 'mobileColumns' => '2',
+                'tourIds' => [], 'created' => gmdate('c'), 'modified' => gmdate('c')];
+            $pages[] = $page;
+            $this->persistStartPages($uid, $pages);
+            return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($page)]);
+        });
     }
 
     #[NoAdminRequired]
     public function saveStartPage(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $name = trim((string)$this->request->getParam('name', ''));
-        $headline = trim((string)$this->request->getParam('headline', ''));
-        $description = trim((string)$this->request->getParam('description', ''));
-        $layout = (string)$this->request->getParam('layout', 'hero');
-        $headingColor = (string)$this->request->getParam('headingColor', '#ffffff');
-        $descriptionColor = (string)$this->request->getParam('descriptionColor', '#ffffff');
-        $designEffect = (string)$this->request->getParam('designEffect', 'subtle');
-        $backgroundColor = (string)$this->request->getParam('backgroundColor', '#000000');
-        $headerBackgroundColor = (string)$this->request->getParam('headerBackgroundColor', $backgroundColor);
-        $backgroundFileIdRaw = $this->request->getParam('backgroundFileId', '0');
-        $backgroundFileId = filter_var($backgroundFileIdRaw, FILTER_VALIDATE_INT);
-        $tileColumns = (string)$this->request->getParam('tileColumns', 'auto');
-        $mobileColumns = (string)$this->request->getParam('mobileColumns', '1');
-        if ($name === '' || mb_strlen($name) > 100 || mb_strlen($headline) > 120 ||
-            mb_strlen($description) > 1000 || !in_array($layout, ['hero', 'split', 'gallery'], true) ||
-            !preg_match('/^#[0-9a-fA-F]{6}$/D', $headingColor) ||
-            !preg_match('/^#[0-9a-fA-F]{6}$/D', $descriptionColor) ||
-            !in_array($designEffect, ['subtle', 'glass', 'glossy'], true) ||
-            !preg_match('/^#[0-9a-fA-F]{6}$/D', $backgroundColor) ||
-            !preg_match('/^#[0-9a-fA-F]{6}$/D', $headerBackgroundColor) ||
-            $backgroundFileId === false || $backgroundFileId < 0 ||
-            !in_array($tileColumns, ['auto', '2', '3', '4', '5'], true) ||
-            !in_array($mobileColumns, ['auto', '1', '2', '3'], true)) {
-            return $this->error('Ungültige Startseiten-Einstellungen');
-        }
-        $requested = json_decode((string)$this->request->getParam('tourIds', '[]'), true);
-        $requestedBindings = json_decode((string)$this->request->getParam('tourShareBindings', '{}'), true);
-        if (!is_array($requestedBindings) || array_is_list($requestedBindings) && $requestedBindings !== []) {
-            return $this->error('Ungültige Freigabelink-Zuordnung');
-        }
-        if (!is_array($requested) || count($requested) > 30 || !array_is_list($requested)) {
-            return $this->error('Ungültige Tour-Auswahl');
-        }
-        $ownedIds = array_column($this->records($uid), 'id');
-        $tourIds = [];
-        foreach ($requested as $tourId) {
-            if (!is_string($tourId) || !in_array($tourId, $ownedIds, true)) {
-                return $this->error('Mindestens eine Tour ist nicht verfügbar', 403);
+
+        return $this->withAccountWriteLock($uid, 'startpage', $id, function () use ($uid, $id): JSONResponse {
+            $name = trim((string)$this->request->getParam('name', ''));
+            $headline = trim((string)$this->request->getParam('headline', ''));
+            $description = trim((string)$this->request->getParam('description', ''));
+            $layout = (string)$this->request->getParam('layout', 'hero');
+            $headingColor = (string)$this->request->getParam('headingColor', '#ffffff');
+            $descriptionColor = (string)$this->request->getParam('descriptionColor', '#ffffff');
+            $designEffect = (string)$this->request->getParam('designEffect', 'subtle');
+            $backgroundColor = (string)$this->request->getParam('backgroundColor', '#000000');
+            $headerBackgroundColor = (string)$this->request->getParam('headerBackgroundColor', $backgroundColor);
+            $backgroundFileIdRaw = $this->request->getParam('backgroundFileId', '0');
+            $backgroundFileId = filter_var($backgroundFileIdRaw, FILTER_VALIDATE_INT);
+            $tileColumns = (string)$this->request->getParam('tileColumns', 'auto');
+            $mobileColumns = (string)$this->request->getParam('mobileColumns', '1');
+            if ($name === '' || mb_strlen($name) > 100 || mb_strlen($headline) > 120 ||
+                mb_strlen($description) > 1000 || !in_array($layout, ['hero', 'split', 'gallery'], true) ||
+                !preg_match('/^#[0-9a-fA-F]{6}$/D', $headingColor) ||
+                !preg_match('/^#[0-9a-fA-F]{6}$/D', $descriptionColor) ||
+                !in_array($designEffect, ['subtle', 'glass', 'glossy'], true) ||
+                !preg_match('/^#[0-9a-fA-F]{6}$/D', $backgroundColor) ||
+                !preg_match('/^#[0-9a-fA-F]{6}$/D', $headerBackgroundColor) ||
+                $backgroundFileId === false || $backgroundFileId < 0 ||
+                !in_array($tileColumns, ['auto', '2', '3', '4', '5'], true) ||
+                !in_array($mobileColumns, ['auto', '1', '2', '3'], true)) {
+                return $this->error('Ungültige Startseiten-Einstellungen');
             }
-            if (!in_array($tourId, $tourIds, true)) { $tourIds[] = $tourId; }
-        }
-        $bindings = [];
-        foreach ($tourIds as $tourId) {
-            $binding = $requestedBindings[$tourId] ?? 'main';
-            if (!is_string($binding) || ($binding !== 'main' &&
-                !preg_match('/^share:[a-f0-9]{16}$/D', $binding))) {
-                return $this->error('Ungültiger Tour-Freigabelink');
+            $requested = json_decode((string)$this->request->getParam('tourIds', '[]'), true);
+            $requestedBindings = json_decode((string)$this->request->getParam('tourShareBindings', '{}'), true);
+            if (!is_array($requestedBindings) || array_is_list($requestedBindings) && $requestedBindings !== []) {
+                return $this->error('Ungültige Freigabelink-Zuordnung');
             }
-            // Keep an explicitly selected but later revoked link pinned and unavailable.
-            $bindings[$tourId] = $binding;
-        }
-        if ($backgroundFileId > 0 && $this->image($uid, $backgroundFileId) === null) {
-            return $this->error('Hintergrundbild nicht verfügbar oder keine Leseberechtigung', 403);
-        }
-        $pages = $this->startPageRecords($uid);
-        foreach ($pages as &$page) {
-            if ($page['id'] !== $id) { continue; }
-            $page['name'] = $name;
-            $page['headline'] = $headline;
-            $page['description'] = $description;
-            $page['layout'] = $layout;
-            $page['headingColor'] = $headingColor;
-            $page['descriptionColor'] = $descriptionColor;
-            $page['designEffect'] = $designEffect;
-            $page['backgroundColor'] = $backgroundColor;
-            $page['headerBackgroundColor'] = $headerBackgroundColor;
-            $page['backgroundFileId'] = $backgroundFileId;
-            $page['tileColumns'] = $tileColumns;
-            $page['mobileColumns'] = $mobileColumns;
-            $page['tourIds'] = $tourIds;
-            $page['tourShareBindings'] = $bindings;
-            $page['modified'] = gmdate('c');
-            $this->persistStartPages($uid, $pages);
-            return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($page)]);
-        }
-        unset($page);
-        return $this->error('Startseite nicht gefunden', 404);
+            if (!is_array($requested) || count($requested) > 30 || !array_is_list($requested)) {
+                return $this->error('Ungültige Tour-Auswahl');
+            }
+            $ownedIds = array_column($this->records($uid), 'id');
+            $tourIds = [];
+            foreach ($requested as $tourId) {
+                if (!is_string($tourId) || !in_array($tourId, $ownedIds, true)) {
+                    return $this->error('Mindestens eine Tour ist nicht verfügbar', 403);
+                }
+                if (!in_array($tourId, $tourIds, true)) { $tourIds[] = $tourId; }
+            }
+            $bindings = [];
+            foreach ($tourIds as $tourId) {
+                $binding = $requestedBindings[$tourId] ?? 'main';
+                if (!is_string($binding) || ($binding !== 'main' &&
+                    !preg_match('/^share:[a-f0-9]{16}$/D', $binding))) {
+                    return $this->error('Ungültiger Tour-Freigabelink');
+                }
+                // Keep an explicitly selected but later revoked link pinned and unavailable.
+                $bindings[$tourId] = $binding;
+            }
+            if ($backgroundFileId > 0 && $this->image($uid, $backgroundFileId) === null) {
+                return $this->error('Hintergrundbild nicht verfügbar oder keine Leseberechtigung', 403);
+            }
+            $pages = $this->startPageRecords($uid);
+            foreach ($pages as &$page) {
+                if ($page['id'] !== $id) { continue; }
+                $page['name'] = $name;
+                $page['headline'] = $headline;
+                $page['description'] = $description;
+                $page['layout'] = $layout;
+                $page['headingColor'] = $headingColor;
+                $page['descriptionColor'] = $descriptionColor;
+                $page['designEffect'] = $designEffect;
+                $page['backgroundColor'] = $backgroundColor;
+                $page['headerBackgroundColor'] = $headerBackgroundColor;
+                $page['backgroundFileId'] = $backgroundFileId;
+                $page['tileColumns'] = $tileColumns;
+                $page['mobileColumns'] = $mobileColumns;
+                $page['tourIds'] = $tourIds;
+                $page['tourShareBindings'] = $bindings;
+                $page['modified'] = gmdate('c');
+                $this->persistStartPages($uid, $pages);
+                return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($page)]);
+            }
+            unset($page);
+            return $this->error('Startseite nicht gefunden', 404);
+        });
     }
 
     #[NoAdminRequired]
     public function duplicateStartPage(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $pages = $this->startPageRecords($uid);
-        if (count($pages) >= 30) { return $this->error('Maximal 30 Startseiten pro Benutzer'); }
-        foreach ($pages as $page) {
-            if ($page['id'] !== $id) { continue; }
-            $copy = $page;
-            $copy['id'] = bin2hex(random_bytes(12));
-            $copy['name'] = mb_substr($page['name'], 0, 92) . ' (Kopie)';
-            $copy['created'] = gmdate('c');
-            $copy['modified'] = gmdate('c');
-            // Deliberately exclude any future access tokens, passwords and public state.
-            unset($copy['publicToken'], $copy['sharePasswordHash'], $copy['passwordProtected'], $copy['shareLinks'], $copy['shareExpiresOn']);
-            $copy['tourPasswordMode'] = 'keep';
-            $copy['tourPasswordSelected'] = [];
-            $pages[] = $copy;
-            $this->persistStartPages($uid, $pages);
-            return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($copy)]);
-        }
-        return $this->error('Startseite nicht gefunden', 404);
+
+        return $this->withAccountWriteLock($uid, 'startpage', $id, function () use ($uid, $id): JSONResponse {
+            $pages = $this->startPageRecords($uid);
+            if (count($pages) >= 30) { return $this->error('Maximal 30 Startseiten pro Benutzer'); }
+            foreach ($pages as $page) {
+                if ($page['id'] !== $id) { continue; }
+                $copy = $page;
+                $copy['id'] = bin2hex(random_bytes(12));
+                $copy['name'] = mb_substr($page['name'], 0, 92) . ' (Kopie)';
+                $copy['created'] = gmdate('c');
+                $copy['modified'] = gmdate('c');
+                // Deliberately exclude any future access tokens, passwords and public state.
+                unset($copy['publicToken'], $copy['sharePasswordHash'], $copy['passwordProtected'], $copy['shareLinks'], $copy['shareExpiresOn']);
+                $copy['tourPasswordMode'] = 'keep';
+                $copy['tourPasswordSelected'] = [];
+                $pages[] = $copy;
+                $this->persistStartPages($uid, $pages);
+                return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($copy)]);
+            }
+            return $this->error('Startseite nicht gefunden', 404);
+        });
     }
 
     #[NoAdminRequired]
@@ -894,7 +1033,7 @@ final class TourController extends Controller {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
 
-        return $this->withVisitorResourceLock(
+        return $this->withAccountWriteLock(
             $uid,
             'startpage',
             $id,
@@ -932,93 +1071,96 @@ final class TourController extends Controller {
     public function shareStartPage(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $enabled = (string)$this->request->getParam('enabled', '0') === '1';
-        $expiry = $this->request->getParam('expiresOn', '');
-        if (!is_string($expiry) || ($expiry !== '' &&
-            (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expiry) ||
-             !($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiry, new \DateTimeZone('UTC'))) ||
-             $date->format('Y-m-d') !== $expiry || $this->shareExpiryReached($expiry, $uid)))) {
-            return $this->error('Ungültiges Ablaufdatum');
-        }
-        $password = $this->request->getParam('password', '');
-        $passwordAction = (string)$this->request->getParam('passwordAction', '');
-        if (!is_string($password) || strlen($password) > 512 || !in_array($passwordAction, ['', 'remove'], true)) {
-            return $this->error('Ungültige Passwort-Aktion');
-        }
-        if ($enabled && $password !== '' && ($error = $this->validateSharePassword($password)) !== null) {
-            return $error;
-        }
-        $modeRaw = $this->request->getParam('tourPasswordMode', null);
-        if ($modeRaw !== null && (!is_string($modeRaw) ||
-            !in_array($modeRaw, ['keep', 'all', 'selected'], true))) {
-            return $this->error('Ungültige Tour-Passwortregel');
-        }
-        $selectedRaw = $this->request->getParam('tourPasswordSelected', null);
-        $selected = null;
-        if ($selectedRaw !== null) {
-            $selected = is_string($selectedRaw) ? json_decode($selectedRaw, true) : $selectedRaw;
-            if (!is_array($selected) || !array_is_list($selected) || count($selected) > 30 ||
-                count($selected) !== count(array_unique(array_filter($selected, 'is_string'))) ||
-                count(array_filter($selected, 'is_string')) !== count($selected)) {
-                return $this->error('Ungültige Tour-Auswahl für die Passwortregel');
+
+        return $this->withAccountWriteLock($uid, 'startpage', $id, function () use ($uid, $id): JSONResponse {
+            $enabled = (string)$this->request->getParam('enabled', '0') === '1';
+            $expiry = $this->request->getParam('expiresOn', '');
+            if (!is_string($expiry) || ($expiry !== '' &&
+                (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expiry) ||
+                 !($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiry, new \DateTimeZone('UTC'))) ||
+                 $date->format('Y-m-d') !== $expiry || $this->shareExpiryReached($expiry, $uid)))) {
+                return $this->error('Ungültiges Ablaufdatum');
             }
-        }
-        // PPI PROTECTED TOUR TILE VISIBILITY 2026-11-24
-        $showProtectedRaw = $this->request->getParam('showPasswordProtectedTours', null);
-        if ($showProtectedRaw !== null && !in_array($showProtectedRaw, ['0', '1', 0, 1, false, true], true)) {
-            return $this->error('Ungültige Sichtbarkeitseinstellung');
-        }
-        $pages = $this->startPageRecords($uid);
-        foreach ($pages as &$page) {
-            if ($page['id'] !== $id) { continue; }
-            $effectiveMode = $modeRaw ?? ($page['tourPasswordMode'] ?? 'keep');
-            $effectiveSelected = $selected ?? ($page['tourPasswordSelected'] ?? []);
-            if (!is_array($effectiveSelected) || !is_array($page['tourIds'] ?? null)) {
-                return $this->error('Ungültige Tour-Konfiguration');
+            $password = $this->request->getParam('password', '');
+            $passwordAction = (string)$this->request->getParam('passwordAction', '');
+            if (!is_string($password) || strlen($password) > 512 || !in_array($passwordAction, ['', 'remove'], true)) {
+                return $this->error('Ungültige Passwort-Aktion');
             }
-            foreach ($effectiveSelected as $tourId) {
-                if (!in_array($tourId, $page['tourIds'], true)) {
-                    return $this->error('Nur eingebundene Touren dürfen ausgewählt werden');
+            if ($enabled && $password !== '' && ($error = $this->validateSharePassword($password)) !== null) {
+                return $error;
+            }
+            $modeRaw = $this->request->getParam('tourPasswordMode', null);
+            if ($modeRaw !== null && (!is_string($modeRaw) ||
+                !in_array($modeRaw, ['keep', 'all', 'selected'], true))) {
+                return $this->error('Ungültige Tour-Passwortregel');
+            }
+            $selectedRaw = $this->request->getParam('tourPasswordSelected', null);
+            $selected = null;
+            if ($selectedRaw !== null) {
+                $selected = is_string($selectedRaw) ? json_decode($selectedRaw, true) : $selectedRaw;
+                if (!is_array($selected) || !array_is_list($selected) || count($selected) > 30 ||
+                    count($selected) !== count(array_unique(array_filter($selected, 'is_string'))) ||
+                    count(array_filter($selected, 'is_string')) !== count($selected)) {
+                    return $this->error('Ungültige Tour-Auswahl für die Passwortregel');
                 }
             }
-            $willHavePassword = $enabled && $passwordAction !== 'remove' &&
-                ($password !== '' || !empty($page['sharePasswordHash']));
-            if ($enabled && $effectiveMode !== 'keep' && !$willHavePassword) {
-                return $this->error('Zum Freischalten von Touren muss die Startseite passwortgeschützt sein');
+            // PPI PROTECTED TOUR TILE VISIBILITY 2026-11-24
+            $showProtectedRaw = $this->request->getParam('showPasswordProtectedTours', null);
+            if ($showProtectedRaw !== null && !in_array($showProtectedRaw, ['0', '1', 0, 1, false, true], true)) {
+                return $this->error('Ungültige Sichtbarkeitseinstellung');
             }
-            $oldToken = $page['publicToken'] ?? null;
-            if (!$enabled) {
-                unset($page['publicToken']);
-                if (is_string($oldToken)) {
-                    $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($oldToken));
+            $pages = $this->startPageRecords($uid);
+            foreach ($pages as &$page) {
+                if ($page['id'] !== $id) { continue; }
+                $effectiveMode = $modeRaw ?? ($page['tourPasswordMode'] ?? 'keep');
+                $effectiveSelected = $selected ?? ($page['tourPasswordSelected'] ?? []);
+                if (!is_array($effectiveSelected) || !is_array($page['tourIds'] ?? null)) {
+                    return $this->error('Ungültige Tour-Konfiguration');
                 }
-            } else {
-                if (empty($page['publicToken'])) {
-                    $page['publicToken'] = bin2hex(random_bytes(24));
+                foreach ($effectiveSelected as $tourId) {
+                    if (!in_array($tourId, $page['tourIds'], true)) {
+                        return $this->error('Nur eingebundene Touren dürfen ausgewählt werden');
+                    }
                 }
-                if ($passwordAction === 'remove') { unset($page['sharePasswordHash']); }
-                elseif ($password !== '') { $page['sharePasswordHash'] = password_hash($password, PASSWORD_DEFAULT); }
-                if ($expiry === '') { unset($page['shareExpiresOn']); }
-                else { $page['shareExpiresOn'] = $expiry; }
-                $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($page['publicToken']),
-                    json_encode(['uid' => $uid, 'id' => $id]));
+                $willHavePassword = $enabled && $passwordAction !== 'remove' &&
+                    ($password !== '' || !empty($page['sharePasswordHash']));
+                if ($enabled && $effectiveMode !== 'keep' && !$willHavePassword) {
+                    return $this->error('Zum Freischalten von Touren muss die Startseite passwortgeschützt sein');
+                }
+                $oldToken = $page['publicToken'] ?? null;
+                if (!$enabled) {
+                    unset($page['publicToken']);
+                    if (is_string($oldToken)) {
+                        $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($oldToken));
+                    }
+                } else {
+                    if (empty($page['publicToken'])) {
+                        $page['publicToken'] = bin2hex(random_bytes(24));
+                    }
+                    if ($passwordAction === 'remove') { unset($page['sharePasswordHash']); }
+                    elseif ($password !== '') { $page['sharePasswordHash'] = password_hash($password, PASSWORD_DEFAULT); }
+                    if ($expiry === '') { unset($page['shareExpiresOn']); }
+                    else { $page['shareExpiresOn'] = $expiry; }
+                    $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($page['publicToken']),
+                        json_encode(['uid' => $uid, 'id' => $id]));
+                }
+                if ($showProtectedRaw !== null) {
+                    $page['showPasswordProtectedTours'] = (string)$showProtectedRaw === '1';
+                }
+                if ($enabled) {
+                    $page['tourPasswordMode'] = $effectiveMode;
+                    $page['tourPasswordSelected'] = $effectiveMode === 'selected' ? $effectiveSelected : [];
+                } elseif (empty($page['shareLinks'])) {
+                    $page['tourPasswordMode'] = 'keep';
+                    $page['tourPasswordSelected'] = [];
+                } // Keep policies when secondary links remain active.
+                $page['modified'] = gmdate('c');
+                $this->persistStartPages($uid, $pages);
+                return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($page)]);
             }
-            if ($showProtectedRaw !== null) {
-                $page['showPasswordProtectedTours'] = (string)$showProtectedRaw === '1';
-            }
-            if ($enabled) {
-                $page['tourPasswordMode'] = $effectiveMode;
-                $page['tourPasswordSelected'] = $effectiveMode === 'selected' ? $effectiveSelected : [];
-            } elseif (empty($page['shareLinks'])) {
-                $page['tourPasswordMode'] = 'keep';
-                $page['tourPasswordSelected'] = [];
-            } // Keep policies when secondary links remain active.
-            $page['modified'] = gmdate('c');
-            $this->persistStartPages($uid, $pages);
-            return new JSONResponse(['success' => true, 'page' => $this->startPagePublicRecord($page)]);
-        }
-        unset($page);
-        return $this->error('Startseite nicht gefunden', 404);
+            unset($page);
+            return $this->error('Startseite nicht gefunden', 404);
+        });
     }
 
     /** PPI STARTPAGE MULTISHARE V1 2026-11-24 – rotate main link only. */
@@ -1026,21 +1168,24 @@ final class TourController extends Controller {
     public function rotateStartPageToken(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $pages = $this->startPageRecords($uid);
-        foreach ($pages as &$page) {
-            if ($page['id'] !== $id) { continue; }
-            if (empty($page['publicToken'])) { return $this->error('Hauptlink ist nicht aktiv', 409); }
-            $old = $page['publicToken'];
-            $new = bin2hex(random_bytes(24));
-            $page['publicToken'] = $new;
-            $page['modified'] = gmdate('c');
-            // Store new index and record before revoking old index; no recycled tokens.
-            $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($new), json_encode(['uid'=>$uid,'id'=>$id]));
-            $this->persistStartPages($uid, $pages);
-            $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($old));
-            return new JSONResponse(['success'=>true,'page'=>$this->startPagePublicRecord($page)]);
-        }
-        return $this->error('Startseite nicht gefunden', 404);
+
+        return $this->withAccountWriteLock($uid, 'startpage', $id, function () use ($uid, $id): JSONResponse {
+            $pages = $this->startPageRecords($uid);
+            foreach ($pages as &$page) {
+                if ($page['id'] !== $id) { continue; }
+                if (empty($page['publicToken'])) { return $this->error('Hauptlink ist nicht aktiv', 409); }
+                $old = $page['publicToken'];
+                $new = bin2hex(random_bytes(24));
+                $page['publicToken'] = $new;
+                $page['modified'] = gmdate('c');
+                // Store new index and record before revoking old index; no recycled tokens.
+                $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($new), json_encode(['uid'=>$uid,'id'=>$id]));
+                $this->persistStartPages($uid, $pages);
+                $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($old));
+                return new JSONResponse(['success'=>true,'page'=>$this->startPagePublicRecord($page)]);
+            }
+            return $this->error('Startseite nicht gefunden', 404);
+        });
     }
 
     /** Secondary start-page shares are independent of main-link activation. */
@@ -1048,122 +1193,128 @@ final class TourController extends Controller {
     public function createStartPageShareLink(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $name = trim((string)$this->request->getParam('name', ''));
-        $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn', ''));
-        $password = $this->request->getParam('password', '');
-        if ($name === '' || mb_strlen($name) > 60 || $expiry === null || !is_string($password)) {
-            return $this->error('Ungültige Bezeichnung, Ablaufdatum oder Passwort');
-        }
-        if ($password !== '' && ($error = $this->validateSharePassword($password)) !== null) { return $error; }
-        $pages = $this->startPageRecords($uid);
-        foreach ($pages as &$page) {
-            if ($page['id'] !== $id) { continue; }
-            $links = $page['shareLinks'] ?? [];
-            if (!is_array($links) || count($links) >= 12) { return $this->error('Maximal 12 zusätzliche Links pro Startseite'); }
-            $token = bin2hex(random_bytes(24));
-            $link = ['id'=>bin2hex(random_bytes(8)), 'token'=>$token, 'name'=>$name,
-                'expiresOn'=>$expiry, 'created'=>gmdate('c'),
-                'tourPasswordMode'=>'keep', 'tourPasswordSelected'=>[],
-                'showPasswordProtectedTours'=>true];
-            if ($password !== '') { $link['passwordHash'] = password_hash($password, PASSWORD_DEFAULT); }
-            $links[] = $link;
-            $page['shareLinks'] = $links;
-            $page['modified'] = gmdate('c');
-            $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($token), json_encode(['uid'=>$uid,'id'=>$id]));
-            $this->persistStartPages($uid, $pages);
-            return new JSONResponse(['success'=>true,'page'=>$this->startPagePublicRecord($page)]);
-        }
-        return $this->error('Startseite nicht gefunden', 404);
+
+        return $this->withAccountWriteLock($uid, 'startpage', $id, function () use ($uid, $id): JSONResponse {
+            $name = trim((string)$this->request->getParam('name', ''));
+            $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn', ''));
+            $password = $this->request->getParam('password', '');
+            if ($name === '' || mb_strlen($name) > 60 || $expiry === null || !is_string($password)) {
+                return $this->error('Ungültige Bezeichnung, Ablaufdatum oder Passwort');
+            }
+            if ($password !== '' && ($error = $this->validateSharePassword($password)) !== null) { return $error; }
+            $pages = $this->startPageRecords($uid);
+            foreach ($pages as &$page) {
+                if ($page['id'] !== $id) { continue; }
+                $links = $page['shareLinks'] ?? [];
+                if (!is_array($links) || count($links) >= 12) { return $this->error('Maximal 12 zusätzliche Links pro Startseite'); }
+                $token = bin2hex(random_bytes(24));
+                $link = ['id'=>bin2hex(random_bytes(8)), 'token'=>$token, 'name'=>$name,
+                    'expiresOn'=>$expiry, 'created'=>gmdate('c'),
+                    'tourPasswordMode'=>'keep', 'tourPasswordSelected'=>[],
+                    'showPasswordProtectedTours'=>true];
+                if ($password !== '') { $link['passwordHash'] = password_hash($password, PASSWORD_DEFAULT); }
+                $links[] = $link;
+                $page['shareLinks'] = $links;
+                $page['modified'] = gmdate('c');
+                $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($token), json_encode(['uid'=>$uid,'id'=>$id]));
+                $this->persistStartPages($uid, $pages);
+                return new JSONResponse(['success'=>true,'page'=>$this->startPagePublicRecord($page)]);
+            }
+            return $this->error('Startseite nicht gefunden', 404);
+        });
     }
 
     #[NoAdminRequired]
     public function updateStartPageShareLink(string $id, string $linkId): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $action = (string)$this->request->getParam('action', '');
-        if (!in_array($action, ['settings','password','removePassword','disable','enable','revoke','rotate','tourPolicy'], true)) {
-            return $this->error('Ungültige Aktion');
-        }
-        $name = null; $expiry = null; $password = null;
-        if ($action === 'settings') {
-            $name = trim((string)$this->request->getParam('name',''));
-            $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn',''));
-            if ($name === '' || mb_strlen($name) > 60 || $expiry === null) { return $this->error('Ungültige Link-Einstellungen'); }
-        }
-        if ($action === 'password') {
-            $password = $this->request->getParam('password','');
-            if (!is_string($password)) { return $this->error('Ungültiges Passwort'); }
-            if (($error = $this->validateSharePassword($password)) !== null) { return $error; }
-        }
-        $mode = null; $selected = []; $showProtected = true;
-        if ($action === 'tourPolicy') {
-            $mode = (string)$this->request->getParam('tourPasswordMode', 'keep');
-            $selectedRaw = json_decode((string)$this->request->getParam('tourPasswordSelected', '[]'), true);
-            $visibility = (string)$this->request->getParam('showPasswordProtectedTours', '1');
-            if (!in_array($mode, ['keep','all','selected'], true) || !is_array($selectedRaw) ||
-                !array_is_list($selectedRaw) || count($selectedRaw) > 30 ||
-                !in_array($visibility, ['0','1'], true)) {
-                return $this->error('Ungültige Passwortregel für diesen Startseitenlink');
+
+        return $this->withAccountWriteLock($uid, 'startpage', $id, function () use ($uid, $id, $linkId): JSONResponse {
+            $action = (string)$this->request->getParam('action', '');
+            if (!in_array($action, ['settings','password','removePassword','disable','enable','revoke','rotate','tourPolicy'], true)) {
+                return $this->error('Ungültige Aktion');
             }
-            $selected = $selectedRaw;
-            $showProtected = $visibility === '1';
-        }
-        $pages = $this->startPageRecords($uid);
-        foreach ($pages as &$page) {
-            if ($page['id'] !== $id) { continue; }
-            foreach ($page['shareLinks'] ?? [] as $i => $link) {
-                if (!is_array($link) || ($link['id'] ?? '') !== $linkId) { continue; }
-                if ($action === 'enable' && !empty($link['expiresOn']) && $this->shareExpiryReached($link['expiresOn'], $uid)) {
-                    return $this->error('Vor dem Aktivieren das Ablaufdatum anpassen');
+            $name = null; $expiry = null; $password = null;
+            if ($action === 'settings') {
+                $name = trim((string)$this->request->getParam('name',''));
+                $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn',''));
+                if ($name === '' || mb_strlen($name) > 60 || $expiry === null) { return $this->error('Ungültige Link-Einstellungen'); }
+            }
+            if ($action === 'password') {
+                $password = $this->request->getParam('password','');
+                if (!is_string($password)) { return $this->error('Ungültiges Passwort'); }
+                if (($error = $this->validateSharePassword($password)) !== null) { return $error; }
+            }
+            $mode = null; $selected = []; $showProtected = true;
+            if ($action === 'tourPolicy') {
+                $mode = (string)$this->request->getParam('tourPasswordMode', 'keep');
+                $selectedRaw = json_decode((string)$this->request->getParam('tourPasswordSelected', '[]'), true);
+                $visibility = (string)$this->request->getParam('showPasswordProtectedTours', '1');
+                if (!in_array($mode, ['keep','all','selected'], true) || !is_array($selectedRaw) ||
+                    !array_is_list($selectedRaw) || count($selectedRaw) > 30 ||
+                    !in_array($visibility, ['0','1'], true)) {
+                    return $this->error('Ungültige Passwortregel für diesen Startseitenlink');
                 }
-                if ($action === 'tourPolicy') {
-                    if ($mode !== 'keep' && empty($link['passwordHash'])) {
-                        return $this->error('Zum Freischalten von Touren benötigt dieser Startseitenlink ein eigenes Passwort');
-                    }
-                    $allowed = $page['tourIds'] ?? [];
-                    $selected = array_values(array_unique($selected));
-                    foreach ($selected as $tourId) {
-                        if (!is_string($tourId) || !in_array($tourId, $allowed, true)) {
-                            return $this->error('Nur eingebundene Touren können freigeschaltet werden');
-                        }
-                    }
-                    if ($mode !== 'selected') { $selected = []; }
-                }
-                $oldToken = (string)$link['token'];
-                if ($action === 'revoke') {
-                    array_splice($page['shareLinks'], $i, 1);
-                } else {
-                    if ($action === 'settings') { $link['name']=$name; $link['expiresOn']=$expiry; }
-                    if ($action === 'password') { $link['passwordHash']=password_hash($password, PASSWORD_DEFAULT); }
-                    if ($action === 'removePassword') {
-                        unset($link['passwordHash']);
-                        // Fail closed: never retain a bypass policy on a passwordless link.
-                        $link['tourPasswordMode']='keep';
-                        $link['tourPasswordSelected']=[];
+                $selected = $selectedRaw;
+                $showProtected = $visibility === '1';
+            }
+            $pages = $this->startPageRecords($uid);
+            foreach ($pages as &$page) {
+                if ($page['id'] !== $id) { continue; }
+                foreach ($page['shareLinks'] ?? [] as $i => $link) {
+                    if (!is_array($link) || ($link['id'] ?? '') !== $linkId) { continue; }
+                    if ($action === 'enable' && !empty($link['expiresOn']) && $this->shareExpiryReached($link['expiresOn'], $uid)) {
+                        return $this->error('Vor dem Aktivieren das Ablaufdatum anpassen');
                     }
                     if ($action === 'tourPolicy') {
-                        $link['tourPasswordMode']=$mode;
-                        $link['tourPasswordSelected']=$selected;
-                        $link['showPasswordProtectedTours']=$showProtected;
+                        if ($mode !== 'keep' && empty($link['passwordHash'])) {
+                            return $this->error('Zum Freischalten von Touren benötigt dieser Startseitenlink ein eigenes Passwort');
+                        }
+                        $allowed = $page['tourIds'] ?? [];
+                        $selected = array_values(array_unique($selected));
+                        foreach ($selected as $tourId) {
+                            if (!is_string($tourId) || !in_array($tourId, $allowed, true)) {
+                                return $this->error('Nur eingebundene Touren können freigeschaltet werden');
+                            }
+                        }
+                        if ($mode !== 'selected') { $selected = []; }
                     }
-                    if ($action === 'disable') { $link['disabled']=true; }
-                    if ($action === 'enable') { unset($link['disabled']); }
-                    if ($action === 'rotate') {
-                        $link['token']=bin2hex(random_bytes(24));
-                        $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($link['token']), json_encode(['uid'=>$uid,'id'=>$id]));
+                    $oldToken = (string)$link['token'];
+                    if ($action === 'revoke') {
+                        array_splice($page['shareLinks'], $i, 1);
+                    } else {
+                        if ($action === 'settings') { $link['name']=$name; $link['expiresOn']=$expiry; }
+                        if ($action === 'password') { $link['passwordHash']=password_hash($password, PASSWORD_DEFAULT); }
+                        if ($action === 'removePassword') {
+                            unset($link['passwordHash']);
+                            // Fail closed: never retain a bypass policy on a passwordless link.
+                            $link['tourPasswordMode']='keep';
+                            $link['tourPasswordSelected']=[];
+                        }
+                        if ($action === 'tourPolicy') {
+                            $link['tourPasswordMode']=$mode;
+                            $link['tourPasswordSelected']=$selected;
+                            $link['showPasswordProtectedTours']=$showProtected;
+                        }
+                        if ($action === 'disable') { $link['disabled']=true; }
+                        if ($action === 'enable') { unset($link['disabled']); }
+                        if ($action === 'rotate') {
+                            $link['token']=bin2hex(random_bytes(24));
+                            $this->config->setAppValue(self::APP_ID, $this->startPageIndexKey($link['token']), json_encode(['uid'=>$uid,'id'=>$id]));
+                        }
+                        $page['shareLinks'][$i] = $link;
                     }
-                    $page['shareLinks'][$i] = $link;
+                    $page['modified'] = gmdate('c');
+                    $this->persistStartPages($uid, $pages);
+                    if ($action === 'revoke' || $action === 'rotate') {
+                        $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($oldToken));
+                    }
+                    return new JSONResponse(['success'=>true,'page'=>$this->startPagePublicRecord($page)]);
                 }
-                $page['modified'] = gmdate('c');
-                $this->persistStartPages($uid, $pages);
-                if ($action === 'revoke' || $action === 'rotate') {
-                    $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($oldToken));
-                }
-                return new JSONResponse(['success'=>true,'page'=>$this->startPagePublicRecord($page)]);
+                return $this->error('Freigabelink nicht gefunden', 404);
             }
-            return $this->error('Freigabelink nicht gefunden', 404);
-        }
-        return $this->error('Startseite nicht gefunden', 404);
+            return $this->error('Startseite nicht gefunden', 404);
+        });
     }
 
     #[PublicPage]
@@ -2181,8 +2332,8 @@ final class TourController extends Controller {
         $raw = $this->freshConfiguration->getGlobalOptions(
             $uid
         ) ?? [];
-        $appearance = $this->config->getUserValue(
-            $uid, self::APP_ID, 'ui_appearance', 'auto'
+        $appearance = $this->freshConfiguration->getString(
+            $uid, 'ui_appearance', 'auto'
         );
 
         return [
@@ -2205,79 +2356,82 @@ final class TourController extends Controller {
     public function saveGlobalSettings(): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        // PPI APPEARANCE SETTINGS V1
-        if ($this->request->getParam('appearanceOnly', null) === '1') {
-            $appearance = $this->request->getParam('appearance', null);
 
-            if (!is_string($appearance) ||
-                !in_array($appearance, ['auto','light','dark'], true)) {
-                return $this->error('Ungültiges Erscheinungsbild');
+        return $this->withAccountWriteLock($uid, null, null, function () use ($uid): JSONResponse {
+            // PPI APPEARANCE SETTINGS V1
+            if ($this->request->getParam('appearanceOnly', null) === '1') {
+                $appearance = $this->request->getParam('appearance', null);
+
+                if (!is_string($appearance) ||
+                    !in_array($appearance, ['auto','light','dark'], true)) {
+                    return $this->error('Ungültiges Erscheinungsbild');
+                }
+
+                $this->persistAccountValue(
+                    $uid, 'ui_appearance', $appearance
+                );
+
+                return new JSONResponse([
+                    'success' => true,
+                    'settings' => $this->globalOptions($uid)
+                ]);
             }
 
-            $this->config->setUserValue(
-                $uid, self::APP_ID, 'ui_appearance', $appearance
-            );
+            $social = $this->request->getParam('socialPreview', null);
+            $layout = $this->request->getParam('tileLayout', null);
+            $sort = $this->request->getParam('tileSort', null);
+            if (!is_string($social) || !in_array($social, ['cover','neutral','off','cover_protected'], true) ||
+                !is_string($layout) || !in_array($layout, ['adaptive','compact'], true) ||
+                !is_string($sort) || !in_array($sort, ['original','name_asc','name_desc','newest','oldest'], true)) {
+                return $this->error('Ungültige globale Einstellungen');
+            }
+            // PPI VISITOR STATISTICS SAVE V1
+            $options = $this->globalOptions($uid);
+            unset($options['appearance']);
 
-            return new JSONResponse([
-                'success' => true,
-                'settings' => $this->globalOptions($uid)
-            ]);
-        }
+            $options['socialPreview'] = $social;
+            $options['tileLayout'] = $layout;
+            $options['tileSort'] = $sort;
 
-        $social = $this->request->getParam('socialPreview', null);
-        $layout = $this->request->getParam('tileLayout', null);
-        $sort = $this->request->getParam('tileSort', null);
-        if (!is_string($social) || !in_array($social, ['cover','neutral','off','cover_protected'], true) ||
-            !is_string($layout) || !in_array($layout, ['adaptive','compact'], true) ||
-            !is_string($sort) || !in_array($sort, ['original','name_asc','name_desc','newest','oldest'], true)) {
-            return $this->error('Ungültige globale Einstellungen');
-        }
-        // PPI VISITOR STATISTICS SAVE V1
-        $options = $this->globalOptions($uid);
-        unset($options['appearance']);
+            foreach ([
+                'visitorTours',
+                'visitorStartPages',
+                'visitorPublic',
+                'visitorOwn',
+            ] as $key) {
+                $value = $this->request->getParam($key, null);
 
-        $options['socialPreview'] = $social;
-        $options['tileLayout'] = $layout;
-        $options['tileSort'] = $sort;
+                // Older clients may omit the new options.
+                if ($value === null) {
+                    continue;
+                }
 
-        foreach ([
-            'visitorTours',
-            'visitorStartPages',
-            'visitorPublic',
-            'visitorOwn',
-        ] as $key) {
-            $value = $this->request->getParam($key, null);
+                if (!is_string($value) ||
+                    !in_array($value, ['0', '1'], true)) {
+                    return $this->error('Ungültige Besucherstatistik-Einstellung');
+                }
 
-            // Older clients may omit the new options.
-            if ($value === null) {
-                continue;
+                $options[$key] = $value === '1';
             }
 
-            if (!is_string($value) ||
-                !in_array($value, ['0', '1'], true)) {
-                return $this->error('Ungültige Besucherstatistik-Einstellung');
+            $retention = $this->request->getParam('visitorRetention', null);
+
+            if ($retention !== null) {
+                if (!is_string($retention) ||
+                    !in_array($retention, ['30', '90', '180', '365', 'all'], true)) {
+                    return $this->error('Ungültige Aufbewahrungsdauer');
+                }
+
+                $options['visitorRetention'] = $retention;
             }
 
-            $options[$key] = $value === '1';
-        }
-
-        $retention = $this->request->getParam('visitorRetention', null);
-
-        if ($retention !== null) {
-            if (!is_string($retention) ||
-                !in_array($retention, ['30', '90', '180', '365', 'all'], true)) {
-                return $this->error('Ungültige Aufbewahrungsdauer');
+            if (!$options['visitorTours'] && !$options['visitorStartPages']) {
+                $options['visitorPublic'] = false;
+                $options['visitorOwn'] = false;
             }
-
-            $options['visitorRetention'] = $retention;
-        }
-
-        if (!$options['visitorTours'] && !$options['visitorStartPages']) {
-            $options['visitorPublic'] = false;
-            $options['visitorOwn'] = false;
-        }
-        $this->config->setUserValue($uid, self::APP_ID, 'global_ui_options', json_encode($options));
-        return new JSONResponse(['success'=>true, 'settings'=>$this->globalOptions($uid)]);
+            $this->persistAccountValue($uid, 'global_ui_options', json_encode($options, JSON_THROW_ON_ERROR));
+            return new JSONResponse(['success'=>true, 'settings'=>$this->globalOptions($uid)]);
+        });
     }
 
     /** Public visitor unlock: server-side session; no authorization in URLs or local storage. */
@@ -3279,89 +3433,92 @@ final class TourController extends Controller {
             ], 401);
         }
 
-        try {
-
-            if (
-                $this->visitorOwnedResource(
-                    $uid, $type, $id
-                ) === null
-            ) {
-
-                return $this->visitorVisibilityResponse([
-                    'success' => false,
-                ], 404);
-            }
-
-            $enabled = $this->request->getParam(
-                'enabled',
-                null
-            );
-
-            if (
-                !is_string($enabled) ||
-                !in_array($enabled, ['0', '1'], true)
-            ) {
-
-                return $this->visitorVisibilityResponse([
-                    'success' => false,
-                ], 400);
-            }
-
-            $options = $this->globalOptions($uid);
-
-            $countingEnabled = $type === 'tour'
-                ? $options['visitorTours']
-                : $options['visitorStartPages'];
-
-            // Do not silently enable a future publication.
-
-            if (
-                $enabled === '1' &&
-                (
-                    !$countingEnabled ||
-                    !$options['visitorPublic']
-                )
-            ) {
-
-                return $this->visitorVisibilityResponse([
-                    'success' => false,
-                ], 409);
-            }
-
-            $key = $this->visitorVisibilityKey(
-                $type,
-                $id
-            );
-
-            if ($enabled === '1') {
-
-                $this->config->setUserValue(
-                    $uid,
-                    self::APP_ID,
-                    $key,
-                    '1'
-                );
-
-            } else {
-
-                $this->config->deleteUserValue(
-                    $uid,
-                    self::APP_ID,
-                    $key
-                );
-            }
-
-            return $this->visitorVisibility(
-                $type,
-                $id
-            );
-
-        } catch (\Throwable $e) {
-
-            return $this->visitorVisibilityResponse([
-                'success' => false,
-            ], 503);
+        if (!in_array($type, ['tour', 'startpage'], true) || !preg_match('/^[a-f0-9]{24}$/D', $id)) {
+            return $this->visitorVisibilityResponse(['success' => false], 404);
         }
+        return $this->withAccountWriteLock($uid, $type, $id, function () use ($uid, $type, $id): JSONResponse {
+            try {
+
+                if (
+                    $this->visitorOwnedResource(
+                        $uid, $type, $id
+                    ) === null
+                ) {
+
+                    return $this->visitorVisibilityResponse([
+                        'success' => false,
+                    ], 404);
+                }
+
+                $enabled = $this->request->getParam(
+                    'enabled',
+                    null
+                );
+
+                if (
+                    !is_string($enabled) ||
+                    !in_array($enabled, ['0', '1'], true)
+                ) {
+
+                    return $this->visitorVisibilityResponse([
+                        'success' => false,
+                    ], 400);
+                }
+
+                $options = $this->globalOptions($uid);
+
+                $countingEnabled = $type === 'tour'
+                    ? $options['visitorTours']
+                    : $options['visitorStartPages'];
+
+                // Do not silently enable a future publication.
+
+                if (
+                    $enabled === '1' &&
+                    (
+                        !$countingEnabled ||
+                        !$options['visitorPublic']
+                    )
+                ) {
+
+                    return $this->visitorVisibilityResponse([
+                        'success' => false,
+                    ], 409);
+                }
+
+                $key = $this->visitorVisibilityKey(
+                    $type,
+                    $id
+                );
+
+                if ($enabled === '1') {
+
+                    $this->persistAccountValue(
+                        $uid,
+                        $key,
+                        '1'
+                    );
+
+                } else {
+
+                    $this->removeAccountValue(
+                        $uid,
+                        $key
+                    );
+                }
+
+                return $this->visitorVisibility(
+                    $type,
+                    $id
+                );
+
+            } catch (\Throwable $e) {
+
+                return $this->visitorVisibilityResponse([
+                    'success' => false,
+                ], 503);
+            }
+        });
     }
 
     // END PPI VISITOR PUBLIC POLICY V1
