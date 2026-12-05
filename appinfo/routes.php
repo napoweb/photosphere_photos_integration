@@ -42,6 +42,11 @@ return [
         ['name' => 'tour#publicView', 'url' => '/tour/{token}', 'verb' => 'GET'],
         ['name' => 'tour#socialCover', 'url' => '/tour/{token}/social-preview', 'verb' => 'GET'],
         ['name' => 'tour#publicManifest', 'url' => '/tour/{token}/manifest', 'verb' => 'GET'],
+        // PPI VISITOR PUBLIC POLICY ROUTES V1
+        ['name' => 'tour#visitorVisibility', 'url' => '/visitor-visibility/{type}/{id}', 'verb' => 'GET'],
+        ['name' => 'tour#saveVisitorVisibility', 'url' => '/visitor-visibility/{type}/{id}', 'verb' => 'POST'],
+        // END PPI VISITOR PUBLIC POLICY ROUTES V1
+
         // PPI VISITOR STATISTICS ROUTES V1
         ['name' => 'tour#publicTourVisit', 'url' => '/tour/{token}/visit', 'verb' => 'POST'],
         ['name' => 'tour#publicStartPageVisit', 'url' => '/startpage/{token}/visit', 'verb' => 'POST'],

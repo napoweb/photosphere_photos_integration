@@ -2310,8 +2310,33 @@ final class TourController extends Controller {
         if (!empty($tour['display']['watermarkEnabled']) && !$this->tourWatermarkAllowed((string)($tour['display']['watermarkId'] ?? 'none'))) {
             $tour['display']['watermarkEnabled'] = false;
         }
-        $response = new JSONResponse(['success' => true, 'tour' => [
-            'name' => (string)$tour['name'], 'images' => $images, 'links' => $links, 'display' => $tour['display'] ?? []]]);
+        // PPI VISITOR PUBLIC MANIFEST V1
+
+        $manifestTour = [
+            'name' => (string)$tour['name'],
+            'images' => $images,
+            'links' => $links,
+            'display' => $tour['display'] ?? [],
+        ];
+
+        $visitorTotal = $this->visiblePublicVisitorTotal(
+            $found['owner'],
+            'tour',
+            $tour
+        );
+
+        if ($visitorTotal !== null) {
+
+            $manifestTour['visitorTotal'] =
+                $visitorTotal;
+        }
+
+        $response = new JSONResponse([
+            'success' => true,
+            'tour' => $manifestTour,
+        ]);
+
+        // END PPI VISITOR PUBLIC MANIFEST V1
         $response->addHeader('Cache-Control', 'no-store');
         return $response;
     }
@@ -2828,6 +2853,302 @@ final class TourController extends Controller {
         $this->persist($uid, $filtered);
         return new JSONResponse(['success' => true]);
     }
+
+
+    // PPI VISITOR PUBLIC POLICY V1
+
+    /**
+     * Visibility is separate from view counting.
+     *
+     * Store only the owner's explicit opt-in.
+     * Missing or invalid values always mean private.
+     */
+    private function visitorVisibilityKey(
+        string $type,
+        string $id
+    ): string {
+
+        return 'ppi_vpub_' . substr(
+            hash('sha256', $type . "\0" . $id),
+            0,
+            48
+        );
+    }
+
+    private function visitorVisibilityEnabled(
+        string $owner,
+        string $type,
+        string $id
+    ): bool {
+
+        return $this->config->getUserValue(
+            $owner,
+            self::APP_ID,
+            $this->visitorVisibilityKey($type, $id),
+            '0'
+        ) === '1';
+    }
+
+    /**
+     * The owner is derived from the authenticated session
+     * or an already validated public share.
+     */
+    private function visitorOwnedResource(
+        string $owner,
+        string $type,
+        string $id
+    ): ?array {
+
+        if (
+            !in_array($type, ['tour', 'startpage'], true) ||
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
+        ) {
+            return null;
+        }
+
+        $records = $type === 'tour'
+            ? $this->records($owner)
+            : $this->startPageRecords($owner);
+
+        foreach ($records as $record) {
+
+            if (($record['id'] ?? null) === $id) {
+                return $record;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Call ONLY after the existing share authorization.
+     *
+     * Never pass a public caller's supplied owner or ID.
+     * Never disclose detailed daily statistics here.
+     */
+    private function visiblePublicVisitorTotal(
+        string $owner,
+        string $type,
+        array $resource
+    ): ?int {
+
+        try {
+
+            $id = $resource['id'] ?? null;
+
+            if (
+                !is_string($id) ||
+                !preg_match('/^[a-f0-9]{24}$/D', $id)
+            ) {
+                return null;
+            }
+
+            $options = $this->globalOptions($owner);
+
+            $enabled = match ($type) {
+                'tour' => $options['visitorTours'],
+                'startpage' => $options['visitorStartPages'],
+                default => false,
+            };
+
+            if (
+                $enabled !== true ||
+                $options['visitorPublic'] !== true ||
+                !$this->visitorVisibilityEnabled(
+                    $owner,
+                    $type,
+                    $id
+                )
+            ) {
+                return null;
+            }
+
+            $total = $this->visitorStatistics->getTotal(
+                $owner,
+                $type,
+                $id
+            );
+
+            return $total >= 0 ? $total : null;
+
+        } catch (\Throwable $e) {
+
+            // Statistics must never prevent a tour from loading.
+            // Do not disclose tokens, owner IDs or exceptions.
+
+            return null;
+        }
+    }
+
+    private function visitorVisibilityResponse(
+        array $data,
+        int $status = 200
+    ): JSONResponse {
+
+        return new JSONResponse($data, $status, [
+            'Cache-Control' => 'private, no-store',
+        ]);
+    }
+
+    #[NoAdminRequired]
+    public function visitorVisibility(
+        string $type,
+        string $id
+    ): JSONResponse {
+
+        $uid = $this->userId();
+
+        if ($uid === null) {
+
+            return $this->visitorVisibilityResponse([
+                'success' => false,
+            ], 401);
+        }
+
+        try {
+
+            if (
+                $this->visitorOwnedResource(
+                    $uid, $type, $id
+                ) === null
+            ) {
+
+                return $this->visitorVisibilityResponse([
+                    'success' => false,
+                ], 404);
+            }
+
+            $options = $this->globalOptions($uid);
+
+            $enabled = $type === 'tour'
+                ? $options['visitorTours']
+                : $options['visitorStartPages'];
+
+            $individual = $this->visitorVisibilityEnabled(
+                $uid, $type, $id
+            );
+
+            return $this->visitorVisibilityResponse([
+                'success' => true,
+                'enabled' => $individual,
+                'globalEnabled' =>
+                    $options['visitorPublic'],
+                'countingEnabled' => $enabled,
+                'effective' =>
+                    $enabled &&
+                    $options['visitorPublic'] &&
+                    $individual,
+            ]);
+
+        } catch (\Throwable $e) {
+
+            return $this->visitorVisibilityResponse([
+                'success' => false,
+            ], 503);
+        }
+    }
+
+    #[NoAdminRequired]
+    public function saveVisitorVisibility(
+        string $type,
+        string $id
+    ): JSONResponse {
+
+        $uid = $this->userId();
+
+        if ($uid === null) {
+
+            return $this->visitorVisibilityResponse([
+                'success' => false,
+            ], 401);
+        }
+
+        try {
+
+            if (
+                $this->visitorOwnedResource(
+                    $uid, $type, $id
+                ) === null
+            ) {
+
+                return $this->visitorVisibilityResponse([
+                    'success' => false,
+                ], 404);
+            }
+
+            $enabled = $this->request->getParam(
+                'enabled',
+                null
+            );
+
+            if (
+                !is_string($enabled) ||
+                !in_array($enabled, ['0', '1'], true)
+            ) {
+
+                return $this->visitorVisibilityResponse([
+                    'success' => false,
+                ], 400);
+            }
+
+            $options = $this->globalOptions($uid);
+
+            $countingEnabled = $type === 'tour'
+                ? $options['visitorTours']
+                : $options['visitorStartPages'];
+
+            // Do not silently enable a future publication.
+
+            if (
+                $enabled === '1' &&
+                (
+                    !$countingEnabled ||
+                    !$options['visitorPublic']
+                )
+            ) {
+
+                return $this->visitorVisibilityResponse([
+                    'success' => false,
+                ], 409);
+            }
+
+            $key = $this->visitorVisibilityKey(
+                $type,
+                $id
+            );
+
+            if ($enabled === '1') {
+
+                $this->config->setUserValue(
+                    $uid,
+                    self::APP_ID,
+                    $key,
+                    '1'
+                );
+
+            } else {
+
+                $this->config->deleteUserValue(
+                    $uid,
+                    self::APP_ID,
+                    $key
+                );
+            }
+
+            return $this->visitorVisibility(
+                $type,
+                $id
+            );
+
+        } catch (\Throwable $e) {
+
+            return $this->visitorVisibilityResponse([
+                'success' => false,
+            ], 503);
+        }
+    }
+
+    // END PPI VISITOR PUBLIC POLICY V1
 
     // PPI VISITOR STATISTICS PUBLIC API V1
 
