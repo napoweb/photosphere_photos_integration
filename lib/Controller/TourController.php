@@ -1183,6 +1183,9 @@ final class TourController extends Controller {
         Util::addScript(self::APP_ID, 'visitor-statistics');
 
         $response = new TemplateResponse(self::APP_ID, 'startpage-public', [
+            // PPI PUBLIC STARTPAGE TOTALS RESPONSE V1
+            'visitorTotals' => $this->publicStartPageVisitorTotals($token, $found),
+
             'page' => $page, 'tours' => $ordered,
             'visitorUrl' => $this->visitorViewUrl(
                 $found['owner'], 'startpage', $token
@@ -3150,6 +3153,124 @@ final class TourController extends Controller {
 
     // END PPI VISITOR PUBLIC POLICY V1
 
+    // PPI PUBLIC STARTPAGE VISITOR TOTALS V1
+
+    /**
+     * Resolve totals only for an authorized start page.
+     * Each tour additionally requires its own live,
+     * authorized and explicitly selected share.
+     */
+    private function publicStartPageVisitorTotals(
+        string $token,
+        array $found
+    ): array {
+
+        $result = [
+            'page' => null,
+            'tours' => [],
+        ];
+
+        try {
+
+            $owner = $found['owner'];
+            $page = $found['page'];
+
+            if (!$this->startPageUnlocked($token, $page)) {
+                return $result;
+            }
+
+            $result['page'] =
+                $this->visiblePublicVisitorTotal(
+                    $owner,
+                    'startpage',
+                    $page
+                );
+
+            $options = $this->globalOptions($owner);
+
+            if (
+                !$options['visitorPublic'] ||
+                !$options['visitorTours']
+            ) {
+                return $result;
+            }
+
+            $selected = $page['tourIds'] ?? [];
+
+            if (!is_array($selected)) {
+                return $result;
+            }
+
+            foreach ($this->records($owner) as $tour) {
+
+                $id = $tour['id'] ?? null;
+
+                if (
+                    !is_string($id) ||
+                    !in_array($id, $selected, true)
+                ) {
+                    continue;
+                }
+
+                // Resolve the exact pinned share.
+                // Never fall back to another share link.
+
+                $share = $this->startPagePreferredTourToken(
+                    $owner,
+                    $tour,
+                    $page
+                );
+
+                if ($share === null) {
+                    continue;
+                }
+
+                $authorized = $this->authorizedTour($share);
+
+                if (
+                    $authorized === null ||
+                    $authorized['owner'] !== $owner ||
+                    ($authorized['tour']['id'] ?? null) !== $id
+                ) {
+                    continue;
+                }
+
+                $total = $this->visiblePublicVisitorTotal(
+                    $owner,
+                    'tour',
+                    $authorized['tour']
+                );
+
+                if ($total === null) {
+                    continue;
+                }
+
+                $url = $this->urlGenerator->linkToRoute(
+                    self::APP_ID . '.tour.publicView',
+                    ['token' => $share]
+                );
+
+                $result['tours'][$url] = $total;
+
+                $absoluteUrl =
+                    $this->urlGenerator->getAbsoluteURL($url);
+
+                $result['tours'][$absoluteUrl] = $total;
+            }
+
+        } catch (\Throwable $e) {
+
+            // Statistics are optional. Fail closed.
+            return ['page' => null, 'tours' => []];
+        }
+
+        return $result;
+    }
+
+    // END PPI PUBLIC STARTPAGE VISITOR TOTALS V1
+
+
+
     // PPI VISITOR STATISTICS PUBLIC API V1
 
     /**
@@ -3443,11 +3564,37 @@ final class TourController extends Controller {
             return $this->visitorResponse(false, 404);
         }
 
-        return $this->recordPublicVisit(
+        $response = $this->recordPublicVisit(
             $found['owner'],
             'startpage',
             $found['page']
         );
+
+        // PPI PUBLIC STARTPAGE VISITOR REFRESH V1
+
+        if ($response->getStatus() === 200) {
+
+            $total = $this->visiblePublicVisitorTotal(
+                $found['owner'],
+                'startpage',
+                $found['page']
+            );
+
+            if ($total !== null) {
+
+                $data = $response->getData();
+
+                if (is_array($data)) {
+
+                    $data['visitorTotal'] = $total;
+                    $response->setData($data);
+                }
+            }
+        }
+
+        // END PPI PUBLIC STARTPAGE VISITOR REFRESH V1
+
+        return $response;
     }
 
     // END PPI VISITOR STATISTICS PUBLIC API V1

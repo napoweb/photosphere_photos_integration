@@ -63,6 +63,41 @@ $dividerColor = $light($headerBg) ? 'rgba(0,0,0,.30)' : 'rgba(255,255,255,.60)';
    <div class="ppi-public-start-copy">
     <h1><?php p(($page['headline'] ?? '') ?: ($page['name'] ?? '360°-Startseite')); ?></h1>
     <?php if (!empty($page['description'])): ?><p><?php p($page['description']); ?></p><?php endif; ?>
+
+    <!-- PPI PUBLIC STARTPAGE COUNTER UI V1 -->
+
+    <?php
+    $ppiPageTotal = $_['visitorTotals']['page'] ?? null;
+    ?>
+
+    <?php if (is_int($ppiPageTotal) && $ppiPageTotal >= 0): ?>
+
+     <div class="ppi-public-start-visitor-summary"
+          id="ppi-public-start-visitor-summary">
+
+      <svg viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+
+      <span id="ppi-public-start-visitor-value"><?php
+        p(number_format($ppiPageTotal, 0, ',', '.') .
+            ($ppiPageTotal === 1 ? ' Aufruf' : ' Aufrufe'));
+      ?></span>
+
+     </div>
+
+    <?php endif; ?>
+
+    <!-- END PPI PUBLIC STARTPAGE COUNTER UI V1 -->
+
    </div>
   </header>
   <section class="ppi-public-start-tour-section" aria-label="360°-Touren">
@@ -77,6 +112,46 @@ $dividerColor = $light($headerBg) ? 'rgba(0,0,0,.30)' : 'rgba(255,255,255,.60)';
       </div>
       <div class="ppi-public-start-card-content"><strong><?php p($tour['name']); ?></strong>
       <?php if (!empty($tour['description'])): ?><small class="ppi-public-start-card-description"><?php p($tour['description']); ?></small><?php endif; ?>
+
+      <!-- PPI PUBLIC STARTPAGE TOUR COUNTER V1 -->
+
+      <?php
+      $ppiTourTotal =
+          $_['visitorTotals']['tours'][$tour['url']] ?? null;
+      ?>
+
+      <?php if (
+          empty($tour['locked']) &&
+          is_int($ppiTourTotal) &&
+          $ppiTourTotal >= 0
+      ): ?>
+
+       <small class="ppi-public-start-tour-visitors">
+
+        <svg viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="1.8"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+          focusable="false">
+          <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
+          <circle cx="12" cy="12" r="3"/>
+        </svg>
+
+        <span><?php
+          p(number_format($ppiTourTotal, 0, ',', '.') .
+              ($ppiTourTotal === 1 ? ' Aufruf' : ' Aufrufe'));
+        ?></span>
+
+       </small>
+
+      <?php endif; ?>
+
+      <!-- END PPI PUBLIC STARTPAGE TOUR COUNTER V1 -->
+
+
       <?php if (!empty($tour['locked'])): ?><small class="ppi-public-start-password-status"><span class="ppi-password-status-full">🔒 Tour-Passwort erforderlich</span><span class="ppi-password-status-short">🔒 Geschützt</span></small><?php endif; ?>
       </div>
      </a>
@@ -1726,5 +1801,116 @@ html:has(#ppi-public-startpage),body:has(#ppi-public-startpage) {overflow:hidden
     }
 }
 
+
+
+
+/* PPI PUBLIC STARTPAGE COUNTER STYLE V1 */
+
+#ppi-public-startpage
+.ppi-public-start-visitor-summary {
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: center;
+
+    gap: 6px;
+
+    margin-top: 12px;
+    padding: 6px 12px;
+
+    border: 1px solid rgba(255,255,255,.23);
+    border-radius: 13px;
+
+    background: rgba(7,20,31,.47);
+    backdrop-filter: blur(9px);
+
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+    text-shadow: 0 1px 4px #0008;
+
+    color: #fff;
+
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.4;
+
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#ppi-public-startpage
+.ppi-public-start-card-content
+.ppi-public-start-tour-visitors {
+
+    display: flex !important;
+
+    align-items: center;
+    justify-content: flex-start;
+
+    gap: 5px;
+
+    margin-top: 6px;
+
+    color: inherit !important;
+    opacity: .8;
+
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+}
+
+#ppi-public-startpage
+.ppi-public-start-visitor-summary svg,
+
+#ppi-public-startpage
+.ppi-public-start-tour-visitors svg {
+
+    display: block;
+
+    width: 16px;
+    height: 16px;
+
+    flex: 0 0 16px;
+}
+
+#ppi-public-startpage
+.ppi-public-start-visitor-summary[hidden] {
+
+    display: none !important;
+}
+
+@media (max-width: 650px) {
+
+    #ppi-public-startpage
+    .ppi-public-start-visitor-summary {
+
+        margin-top: 9px;
+        padding: 5px 10px;
+        font-size: 12px;
+    }
+
+    #ppi-public-startpage
+    .ppi-public-start-card-content
+    .ppi-public-start-tour-visitors {
+
+        font-size: 11px;
+        gap: 4px;
+    }
+}
+
+@media (prefers-reduced-transparency: reduce) {
+
+    #ppi-public-startpage
+    .ppi-public-start-visitor-summary {
+
+        backdrop-filter: none;
+        background: #142536;
+    }
+}
+
+/* END PPI PUBLIC STARTPAGE COUNTER STYLE V1 */
 
 </style>

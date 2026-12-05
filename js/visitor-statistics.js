@@ -105,6 +105,47 @@
               'ppi:visitor-record-complete'
             ));
 
+            /* PPI STARTPAGE VISITOR REFRESH CLIENT V1 */
+
+            if (root.id === 'ppi-public-startpage') {
+
+              const badge = root.querySelector(
+                '#ppi-public-start-visitor-summary'
+              );
+
+              const label = root.querySelector(
+                '#ppi-public-start-visitor-value'
+              );
+
+              if (badge && label) {
+
+                if (
+                  Number.isSafeInteger(result.visitorTotal) &&
+                  result.visitorTotal >= 0
+                ) {
+
+                  label.textContent =
+                    new Intl.NumberFormat().format(
+                      result.visitorTotal
+                    ) +
+                    (result.visitorTotal === 1
+                      ? ' Aufruf'
+                      : ' Aufrufe');
+
+                  badge.hidden = false;
+
+                } else {
+
+                  badge.hidden = true;
+                  label.textContent = '';
+                }
+              }
+            }
+
+            /* END PPI STARTPAGE VISITOR REFRESH CLIENT V1 */
+
+
+
             /* END PPI VISITOR COMPLETION EVENT V1 */
           }
         }
