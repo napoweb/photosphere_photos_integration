@@ -1777,9 +1777,521 @@
     b.addEventListener('click',handler);return b;
   }
 
+
+  /* PPI VISITOR DETAILS UI V1 */
+
+  function openVisitorDetails(resource, type) {
+
+    if (!window.OC?.generateUrl ||
+        !resource?.id ||
+        !['tour', 'startpage'].includes(type)) {
+      return;
+    }
+
+    const existing = document.getElementById(
+      'ppi-visitor-details-dialog'
+    );
+
+    if (existing) {
+      existing.focus();
+      return;
+    }
+
+    const previousFocus = document.activeElement;
+    const dialog = document.createElement('dialog');
+
+    dialog.id = 'ppi-visitor-details-dialog';
+    dialog.className = 'ppi-visitor-details-dialog';
+    dialog.setAttribute(
+      'aria-labelledby',
+      'ppi-visitor-details-title'
+    );
+
+    const format = new Intl.NumberFormat();
+
+    function element(tag, value, className) {
+      const el = document.createElement(tag);
+      if (value !== undefined) el.textContent = value;
+      if (className) el.className = className;
+      return el;
+    }
+
+    const header = element(
+      'header', undefined, 'ppi-visitor-details-header'
+    );
+
+    const headings = element('div');
+
+    const title = element('h2', 'Besucherstatistik');
+    title.id = 'ppi-visitor-details-title';
+
+    const subtitle = element(
+      'p',
+      resource.name || resource.title || 'Besucherstatistik',
+      'ppi-visitor-details-subtitle'
+    );
+
+    headings.append(title, subtitle);
+
+    const close = element(
+      'button', '×', 'ppi-visitor-details-close'
+    );
+
+    close.type = 'button';
+    close.setAttribute('aria-label', 'Statistik schließen');
+    close.addEventListener('click', () => dialog.close());
+
+    header.append(headings, close);
+
+    const metrics = element(
+      'div', undefined, 'ppi-visitor-details-metrics'
+    );
+
+    function metric(label) {
+
+      const box = element(
+        'div', undefined, 'ppi-visitor-details-metric'
+      );
+
+      const caption = element('span', label);
+      const value = element('strong', '–');
+
+      box.append(caption, value);
+      metrics.append(box);
+
+      return value;
+    }
+
+    const total = metric('Insgesamt');
+    const today = metric('Heute (UTC)');
+    const range = metric('Zeitraum');
+
+    const periods = element(
+      'div', undefined, 'ppi-visitor-details-periods'
+    );
+
+    const chart = element(
+      'div', undefined, 'ppi-visitor-details-chart'
+    );
+
+    const status = element(
+      'p', '', 'ppi-visitor-details-status'
+    );
+
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+
+    const footer = element(
+      'p',
+      'Aggregierte Aufrufe · Zeitbasis UTC',
+      'ppi-visitor-details-footer'
+    );
+
+    let activeRequest = null;
+    let sequence = 0;
+
+    function buildPoints(data, days) {
+
+      const key = String(data.todayKey);
+
+      if (!/^\d{8}$/.test(key)) {
+        throw new Error('Ungültiges Statistikdatum');
+      }
+
+      const end = new Date(Date.UTC(
+        Number(key.slice(0, 4)),
+        Number(key.slice(4, 6)) - 1,
+        Number(key.slice(6, 8))
+      ));
+
+      const values = new Map(
+        data.daily.map(row => [
+          String(row.day),
+          Math.max(0, Number(row.views) || 0)
+        ])
+      );
+
+      const points = [];
+
+      for (let offset = days - 1; offset >= 0; offset--) {
+
+        const date = new Date(end.getTime());
+
+        date.setUTCDate(
+          date.getUTCDate() - offset
+        );
+
+        const iso = date.toISOString().slice(0, 10);
+        const dayKey = iso.replace(/-/g, '');
+
+        points.push({
+          date,
+          iso,
+          value: values.get(dayKey) || 0
+        });
+      }
+
+      if (days !== 365) {
+        return points.map(point => ({
+          label: point.date.toLocaleDateString('de-DE', {
+            day: '2-digit',
+            month: '2-digit',
+            timeZone: 'UTC'
+          }),
+          description: point.iso,
+          value: point.value
+        }));
+      }
+
+      const months = new Map();
+
+      for (const point of points) {
+
+        const monthKey = point.iso.slice(0, 7);
+
+        if (!months.has(monthKey)) {
+
+          months.set(monthKey, {
+            label: point.date.toLocaleDateString('de-DE', {
+              month: 'short',
+              year: '2-digit',
+              timeZone: 'UTC'
+            }),
+            description: monthKey,
+            value: 0
+          });
+        }
+
+        months.get(monthKey).value += point.value;
+      }
+
+      return [...months.values()];
+    }
+
+    function draw(points) {
+
+      chart.replaceChildren();
+
+      const maximum = Math.max(
+        1, ...points.map(point => point.value)
+      );
+
+      const scale = Math.max(
+        4, Math.ceil(maximum / 4) * 4
+      );
+
+      const ns = 'http://www.w3.org/2000/svg';
+
+      function svgElement(tag, attributes = {}) {
+
+        const el = document.createElementNS(ns, tag);
+
+        for (const [name, value] of
+             Object.entries(attributes)) {
+          el.setAttribute(name, String(value));
+        }
+
+        return el;
+      }
+
+      const width = Math.max(
+        620, points.length * 22 + 60
+      );
+
+      const height = 260;
+      const left = 55;
+      const top = 20;
+      const bottom = 205;
+      const plotWidth = width - left - 15;
+      const step = plotWidth / points.length;
+
+      const svg = svgElement('svg', {
+        viewBox: `0 0 ${width} ${height}`,
+        role: 'img',
+        'aria-label': 'Diagramm der erfassten Aufrufe'
+      });
+
+      for (let tick = 0; tick <= 4; tick++) {
+
+        const y = bottom -
+          (bottom - top) * tick / 4;
+
+        svg.append(svgElement('line', {
+          x1: left,
+          y1: y,
+          x2: width - 15,
+          y2: y,
+          class: 'ppi-visitor-grid-line'
+        }));
+
+        const label = svgElement('text', {
+          x: left - 8,
+          y: y + 4,
+          'text-anchor': 'end',
+          class: 'ppi-visitor-axis-label'
+        });
+
+        label.textContent = format.format(
+          scale * tick / 4
+        );
+
+        svg.append(label);
+      }
+
+      points.forEach((point, index) => {
+
+        const barHeight =
+          (bottom - top) * point.value / scale;
+
+        const x = left + index * step + step * 0.18;
+
+        const bar = svgElement('rect', {
+          x,
+          y: bottom - barHeight,
+          width: step * 0.64,
+          height: barHeight,
+          rx: 3,
+          class: 'ppi-visitor-chart-bar'
+        });
+
+        const tooltip = svgElement('title');
+
+        tooltip.textContent =
+          point.description + ': ' +
+          format.format(point.value) + ' Aufrufe';
+
+        bar.append(tooltip);
+        svg.append(bar);
+
+        if (
+          points.length <= 14 ||
+          index % 5 === 0 ||
+          index === points.length - 1
+        ) {
+
+          const label = svgElement('text', {
+            x: left + (index + 0.5) * step,
+            y: bottom + 22,
+            'text-anchor': 'middle',
+            class: 'ppi-visitor-axis-label'
+          });
+
+          label.textContent = point.label;
+          svg.append(label);
+        }
+      });
+
+      chart.append(svg);
+
+      const details = element('details');
+      details.className = 'ppi-visitor-data-table';
+
+      details.append(
+        element('summary', 'Zahlen im Detail')
+      );
+
+      const table = element('table');
+      const head = element('thead');
+      const headerRow = element('tr');
+
+      headerRow.append(
+        element('th', 'Zeitraum'),
+        element('th', 'Aufrufe')
+      );
+
+      head.append(headerRow);
+      table.append(head);
+
+      const body = element('tbody');
+
+      for (const point of points) {
+
+        const row = element('tr');
+
+        row.append(
+          element('td', point.description),
+          element('td', format.format(point.value))
+        );
+
+        body.append(row);
+      }
+
+      table.append(body);
+      details.append(table);
+      chart.append(details);
+    }
+
+    async function load(days) {
+
+      const current = ++sequence;
+
+      activeRequest?.abort();
+
+      const controller = new AbortController();
+      activeRequest = controller;
+
+      for (const button of periods.children) {
+
+        const selected =
+          Number(button.dataset.days) === days;
+
+        button.setAttribute(
+          'aria-pressed', String(selected)
+        );
+      }
+
+      status.textContent = 'Statistik wird geladen …';
+      chart.replaceChildren();
+      total.textContent = '–';
+      today.textContent = '–';
+      range.textContent = '–';
+
+      try {
+
+        const route =
+          '/apps/photosphere_photos_integration/' +
+          'visitor-statistics/' +
+          encodeURIComponent(type) + '/' +
+          encodeURIComponent(resource.id);
+
+        const url = new URL(
+          window.OC.generateUrl(route),
+          window.location.origin
+        );
+
+        if (url.origin !== window.location.origin) {
+          throw new Error('Ungültige Statistikadresse');
+        }
+
+        url.searchParams.set('days', String(days));
+
+        const token =
+          window.OC?.requestToken ||
+          document.head?.getAttribute('data-requesttoken');
+
+        if (!token) {
+          throw new Error('Sicherheitstoken fehlt');
+        }
+
+        const response = await fetch(url.href, {
+          method: 'GET',
+          credentials: 'same-origin',
+          cache: 'no-store',
+          redirect: 'error',
+          signal: controller.signal,
+          headers: {
+            'Accept': 'application/json',
+            'requesttoken': token
+          }
+        });
+
+        if (!response.ok) {
+          throw new Error('Statistik nicht verfügbar');
+        }
+
+        const data = await response.json();
+
+        if (
+          !data.success ||
+          !Array.isArray(data.daily) ||
+          data.days !== days
+        ) {
+          throw new Error('Ungültige Statistikdaten');
+        }
+
+        if (current !== sequence || !dialog.open) {
+          return;
+        }
+
+        const points = buildPoints(data, days);
+
+        total.textContent = format.format(data.total);
+        today.textContent = format.format(data.today);
+
+        const sum = points.reduce(
+          (result, point) => result + point.value, 0
+        );
+
+        range.textContent = format.format(sum);
+
+        draw(points);
+
+        status.textContent = sum === 0
+          ? 'Keine erfassten Aufrufe in diesem Zeitraum.'
+          : '';
+
+      } catch (error) {
+
+        if (
+          error.name !== 'AbortError' &&
+          current === sequence &&
+          dialog.open
+        ) {
+          status.textContent =
+            'Die Statistik konnte nicht geladen werden.';
+        }
+      }
+    }
+
+    for (const [days, label] of [
+      [1, 'Tag'],
+      [7, 'Woche'],
+      [30, 'Monat'],
+      [365, 'Jahr']
+    ]) {
+
+      const button = element('button', label);
+
+      button.type = 'button';
+      button.dataset.days = String(days);
+      button.setAttribute('aria-pressed', 'false');
+
+      button.addEventListener(
+        'click', () => void load(days)
+      );
+
+      periods.append(button);
+    }
+
+    dialog.append(
+      header,
+      metrics,
+      periods,
+      status,
+      chart,
+      footer
+    );
+
+    dialog.addEventListener('close', () => {
+
+      sequence++;
+      activeRequest?.abort();
+      dialog.remove();
+
+      if (previousFocus?.isConnected) {
+        previousFocus.focus();
+      }
+    });
+
+    root.append(dialog);
+
+    try {
+      dialog.showModal();
+    } catch {
+      dialog.remove();
+      return;
+    }
+
+    close.focus();
+
+    void load(7);
+  }
+
+  /* END PPI VISITOR DETAILS UI V1 */
+
   /* PPI VISITOR COUNTER UI V1 */
 
-  function appendVisitorCounter(status, resource) {
+  function appendVisitorCounter(status, resource, type) {
 
     const total = resource?.visitorTotal;
 
@@ -1787,9 +2299,14 @@
       return;
     }
 
-    const counter = document.createElement('span');
+    const counter = document.createElement('button');
+    counter.type = 'button';
     counter.className = 'ppi-overview-visitor-count';
-    counter.title = 'Erfasste öffentliche Aufrufe insgesamt';
+    counter.title = 'Besucherstatistik öffnen';
+    counter.addEventListener('click', event => {
+      event.stopPropagation();
+      openVisitorDetails(resource, type);
+    });
 
     const svgNS = 'http://www.w3.org/2000/svg';
 
@@ -1824,10 +2341,10 @@
 
     counter.append(eye, label);
 
-    status.append(
-      document.createTextNode(' · '),
-      counter
-    );
+    const visitorRow = document.createElement('div');
+    visitorRow.className = 'ppi-overview-visitor-row';
+    visitorRow.append(counter);
+    status.append(visitorRow);
   }
 
   /* END PPI VISITOR COUNTER UI V1 */
@@ -1852,7 +2369,7 @@
       const body=node('div',undefined,'ppi-overview-body');
       body.append(node('h3',tour.name,'ppi-overview-name'));
       const visitorStatus = node('div',`${(tour.publicToken||tour.shareLinks?.length)?'🌐 Öffentlich':'🔒 Privat'} · ${tour.images?.length||0} Panoramen · ${tour.links?.length||0} Verbindungen`,'ppi-overview-status');
-      appendVisitorCounter(visitorStatus, tour);
+      appendVisitorCounter(visitorStatus, tour, 'tour');
       body.append(visitorStatus);
       const actions=node('div',undefined,'ppi-overview-actions');
       actions.append(tourAction('Bearbeiten',()=>openTour(tour,'edit'),true));
@@ -7484,7 +8001,7 @@
       const body = node('div', undefined, 'ppi-overview-body');
       body.append(node('h3', page.name, 'ppi-overview-name'));
       const visitorStatus = node('div', (page.publicToken ? '🌐 Freigegeben' : '🔒 Privater Entwurf') + ' · ' + (page.tourIds || []).length + ' Touren', 'ppi-overview-status');
-      appendVisitorCounter(visitorStatus, page);
+      appendVisitorCounter(visitorStatus, page, 'startpage');
       body.append(visitorStatus);
       const actions = node('div', undefined, 'ppi-overview-actions');
       actions.append(tourAction('Bearbeiten', () => showStartPageEditor(page), true));

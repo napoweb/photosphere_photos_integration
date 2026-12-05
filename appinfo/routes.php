@@ -4,6 +4,12 @@ declare(strict_types=1);
 
 return [
     'routes' => [
+        [
+            'name' => 'tour#visitorDetails',
+            'url' => '/visitor-statistics/{type}/{id}',
+            'verb' => 'GET',
+        ],
+
         ['name' => 'tour#index', 'url' => '/tours', 'verb' => 'GET'],
         ['name' => 'tour#listStartPagePresets', 'url' => '/tours/startpages/presets', 'verb' => 'GET'],
         ['name' => 'tour#saveStartPagePreset', 'url' => '/tours/startpages/presets', 'verb' => 'POST'],

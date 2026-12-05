@@ -325,6 +325,126 @@ final class TourController extends Controller {
     }
 
 
+
+    // PPI VISITOR DETAILS V1
+
+    #[NoAdminRequired]
+    public function visitorDetails(
+        string $type,
+        string $id
+    ): JSONResponse {
+
+        $headers = [
+            'Cache-Control' => 'private, no-store',
+        ];
+
+        $uid = $this->userId();
+
+        if ($uid === null) {
+            return new JSONResponse([
+                'success' => false,
+            ], 401, $headers);
+        }
+
+        if (
+            !in_array($type, ['tour', 'startpage'], true) ||
+            $id === '' ||
+            strlen($id) > 64
+        ) {
+            return new JSONResponse([
+                'success' => false,
+            ], 404, $headers);
+        }
+
+        try {
+
+            $options = $this->globalOptions($uid);
+
+            $enabled = $type === 'tour'
+                ? $options['visitorTours']
+                : $options['visitorStartPages'];
+
+            if (!$enabled) {
+                return new JSONResponse([
+                    'success' => false,
+                ], 404, $headers);
+            }
+
+            $records = $type === 'tour'
+                ? $this->records($uid)
+                : $this->startPageRecords($uid);
+
+            $found = false;
+
+            foreach ($records as $record) {
+                if (($record['id'] ?? null) === $id) {
+                    $found = true;
+                    break;
+                }
+            }
+
+            if (!$found) {
+                return new JSONResponse([
+                    'success' => false,
+                ], 404, $headers);
+            }
+
+            $days = (string)$this->request->getParam(
+                'days', '7'
+            );
+
+            if (!in_array(
+                $days,
+                ['1', '7', '30', '365'],
+                true
+            )) {
+                return new JSONResponse([
+                    'success' => false,
+                ], 400, $headers);
+            }
+
+            $total = $this->visitorStatistics->getTotal(
+                $uid, $type, $id
+            );
+
+            $daily = $this->visitorStatistics->getDaily(
+                $uid, $type, $id, (int)$days
+            );
+
+            $today = 0;
+            $todayKey = (int)gmdate('Ymd');
+
+            foreach ($daily as $row) {
+                if ($row['day'] === $todayKey) {
+                    $today = $row['views'];
+                    break;
+                }
+            }
+
+            return new JSONResponse([
+                'success' => true,
+                'total' => $total,
+                'today' => $today,
+                'todayKey' => $todayKey,
+                'days' => (int)$days,
+                'daily' => $daily,
+            ], 200, $headers);
+
+        } catch (\Throwable $e) {
+
+            $this->visitorLogger->warning(
+                'Photo Sphere visitor details read failed.',
+                ['app' => self::APP_ID]
+            );
+
+            return new JSONResponse([
+                'success' => false,
+            ], 503, $headers);
+        }
+    }
+
+    // END PPI VISITOR DETAILS V1
+
     // PPI VISITOR OWNER COUNTERS V1
 
     /**
