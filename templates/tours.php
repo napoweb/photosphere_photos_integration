@@ -2454,14 +2454,30 @@ viewBox="0 0 24 24" aria-hidden="true">
 }
 
 #ppi-tours-app .ppi-visitor-details-close {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    box-sizing: border-box;
     flex: 0 0 38px;
     width: 38px;
+    min-width: 38px;
     height: 38px;
     min-height: 38px;
     padding: 0 !important;
+    margin: 0 !important;
+    line-height: 1;
     font-size: 25px;
     border-radius: 50%;
 }
+
+/* PPI VISITOR CLOSE BUTTON CENTER V1 */
+
+#ppi-tours-app .ppi-visitor-details-close {
+    text-align: center;
+    vertical-align: middle;
+}
+
+/* END PPI VISITOR CLOSE BUTTON CENTER V1 */
 
 #ppi-tours-app .ppi-visitor-details-metrics {
     display: grid;
