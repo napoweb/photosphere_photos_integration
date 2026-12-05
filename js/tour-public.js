@@ -458,21 +458,145 @@
     );
   }
 
-  function ppiReadMotionDt(dt){
+  /* PPI CINEMATIC MOTION V1.1 */
 
-    const target=ppiReadState?.paused
-      ? 0
-      : ppiReadState ? .25 : 1;
+  const ppiReadSlowFactor=.25;
+  const ppiReadBrakeSeconds=3;
+  const ppiReadAccelerateSeconds=4;
+  const ppiReadEarlyReleaseSeconds=3;
 
-    ppiReadFactor+=(target-ppiReadFactor)*
-      (1-Math.exp(-dt/.7));
+  let ppiReadMotionFrom=1;
+  let ppiReadMotionTarget=1;
+  let ppiReadMotionElapsed=0;
+  let ppiReadMotionDuration=0;
 
-    if(Math.abs(ppiReadFactor-target)<.0001){
-      ppiReadFactor=target;
+  function ppiReadSmoothStep(value){
+
+    const t=Math.max(0,Math.min(1,value));
+
+    return t*t*(3-2*t);
+  }
+
+  function ppiReadMotionPlan(state){
+
+    if(!state){
+
+      return {
+        target:1,
+        seconds:ppiReadAccelerateSeconds
+      };
     }
 
-    return dt*ppiReadFactor;
+    if(state.paused){
+
+      return {
+        target:0,
+        seconds:.8
+      };
+    }
+
+    const duration=Number.isFinite(state.duration)
+      ? state.duration/1000 : 6;
+
+    const remaining=Number.isFinite(state.remaining)
+      ? state.remaining/1000 : duration;
+
+    // Preserve a slow reading phase for short texts.
+
+    const brake=Math.min(
+      ppiReadBrakeSeconds,
+      duration*.30
+    );
+
+    const earlyRelease=Math.min(
+      ppiReadEarlyReleaseSeconds,
+      duration*.30
+    );
+
+    if(remaining<=earlyRelease){
+
+      return {
+        target:1,
+        seconds:ppiReadAccelerateSeconds
+      };
+    }
+
+    return {
+      target:ppiReadSlowFactor,
+      seconds:brake
+    };
   }
+
+  function ppiReadMotionDt(dt){
+
+    const step=Number.isFinite(dt)
+      ? Math.max(0,Math.min(.1,dt))
+      : 0;
+
+    // Synchronize after a panorama reset.
+
+    if(ppiReadFactor===1 &&
+       !ppiReadState &&
+       ppiReadMotionTarget!==1){
+
+      ppiReadMotionFrom=1;
+      ppiReadMotionTarget=1;
+      ppiReadMotionElapsed=0;
+      ppiReadMotionDuration=0;
+    }
+
+    const plan=ppiReadMotionPlan(ppiReadState);
+
+    // Every new transition starts at the current
+    // speed, avoiding visible speed jumps.
+
+    if(plan.target!==ppiReadMotionTarget){
+
+      ppiReadMotionFrom=ppiReadFactor;
+      ppiReadMotionTarget=plan.target;
+      ppiReadMotionElapsed=0;
+
+      ppiReadMotionDuration=Math.max(
+        .1,plan.seconds
+      );
+    }
+
+    if(ppiReadMotionDuration>0){
+
+      ppiReadMotionElapsed=Math.min(
+        ppiReadMotionDuration,
+        ppiReadMotionElapsed+step
+      );
+
+      const progress=ppiReadSmoothStep(
+        ppiReadMotionElapsed/
+        ppiReadMotionDuration
+      );
+
+      ppiReadFactor=ppiReadMotionFrom+
+        (ppiReadMotionTarget-
+         ppiReadMotionFrom)*progress;
+
+      if(ppiReadMotionElapsed>=
+         ppiReadMotionDuration){
+
+        ppiReadFactor=ppiReadMotionTarget;
+        ppiReadMotionDuration=0;
+      }
+
+    }else{
+
+      ppiReadFactor=ppiReadMotionTarget;
+    }
+
+    ppiReadFactor=Math.max(
+      0,Math.min(1,ppiReadFactor)
+    );
+
+    return step*ppiReadFactor;
+  }
+
+  /* END PPI CINEMATIC MOTION V1.1 */
 
   function ppiReadPosition(){
 
@@ -548,6 +672,11 @@
     ppiReadSeen.clear();
 
     ppiReadFactor=1;
+
+    ppiReadMotionFrom=1;
+    ppiReadMotionTarget=1;
+    ppiReadMotionElapsed=0;
+    ppiReadMotionDuration=0;
     ppiReadLastCheck=-Infinity;
     ppiReadNextTime=0;
     ppiReadFailedToken=null;
