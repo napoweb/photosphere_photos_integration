@@ -1,0 +1,400 @@
+<?php
+
+declare(strict_types=1);
+
+namespace OCA\PhotospherePhotosIntegration\Service;
+
+use InvalidArgumentException;
+use RuntimeException;
+use Throwable;
+use OCP\IDBConnection;
+use OCP\DB\Exception;
+use OCP\DB\QueryBuilder\IQueryBuilder;
+
+/**
+ * PPI VISITOR STATISTICS SERVICE V1
+ *
+ * Aggregated resource view counts.
+ * No individual visitor information is persisted.
+ *
+ * Authorization and public share validation must be
+ * performed by the calling controller.
+ */
+final class VisitorStatistics {
+
+    private const TOTALS = 'ppi_visit_totals';
+    private const DAILY = 'ppi_visit_daily';
+
+    public function __construct(
+        private IDBConnection $db
+    ) {
+    }
+
+    private function resourceKey(
+        string $owner,
+        string $type,
+        string $id
+    ): array {
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            $id === '' ||
+            strlen($id) > 64 ||
+            !in_array($type, ['tour', 'startpage'], true)
+        ) {
+            throw new InvalidArgumentException(
+                'Invalid statistics resource.'
+            );
+        }
+
+        return [
+            'owner_uid' => $owner,
+            'resource_type' => $type,
+            'resource_id' => $id,
+        ];
+    }
+
+    private function applyKey(
+        IQueryBuilder $qb,
+        array $key
+    ): void {
+
+        foreach ($key as $column => $value) {
+
+            $parameter = $qb->createNamedParameter(
+                $value,
+                is_int($value)
+                    ? IQueryBuilder::PARAM_INT
+                    : IQueryBuilder::PARAM_STR
+            );
+
+            $qb->andWhere(
+                $qb->expr()->eq($column, $parameter)
+            );
+        }
+    }
+
+    private function ensureRow(
+        string $table,
+        array $key
+    ): void {
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->select('views')
+            ->from($table)
+            ->setMaxResults(1);
+
+        $this->applyKey($qb, $key);
+
+        $result = $qb->executeQuery();
+
+        try {
+            $exists = $result->fetchOne() !== false;
+        } finally {
+            $result->closeCursor();
+        }
+
+        if ($exists) {
+            return;
+        }
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->insert($table);
+
+        foreach ($key as $column => $value) {
+
+            $qb->setValue(
+                $column,
+                $qb->createNamedParameter(
+                    $value,
+                    is_int($value)
+                        ? IQueryBuilder::PARAM_INT
+                        : IQueryBuilder::PARAM_STR
+                )
+            );
+        }
+
+        $qb->setValue(
+            'views',
+            $qb->createNamedParameter(
+                0,
+                IQueryBuilder::PARAM_INT
+            )
+        );
+
+        try {
+
+            $qb->executeStatement();
+
+        } catch (Exception $e) {
+
+            // A concurrent request may have created
+            // the same resource row first.
+            if (
+                $e->getReason() !==
+                Exception::REASON_CONSTRAINT_VIOLATION
+            ) {
+                throw $e;
+            }
+
+            // Only accept the conflict if the expected
+            // row can actually be found.
+            $check = $this->db->getQueryBuilder();
+
+            $check->select('views')
+                ->from($table)
+                ->setMaxResults(1);
+
+            $this->applyKey($check, $key);
+
+            $result = $check->executeQuery();
+
+            try {
+                if ($result->fetchOne() === false) {
+                    throw $e;
+                }
+            } finally {
+                $result->closeCursor();
+            }
+        }
+    }
+
+    private function increment(
+        string $table,
+        array $key
+    ): void {
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->update($table)
+            ->set(
+                'views',
+                $qb->func()->add('views', 1)
+            );
+
+        $this->applyKey($qb, $key);
+
+        if ($qb->executeStatement() !== 1) {
+
+            throw new RuntimeException(
+                'Statistics counter update failed.'
+            );
+        }
+    }
+
+    public function recordView(
+        string $owner,
+        string $type,
+        string $id
+    ): void {
+
+        $key = $this->resourceKey(
+            $owner,
+            $type,
+            $id
+        );
+
+        $dailyKey = $key;
+
+        $dailyKey['visit_day'] =
+            (int) gmdate('Ymd');
+
+        if ($this->db->inTransaction()) {
+
+            throw new RuntimeException(
+                'Unexpected active database transaction.'
+            );
+        }
+
+        // Initialize rows outside the counting transaction.
+        // This avoids continuing a failed PostgreSQL
+        // transaction after a concurrent insert conflict.
+        $this->ensureRow(self::TOTALS, $key);
+        $this->ensureRow(self::DAILY, $dailyKey);
+
+        $this->db->beginTransaction();
+
+        try {
+
+            $this->increment(self::TOTALS, $key);
+
+            $this->increment(self::DAILY, $dailyKey);
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
+    }
+
+    public function getTotal(
+        string $owner,
+        string $type,
+        string $id
+    ): int {
+
+        $key = $this->resourceKey(
+            $owner,
+            $type,
+            $id
+        );
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->select('views')
+            ->from(self::TOTALS)
+            ->setMaxResults(1);
+
+        $this->applyKey($qb, $key);
+
+        $result = $qb->executeQuery();
+
+        try {
+
+            $value = $result->fetchOne();
+
+            return $value === false
+                ? 0
+                : (int) $value;
+
+        } finally {
+
+            $result->closeCursor();
+        }
+    }
+
+    public function getDaily(
+        string $owner,
+        string $type,
+        string $id,
+        int $days = 30
+    ): array {
+
+        if ($days < 1 || $days > 3650) {
+
+            throw new InvalidArgumentException(
+                'Invalid statistics period.'
+            );
+        }
+
+        $key = $this->resourceKey(
+            $owner,
+            $type,
+            $id
+        );
+
+        $from = (int) gmdate(
+            'Ymd',
+            time() - (($days - 1) * 86400)
+        );
+
+        $to = (int) gmdate('Ymd');
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->select('visit_day', 'views')
+            ->from(self::DAILY)
+            ->orderBy('visit_day', 'ASC');
+
+        $this->applyKey($qb, $key);
+
+        $qb->andWhere(
+            $qb->expr()->gte(
+                'visit_day',
+                $qb->createNamedParameter(
+                    $from,
+                    IQueryBuilder::PARAM_INT
+                )
+            )
+        );
+
+        $qb->andWhere(
+            $qb->expr()->lte(
+                'visit_day',
+                $qb->createNamedParameter(
+                    $to,
+                    IQueryBuilder::PARAM_INT
+                )
+            )
+        );
+
+        $result = $qb->executeQuery();
+
+        $rows = [];
+
+        try {
+
+            while ($row = $result->fetchAssociative()) {
+
+                $rows[] = [
+                    'day' => (int) $row['visit_day'],
+                    'views' => (int) $row['views'],
+                ];
+            }
+
+        } finally {
+
+            $result->closeCursor();
+        }
+
+        return $rows;
+    }
+
+    public function deleteResource(
+        string $owner,
+        string $type,
+        string $id
+    ): void {
+
+        $key = $this->resourceKey(
+            $owner,
+            $type,
+            $id
+        );
+
+        if ($this->db->inTransaction()) {
+
+            throw new RuntimeException(
+                'Unexpected active database transaction.'
+            );
+        }
+
+        $this->db->beginTransaction();
+
+        try {
+
+            // Same lock order as recordView().
+            foreach ([
+                self::TOTALS,
+                self::DAILY,
+            ] as $table) {
+
+                $qb = $this->db->getQueryBuilder();
+
+                $qb->delete($table);
+
+                $this->applyKey($qb, $key);
+
+                $qb->executeStatement();
+            }
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
+    }
+}
