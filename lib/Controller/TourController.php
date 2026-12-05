@@ -68,6 +68,7 @@ final class TourController extends Controller {
         private \OCA\PhotospherePhotosIntegration\Service\VisitorStatistics $visitorStatistics,
         private \Psr\Log\LoggerInterface $visitorLogger,
         private \OCP\Lock\ILockingProvider $visitorLockingProvider,
+        private \OCA\PhotospherePhotosIntegration\Service\FreshUserConfiguration $freshConfiguration,
     ) {
         parent::__construct(self::APP_ID, $request);
     }
@@ -146,9 +147,13 @@ final class TourController extends Controller {
     }
 
     private function records(string $uid): array {
-        $raw = json_decode($this->config->getUserValue($uid, self::APP_ID, 'tour_drafts', '[]'), true);
-        if (!is_array($raw)) { return []; }
-        return array_values(array_filter($raw, fn($t) => is_array($t) && isset($t['id']) && is_string($t['id'])));
+        // PPI FRESH RESOURCE CONFIGURATION V1
+        // Missing configuration is normal for new owners.
+        // Malformed configuration must never become an empty list.
+        return $this->freshConfiguration->getResourceRecords(
+            $uid,
+            'tour'
+        ) ?? [];
     }
 
     private function persist(string $uid, array $tours): void {
@@ -245,9 +250,11 @@ final class TourController extends Controller {
 
     /** Private per-user start pages. Public endpoints and access grants are deliberately absent in phase 1. */
     private function startPageRecords(string $uid): array {
-        $raw = json_decode($this->config->getUserValue($uid, self::APP_ID, 'tour_start_pages', '[]'), true);
-        if (!is_array($raw)) { return []; }
-        return array_values(array_filter($raw, static fn($page) => is_array($page) && isset($page['id']) && is_string($page['id'])));
+        // PPI FRESH RESOURCE CONFIGURATION V1
+        return $this->freshConfiguration->getResourceRecords(
+            $uid,
+            'startpage'
+        ) ?? [];
     }
 
     /** Owner endpoints never include password hashes. */
@@ -1995,8 +2002,10 @@ final class TourController extends Controller {
 
     /** Shared settings for all tours and start pages of one owner, never system-wide. */
     private function globalOptions(string $uid): array {
-        $raw = json_decode($this->config->getUserValue($uid, self::APP_ID, 'global_ui_options', '{}'), true);
-        $raw = is_array($raw) ? $raw : [];
+        // PPI FRESH GLOBAL CONFIGURATION V1
+        $raw = $this->freshConfiguration->getGlobalOptions(
+            $uid
+        ) ?? [];
         $appearance = $this->config->getUserValue(
             $uid, self::APP_ID, 'ui_appearance', 'auto'
         );
@@ -2894,10 +2903,9 @@ final class TourController extends Controller {
         string $id
     ): string {
 
-        return 'ppi_vpub_' . substr(
-            hash('sha256', $type . "\0" . $id),
-            0,
-            48
+        return $this->freshConfiguration->visibilityKey(
+            $type,
+            $id
         );
     }
 
@@ -2907,12 +2915,11 @@ final class TourController extends Controller {
         string $id
     ): bool {
 
-        return $this->config->getUserValue(
+        return $this->freshConfiguration->isPublicVisibilityEnabled(
             $owner,
-            self::APP_ID,
-            $this->visitorVisibilityKey($type, $id),
-            '0'
-        ) === '1';
+            $type,
+            $id
+        );
     }
 
     /**
@@ -2932,18 +2939,11 @@ final class TourController extends Controller {
             return null;
         }
 
-        $records = $type === 'tour'
-            ? $this->records($owner)
-            : $this->startPageRecords($owner);
-
-        foreach ($records as $record) {
-
-            if (($record['id'] ?? null) === $id) {
-                return $record;
-            }
-        }
-
-        return null;
+        return $this->freshConfiguration->findResource(
+            $owner,
+            $type,
+            $id
+        );
     }
 
     /**
@@ -2966,6 +2966,15 @@ final class TourController extends Controller {
                 !is_string($id) ||
                 !preg_match('/^[a-f0-9]{24}$/D', $id)
             ) {
+                return null;
+            }
+
+            // PPI FRESH PUBLIC RESOURCE CHECK V1
+            if ($this->visitorOwnedResource(
+                $owner,
+                $type,
+                $id
+            ) === null) {
                 return null;
             }
 
