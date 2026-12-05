@@ -1550,7 +1550,12 @@
         name:values.name,images:JSON.stringify(values.images),
         links:JSON.stringify(values.links),display:JSON.stringify(values.display)
       });
-      if (!result?.tour) throw new Error('Server hat keine gespeicherte Tour zurückgegeben.');
+      if (!result?.tour ||
+          String(result.tour.id) !== id) {
+        throw new Error(
+          'Server hat die gespeicherte Tour nicht bestätigt.'
+        );
+      }
 
       // PPI PANORAMA HIGHLIGHT DESIGN V1
       for(const sent of values.images){
@@ -1649,7 +1654,10 @@
     } catch(error) {
       ppiTourAutoFailed=true;
       if (active && String(active.id)===id)
-        ppiTourAutoMessage('Nicht gespeichert: '+error.message,true);
+        ppiTourAutoMessage(
+          'Nicht gespeichert: '+error.message,
+          true
+        );
     } finally {
       ppiTourAutoBusy=false;
       if (!ppiTourAutoFailed && active && String(active.id)===id &&
@@ -1689,11 +1697,54 @@
     const token = window.OC?.requestToken || document.querySelector('head[data-requesttoken]')?.dataset.requesttoken;
     if (token) headers.requesttoken = token;
     if (data !== null) headers['Content-Type'] = 'application/x-www-form-urlencoded;charset=UTF-8';
-    const response = await fetch(url, {method, credentials:'same-origin', headers,
-      body: data === null ? undefined : new URLSearchParams(data).toString()});
+    const response = await fetch(url, {
+      method,
+      credentials:'same-origin',
+      cache:'no-store',
+      redirect:'error',
+      headers,
+      body: data === null
+        ? undefined
+        : new URLSearchParams(data).toString()
+    });
     let result;
     try { result = await response.json(); } catch { throw new Error(`Unerwartete Serverantwort (HTTP ${response.status})`); }
-    if (!response.ok || !result.success) throw new Error(result.message || `HTTP ${response.status}`);
+    // PPI CENTRAL SAVE ERROR HANDLING V1
+    if (!response.ok || !result?.success) {
+
+      let message = result?.message || result?.error ||
+        `HTTP ${response.status}`;
+
+      if (response.status === 409 && result?.busy === true) {
+        message =
+          'Eine andere Bearbeitung läuft gerade. ' +
+          'Bitte erneut speichern.';
+      } else if (response.status === 409) {
+        message =
+          result?.message || result?.error ||
+          'Änderungskonflikt. Die Speicherung wurde abgewiesen.';
+      } else if (response.status === 503) {
+        message =
+          'Speicherung konnte nicht sicher bestätigt werden. ' +
+          'Bitte den aktuellen Stand prüfen.';
+      } else if (response.status === 401 ||
+                 response.status === 403) {
+        message =
+          'Anmeldung oder Berechtigung nicht mehr gültig. ' +
+          'Bitte die Sitzung prüfen.';
+      }
+
+      const error = new Error(
+        typeof message === 'string'
+          ? message
+          : `HTTP ${response.status}`
+      );
+
+      error.status = response.status;
+      error.busy = result?.busy === true;
+
+      throw error;
+    }
     return result;
   }
   function tourPublicUrl(tour) {
@@ -2785,9 +2836,14 @@
           onTotal(data.total);
         }
 
-        status.textContent = sum === 0
-          ? 'Keine erfassten Aufrufe in diesem Zeitraum.'
-          : '';
+        // Daily aggregates may have been removed
+        // by a previous retention policy.
+        status.textContent =
+          (sum === 0
+            ? 'Keine gespeicherten Tageswerte für diesen Zeitraum. '
+            : '') +
+          'Ältere Tageswerte können durch die ' +
+          'Aufbewahrungsregel bereits gelöscht worden sein.';
 
       } catch (error) {
 
@@ -7044,6 +7100,13 @@
         ...text,...values,tourIds:JSON.stringify(values.tourIds),
         tourShareBindings:JSON.stringify(values.tourShareBindings)
       });
+      if (!result?.page ||
+          String(result.page.id) !== pageId) {
+        throw new Error(
+          'Server hat die gespeicherte Startseite nicht bestätigt.'
+        );
+      }
+
       ppiAutoLast = signature;
       ppiAutoError = false;
       if (String(activeStartPage?.id) === pageId) {
