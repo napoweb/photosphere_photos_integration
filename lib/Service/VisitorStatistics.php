@@ -172,7 +172,13 @@ final class VisitorStatistics {
         $qb->update($table)
             ->set(
                 'views',
-                $qb->func()->add('views', 1)
+                $qb->func()->add(
+                    'views',
+                    $qb->createNamedParameter(
+                        1,
+                        IQueryBuilder::PARAM_INT
+                    )
+                )
             );
 
         $this->applyKey($qb, $key);
