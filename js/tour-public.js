@@ -452,18 +452,23 @@
 
   const ppiReadSeen=new Set();
 
+  /* PPI CINEMATIC INFO V1.2 */
+
   function ppiReadDuration(text){
+
+    const length=Array.from(text).length;
+
     return 1000*Math.max(
-      6,Math.ceil(Array.from(text).length/15)+2
+      5,Math.ceil(length/20)+1
     );
   }
 
   /* PPI CINEMATIC MOTION V1.1 */
 
-  const ppiReadSlowFactor=.25;
-  const ppiReadBrakeSeconds=3;
-  const ppiReadAccelerateSeconds=4;
-  const ppiReadEarlyReleaseSeconds=3;
+  const ppiReadSlowFactor=.35;
+  const ppiReadBrakeSeconds=4;
+  const ppiReadAccelerateSeconds=5;
+  const ppiReadEarlyReleaseSeconds=4;
 
   let ppiReadMotionFrom=1;
   let ppiReadMotionTarget=1;
@@ -474,7 +479,7 @@
 
     const t=Math.max(0,Math.min(1,value));
 
-    return t*t*(3-2*t);
+    return t*t*t*(t*(t*6-15)+10);
   }
 
   function ppiReadMotionPlan(state){
@@ -496,7 +501,7 @@
     }
 
     const duration=Number.isFinite(state.duration)
-      ? state.duration/1000 : 6;
+      ? state.duration/1000 : 5;
 
     const remaining=Number.isFinite(state.remaining)
       ? state.remaining/1000 : duration;
