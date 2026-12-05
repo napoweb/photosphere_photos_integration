@@ -1780,7 +1780,7 @@
 
   /* PPI VISITOR DETAILS UI V1 */
 
-  function openVisitorDetails(resource, type) {
+  function openVisitorDetails(resource, type, onTotal) {
 
     if (!window.OC?.generateUrl ||
         !resource?.id ||
@@ -1841,7 +1841,64 @@
     close.setAttribute('aria-label', 'Statistik schließen');
     close.addEventListener('click', () => dialog.close());
 
-    header.append(headings, close);
+    const headerActions = element(
+      'div',
+      undefined,
+      'ppi-visitor-details-header-actions'
+    );
+
+    const refreshButton = element(
+      'button',
+      undefined,
+      'ppi-visitor-details-refresh'
+    );
+
+    refreshButton.type = 'button';
+
+    refreshButton.title = 'Statistik aktualisieren';
+
+    refreshButton.setAttribute(
+      'aria-label',
+      'Statistik aktualisieren'
+    );
+
+    const refreshNS = 'http://www.w3.org/2000/svg';
+
+    const refreshIcon = document.createElementNS(
+      refreshNS, 'svg'
+    );
+
+    refreshIcon.setAttribute('viewBox', '0 0 24 24');
+    refreshIcon.setAttribute('fill', 'none');
+    refreshIcon.setAttribute('stroke', 'currentColor');
+    refreshIcon.setAttribute('stroke-width', '2');
+    refreshIcon.setAttribute('stroke-linecap', 'round');
+    refreshIcon.setAttribute('stroke-linejoin', 'round');
+    refreshIcon.setAttribute('aria-hidden', 'true');
+    refreshIcon.setAttribute('focusable', 'false');
+
+    for (const pathData of [
+      'M20 11a8 8 0 0 0-14-5L3 9',
+      'M3 4v5h5',
+      'M4 13a8 8 0 0 0 14 5l3-3',
+      'M21 20v-5h-5'
+    ]) {
+      const path = document.createElementNS(
+        refreshNS, 'path'
+      );
+
+      path.setAttribute('d', pathData);
+      refreshIcon.append(path);
+    }
+
+    refreshButton.append(refreshIcon);
+
+    refreshButton.addEventListener('click', () => {
+      void load(selectedDays);
+    });
+
+    headerActions.append(refreshButton, close);
+    header.append(headings, headerActions);
 
     const metrics = element(
       'div', undefined, 'ppi-visitor-details-metrics'
@@ -1864,7 +1921,9 @@
 
     const total = metric('Insgesamt');
     const today = metric('Heute (UTC)');
-    const range = metric('Zeitraum');
+    const range = metric('Letzte 7 Tage');
+    const rangeCaption =
+      range.parentElement.querySelector('span');
 
     const periods = element(
       'div', undefined, 'ppi-visitor-details-periods'
@@ -1887,8 +1946,18 @@
       'ppi-visitor-details-footer'
     );
 
+    // PPI VISITOR DETAILS POLISH V1
+
     let activeRequest = null;
     let sequence = 0;
+    let selectedDays = 7;
+
+    const periodLabels = {
+      1: 'Heute (UTC)',
+      7: 'Letzte 7 Tage',
+      30: 'Letzte 30 Tage',
+      365: 'Letzte 365 Tage'
+    };
 
     function buildPoints(data, days) {
 
@@ -2063,6 +2132,37 @@
         bar.append(tooltip);
         svg.append(bar);
 
+        if (point.value > 0) {
+
+          const valueLabel = svgElement('text', {
+            x: left + (index + 0.5) * step,
+            y: Math.max(12, bottom - barHeight - 7),
+            'text-anchor': 'middle',
+            class: 'ppi-visitor-bar-value'
+          });
+
+          const formattedValue =
+            format.format(point.value);
+
+          const compactValue =
+            points.length > 14 &&
+            formattedValue.length > 3
+              ? new Intl.NumberFormat(undefined, {
+                  notation: 'compact',
+                  maximumFractionDigits: 1
+                }).format(point.value)
+              : formattedValue;
+
+          valueLabel.textContent = compactValue;
+
+          const valueTitle = svgElement('title');
+
+          valueTitle.textContent = formattedValue;
+          valueLabel.append(valueTitle);
+
+          svg.append(valueLabel);
+        }
+
         if (
           points.length <= 14 ||
           index % 5 === 0 ||
@@ -2122,6 +2222,17 @@
     }
 
     async function load(days) {
+
+      selectedDays = days;
+
+      rangeCaption.textContent =
+        periodLabels[days] || 'Zeitraum';
+
+      refreshButton.disabled = true;
+
+      refreshButton.classList.add(
+        'ppi-visitor-refresh-loading'
+      );
 
       const current = ++sequence;
 
@@ -2205,8 +2316,21 @@
 
         const points = buildPoints(data, days);
 
+        if (
+          !Number.isSafeInteger(data.total) ||
+          data.total < 0 ||
+          !Number.isSafeInteger(data.today) ||
+          data.today < 0
+        ) {
+          throw new Error('Ungueltige Besucherzahlen');
+        }
+
         total.textContent = format.format(data.total);
         today.textContent = format.format(data.today);
+
+        if (typeof onTotal === 'function') {
+          onTotal(data.total);
+        }
 
         const sum = points.reduce(
           (result, point) => result + point.value, 0
@@ -2229,6 +2353,17 @@
         ) {
           status.textContent =
             'Die Statistik konnte nicht geladen werden.';
+        }
+
+      } finally {
+
+        if (current === sequence && dialog.open) {
+
+          refreshButton.disabled = false;
+
+          refreshButton.classList.remove(
+            'ppi-visitor-refresh-loading'
+          );
         }
       }
     }
@@ -2305,7 +2440,21 @@
     counter.title = 'Besucherstatistik öffnen';
     counter.addEventListener('click', event => {
       event.stopPropagation();
-      openVisitorDetails(resource, type);
+      openVisitorDetails(resource, type, newTotal => {
+
+        if (
+          !Number.isSafeInteger(newTotal) ||
+          newTotal < 0
+        ) {
+          return;
+        }
+
+        resource.visitorTotal = newTotal;
+
+        label.textContent =
+          new Intl.NumberFormat().format(newTotal) +
+          (newTotal === 1 ? ' Aufruf' : ' Aufrufe');
+      });
     });
 
     const svgNS = 'http://www.w3.org/2000/svg';
