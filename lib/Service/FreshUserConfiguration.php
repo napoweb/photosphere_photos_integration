@@ -145,6 +145,12 @@ final class FreshUserConfiguration {
         };
     }
 
+    /** Clear only the selected owner's process-local configuration cache. */
+    public function refreshWriteCache(string $owner): void {
+        $this->validateOwner($owner);
+        $this->userConfig->clearCache($owner);
+    }
+
     /**
      * Read a fresh string configuration value.
      *

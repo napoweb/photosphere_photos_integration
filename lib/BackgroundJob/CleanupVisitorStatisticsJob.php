@@ -128,6 +128,7 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
                 if (!$this->resourceIsMissing($owner, $type, $id)) { return; }
                 $key = $this->freshConfiguration->visibilityKey($type, $id);
                 if ($this->freshConfiguration->getString($owner, $key) !== null) {
+                    $this->freshConfiguration->refreshWriteCache($owner);
                     $this->config->deleteUserValue($owner, self::APP_ID, $key);
                 }
                 if ($this->freshConfiguration->getString($owner, $key) !== null) {

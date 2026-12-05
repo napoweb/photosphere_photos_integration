@@ -276,12 +276,7 @@ final class TourController extends Controller {
             JSON_THROW_ON_ERROR
         );
 
-        $this->config->setUserValue(
-            $uid,
-            self::APP_ID,
-            'tour_drafts',
-            $encoded
-        );
+        $this->persistAccountValue($uid, 'tour_drafts', $encoded);
 
         // Verify the stored value independently of
         // the process-local configuration cache.
@@ -565,6 +560,7 @@ final class TourController extends Controller {
         // Validate the key and read its actual current value before writing.
         $current = $this->freshConfiguration->getString($uid, $key);
         if ($current !== $value) {
+            $this->freshConfiguration->refreshWriteCache($uid);
             $this->config->setUserValue($uid, self::APP_ID, $key, $value);
         }
         if ($this->freshConfiguration->getString($uid, $key) !== $value) {
@@ -578,6 +574,7 @@ final class TourController extends Controller {
             throw new \LogicException('Account persistence owner mismatch.');
         }
         if ($this->freshConfiguration->getString($uid, $key) !== null) {
+            $this->freshConfiguration->refreshWriteCache($uid);
             $this->config->deleteUserValue($uid, self::APP_ID, $key);
         }
         if ($this->freshConfiguration->getString($uid, $key) !== null) {
