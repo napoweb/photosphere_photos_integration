@@ -8,7 +8,6 @@ use OCP\AppFramework\Utility\ITimeFactory;
 use OCP\BackgroundJob\TimedJob;
 use OCP\IConfig;
 use OCP\IUserManager;
-use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 use OCA\PhotospherePhotosIntegration\Service\VisitorStatistics;
@@ -35,8 +34,8 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
         private IConfig $config,
         private LoggerInterface $logger,
         private IUserManager $userManager,
-        private ILockingProvider $lockingProvider,
-        private FreshUserConfiguration $freshConfiguration
+        private FreshUserConfiguration $freshConfiguration,
+        private \OCA\PhotospherePhotosIntegration\Service\OwnerSynchronization $ownerSynchronization
     ) {
 
         parent::__construct($time);
@@ -119,145 +118,27 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
         return true;
     }
 
-    private function cleanupOrphanResource(
-        array $resource
-    ): void {
-
+    private function cleanupOrphanResource(array $resource): void {
         $owner = $resource['owner_uid'];
         $type = $resource['resource_type'];
         $id = $resource['resource_id'];
-
-        if (
-            $owner === '' ||
-            strlen($owner) > 64 ||
-            !in_array(
-                $type,
-                ['tour', 'startpage'],
-                true
-            ) ||
-            !preg_match('/^[a-f0-9]{24}$/D', $id)
-        ) {
-            return;
-        }
-
-        $provider = $this->lockingProvider;
-
-        $providerClass = get_class($provider);
-
-        if (
-            stripos($providerClass, 'noop') !== false ||
-            stripos($providerClass, 'null') !== false
-        ) {
-            return;
-        }
-
-        // Must match TourController exactly.
-
-        $key = hash(
-            'sha256',
-            "photosphere-visitor-v2\0"
-            . $owner . "\0" . $type . "\0" . $id
-        );
-
-        $lockType =
-            ILockingProvider::LOCK_EXCLUSIVE;
-
-        $acquired = false;
-
         try {
-
-            // Avoid unnecessary locking for live
-            // resources.
-
-            if (!$this->resourceIsMissing(
-                $owner,
-                $type,
-                $id
-            )) {
-                return;
-            }
-
-            $provider->acquireLock(
-                $key,
-                $lockType
-            );
-
-            $acquired = true;
-
-            if (!$provider->isLocked(
-                $key,
-                $lockType
-            )) {
-
-                return;
-            }
-
-            // Always confirm absence again after
-            // acquiring the exclusive resource lock.
-
-            if (!$this->resourceIsMissing(
-                $owner,
-                $type,
-                $id
-            )) {
-                return;
-            }
-
-            // Remove both statistics tables using
-            // the existing transaction.
-
-            $this->statistics->deleteResource(
-                $owner,
-                $type,
-                $id
-            );
-
-            // Must match visitorVisibilityKey()
-            // in TourController.
-
-            $visibilityKey =
-                $this->freshConfiguration->visibilityKey(
-                    $type,
-                    $id
-                );
-
-            $this->config->deleteUserValue(
-                $owner,
-                self::APP_ID,
-                $visibilityKey
-            );
-
-        } catch (LockedException $e) {
-
-            // Resource currently busy.
-            // Retry during a later scheduled run.
-
-        } catch (\Throwable $e) {
-
-            $this->logger->warning(
-                'Photo Sphere orphan statistics cleanup failed.',
-                ['app' => self::APP_ID]
-            );
-
-        } finally {
-
-            if ($acquired) {
-
-                try {
-
-                    $provider->releaseLock(
-                        $key,
-                        $lockType
-                    );
-
-                } catch (\Throwable $e) {
-
-                    $this->logger->warning(
-                        'Photo Sphere orphan cleanup lock release failed.',
-                        ['app' => self::APP_ID]
-                    );
+            if (!$this->resourceIsMissing($owner, $type, $id)) { return; }
+            $this->ownerSynchronization->withOwnerAndResourceLock($owner, $type, $id, function () use ($owner, $type, $id): void {
+                if (!$this->resourceIsMissing($owner, $type, $id)) { return; }
+                $key = $this->freshConfiguration->visibilityKey($type, $id);
+                if ($this->freshConfiguration->getString($owner, $key) !== null) {
+                    $this->config->deleteUserValue($owner, self::APP_ID, $key);
                 }
-            }
+                if ($this->freshConfiguration->getString($owner, $key) !== null) {
+                    throw new \RuntimeException('Orphan visibility deletion could not be verified.');
+                }
+                $this->statistics->deleteResource($owner, $type, $id);
+            });
+        } catch (LockedException $e) {
+            // Do not wait or delete without both locks. Retry on the next scheduled run.
+        } catch (\Throwable $e) {
+            $this->logger->warning('Photo Sphere orphan statistics cleanup failed.', ['app' => self::APP_ID]);
         }
     }
 
@@ -381,22 +262,16 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
 
                     try {
 
-                        $retention =
-                            $this->currentRetentionDays(
-                                $owner
-                            );
-
-                        if ($retention === null) {
-
-                            continue;
-                        }
-
-                        $this->statistics
-                            ->pruneDailyStatistics(
-                                $owner,
-                                $retention
-                            );
-
+                        $this->ownerSynchronization->withOwnerLock($owner, function () use ($owner): void {
+                            // Re-read policy only after the owner lock was acquired.
+                            if ($this->userManager->get($owner) === null) { return; }
+                            $retention = $this->currentRetentionDays($owner);
+                            if ($retention !== null) {
+                                $this->statistics->pruneDailyStatistics($owner, $retention);
+                            }
+                        });
+                    } catch (LockedException $e) {
+                        // Active owner: defer to next scheduled run.
                     } catch (\Throwable $e) {
 
                         $this->logger->warning(

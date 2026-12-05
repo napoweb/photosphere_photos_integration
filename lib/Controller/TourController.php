@@ -67,7 +67,6 @@ final class TourController extends Controller {
         private IJobList $jobList,
         private \OCA\PhotospherePhotosIntegration\Service\VisitorStatistics $visitorStatistics,
         private \Psr\Log\LoggerInterface $visitorLogger,
-        private \OCP\Lock\ILockingProvider $visitorLockingProvider,
         private \OCA\PhotospherePhotosIntegration\Service\FreshUserConfiguration $freshConfiguration,
         private \OCA\PhotospherePhotosIntegration\Service\OwnerSynchronization $ownerSynchronization,
     ) {
@@ -615,99 +614,107 @@ final class TourController extends Controller {
 
         if (
             !in_array($type, ['tour', 'startpage'], true) ||
-            $id === '' ||
-            strlen($id) > 64
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
         ) {
             return new JSONResponse([
                 'success' => false,
             ], 404, $headers);
         }
 
-        try {
+        return $this->withVisitorResourceLock($uid, $type, $id, function () use ($uid, $type, $id, $headers): JSONResponse {
+            try {
 
-            $options = $this->globalOptions($uid);
+                $options = $this->globalOptions($uid);
 
-            $enabled = $type === 'tour'
-                ? $options['visitorTours']
-                : $options['visitorStartPages'];
+                $enabled = $type === 'tour'
+                    ? $options['visitorTours']
+                    : $options['visitorStartPages'];
 
-            if (!$enabled) {
-                return new JSONResponse([
-                    'success' => false,
-                ], 404, $headers);
-            }
-
-            $records = $type === 'tour'
-                ? $this->records($uid)
-                : $this->startPageRecords($uid);
-
-            $found = false;
-
-            foreach ($records as $record) {
-                if (($record['id'] ?? null) === $id) {
-                    $found = true;
-                    break;
+                if (!$enabled) {
+                    return new JSONResponse([
+                        'success' => false,
+                    ], 404, $headers);
                 }
-            }
 
-            if (!$found) {
-                return new JSONResponse([
-                    'success' => false,
-                ], 404, $headers);
-            }
+                $records = $type === 'tour'
+                    ? $this->records($uid)
+                    : $this->startPageRecords($uid);
 
-            $days = (string)$this->request->getParam(
-                'days', '7'
-            );
+                $found = false;
 
-            if (!in_array(
-                $days,
-                ['1', '7', '30', '365'],
-                true
-            )) {
-                return new JSONResponse([
-                    'success' => false,
-                ], 400, $headers);
-            }
-
-            $total = $this->visitorStatistics->getTotal(
-                $uid, $type, $id
-            );
-
-            $daily = $this->visitorStatistics->getDaily(
-                $uid, $type, $id, (int)$days
-            );
-
-            $today = 0;
-            $todayKey = (int)gmdate('Ymd');
-
-            foreach ($daily as $row) {
-                if ($row['day'] === $todayKey) {
-                    $today = $row['views'];
-                    break;
+                foreach ($records as $record) {
+                    if (($record['id'] ?? null) === $id) {
+                        $found = true;
+                        break;
+                    }
                 }
+
+                if (!$found) {
+                    return new JSONResponse([
+                        'success' => false,
+                    ], 404, $headers);
+                }
+
+                $days = (string)$this->request->getParam(
+                    'days', '7'
+                );
+
+                if (!in_array(
+                    $days,
+                    ['1', '7', '30', '365'],
+                    true
+                )) {
+                    return new JSONResponse([
+                        'success' => false,
+                    ], 400, $headers);
+                }
+
+                $asOf = time();
+                $total = $this->visitorStatistics->getTotal(
+                    $uid, $type, $id
+                );
+
+                $daily = $this->visitorStatistics->getDaily(
+                    $uid, $type, $id, (int)$days, $asOf
+                );
+
+                $today = 0;
+                $todayKey = (int)gmdate('Ymd', $asOf);
+
+                foreach ($daily as $row) {
+                    if ($row['day'] === $todayKey) {
+                        $today = $row['views'];
+                        break;
+                    }
+                }
+
+                return new JSONResponse([
+                    'success' => true,
+                    'total' => $total,
+                    'today' => $today,
+                    'todayKey' => $todayKey,
+                    'days' => (int)$days,
+                    'daily' => $daily,
+                    // The policy cutoff is not proof of actual historical coverage.
+                    'retentionPolicyFromKey' => in_array($options['visitorRetention'], ['30', '90', '180', '365'], true)
+                        ? (int)gmdate('Ymd', $asOf - (((int)$options['visitorRetention'] - 1) * 86400)) : null,
+                    'dailyViews' => array_sum(array_column($daily, 'views')),
+                    'dailyRowsAccountForLifetime' => array_sum(array_column($daily, 'views')) === $total,
+                    'historicalCoverageTracked' => false,
+                ], 200, $headers);
+
+            } catch (\Throwable $e) {
+
+                $this->visitorLogger->warning(
+                    'Photo Sphere visitor details read failed.',
+                    ['app' => self::APP_ID]
+                );
+
+                return new JSONResponse([
+                    'success' => false,
+                ], 503, $headers);
             }
-
-            return new JSONResponse([
-                'success' => true,
-                'total' => $total,
-                'today' => $today,
-                'todayKey' => $todayKey,
-                'days' => (int)$days,
-                'daily' => $daily,
-            ], 200, $headers);
-
-        } catch (\Throwable $e) {
-
-            $this->visitorLogger->warning(
-                'Photo Sphere visitor details read failed.',
-                ['app' => self::APP_ID]
-            );
-
-            return new JSONResponse([
-                'success' => false,
-            ], 503, $headers);
-        }
+        });
     }
 
     // END PPI VISITOR DETAILS V1
@@ -3532,90 +3539,27 @@ final class TourController extends Controller {
      * Only the authenticated owner's deleted resource
      * is eligible. Linked resources remain untouched.
      */
-    private function cleanupDeletedVisitorResource(
-        string $owner,
-        string $type,
-        string $id
-    ): void {
-
-        if (
-            $owner === '' ||
-            $this->userId() !== $owner ||
-            !in_array(
-                $type,
-                ['tour', 'startpage'],
-                true
-            ) ||
-            !preg_match('/^[a-f0-9]{24}$/D', $id)
-        ) {
+    private function cleanupDeletedVisitorResource(string $owner, string $type, string $id): void {
+        if ($this->userId() !== $owner || !in_array($type, ['tour', 'startpage'], true) || !preg_match('/^[a-f0-9]{24}$/D', $id)) {
             return;
         }
-
         try {
-
-            // Never remove statistics from a resource
-            // that still exists in the owner's records.
-
-            $records = $type === 'tour'
-                ? $this->records($owner)
-                : $this->startPageRecords($owner);
-
-            foreach ($records as $record) {
-
-                if (($record['id'] ?? null) === $id) {
-                    return;
-                }
+            $this->ownerSynchronization->assertOwnerLockHeld($owner);
+            if (!$this->ownerSynchronization->isResourceLockHeld($owner, $type, $id)) {
+                throw new \LogicException('Missing visitor resource lock.');
             }
-
+            $records = $this->freshConfiguration->getResourceRecords($owner, $type);
+            if ($records === null) { return; }
+            foreach ($records as $record) {
+                if (($record['id'] ?? null) === $id) { return; }
+            }
+            $this->removeAccountValue($owner, $this->visitorVisibilityKey($type, $id));
+            $this->visitorStatistics->deleteResource($owner, $type, $id);
         } catch (\Throwable $e) {
-
-            $this->visitorLogger->warning(
-                'Photo Sphere could not verify deleted resource.',
-                ['app' => self::APP_ID]
-            );
-
-            return;
-        }
-
-        try {
-
-            // Existing transactional deletion of
-            // lifetime totals and daily aggregates.
-
-            $this->visitorStatistics->deleteResource(
-                $owner,
-                $type,
-                $id
-            );
-
-        } catch (\Throwable $e) {
-
-            $this->visitorLogger->warning(
-                'Photo Sphere deleted resource statistics cleanup failed.',
-                ['app' => self::APP_ID]
-            );
-        }
-
-        try {
-
-            // Remove only this resource's public
-            // statistics visibility preference.
-
-            $this->config->deleteUserValue(
-                $owner,
-                self::APP_ID,
-                $this->visitorVisibilityKey(
-                    $type,
-                    $id
-                )
-            );
-
-        } catch (\Throwable $e) {
-
-            $this->visitorLogger->warning(
-                'Photo Sphere deleted resource visibility cleanup failed.',
-                ['app' => self::APP_ID]
-            );
+            // Leave discoverable statistics for the scheduled orphan cleanup if cleanup fails.
+            try {
+                $this->visitorLogger->warning('Photo Sphere deleted resource cleanup failed.', ['app' => self::APP_ID]);
+            } catch (\Throwable $loggingError) { }
         }
     }
 
@@ -3738,125 +3682,25 @@ final class TourController extends Controller {
         string $id,
         callable $operation
     ): JSONResponse {
-
-        $headers = [
-            'Cache-Control' => 'private, no-store',
-        ];
-
-        if (
-            $owner === '' ||
-            strlen($owner) > 64 ||
-            !in_array(
-                $type,
-                ['tour', 'startpage'],
-                true
-            ) ||
-            !preg_match('/^[a-f0-9]{24}$/D', $id)
-        ) {
-
-            return new JSONResponse([
-                'success' => false,
-            ], 404, $headers);
+        $headers = ['Cache-Control' => 'private, no-store'];
+        if ($owner === '' || strlen($owner) > 64 || str_contains($owner, "\0") ||
+            !in_array($type, ['tour', 'startpage'], true) || !preg_match('/^[a-f0-9]{24}$/D', $id)) {
+            return new JSONResponse(['success' => false], 404, $headers);
         }
-
-        $provider = $this->visitorLockingProvider;
-
-        $providerClass = get_class($provider);
-
-        // Some installations disable transactional
-        // locking and provide a non-locking adapter.
-        //
-        // Never silently claim a lock was acquired.
-
-        if (
-            stripos($providerClass, 'noop') !== false ||
-            stripos($providerClass, 'null') !== false
-        ) {
-
-            return new JSONResponse([
-                'success' => false,
-            ], 503, $headers);
-        }
-
-        $key = hash(
-            'sha256',
-            "photosphere-visitor-v2\0"
-            . $owner . "\0" . $type . "\0" . $id
-        );
-
-        $lockType =
-            \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE;
-
-        $acquired = false;
-
         try {
-
-            // A busy resource must never trigger
-            // an unprotected database operation.
-
-            $provider->acquireLock(
-                $key,
-                $lockType
+            // Every statistics mutation uses the same owner-before-resource order.
+            return $this->ownerSynchronization->withOwnerAndResourceLock(
+                $owner, $type, $id, $operation
             );
-
-            $acquired = true;
-
-            if (!$provider->isLocked(
-                $key,
-                $lockType
-            )) {
-
-                throw new \RuntimeException(
-                    'Visitor resource lock unavailable.'
-                );
-            }
-
-            return $operation();
-
         } catch (\OCP\Lock\LockedException $e) {
-
-            $response = new JSONResponse([
-                'success' => false,
-                'busy' => true,
-            ], 409, $headers);
-
-            $response->addHeader(
-                'Retry-After',
-                '1'
-            );
-
+            $response = new JSONResponse(['success' => false, 'busy' => true], 409, $headers);
+            $response->addHeader('Retry-After', '1');
             return $response;
-
         } catch (\Throwable $e) {
-
-            $this->visitorLogger->warning(
-                'Photo Sphere visitor resource operation failed.',
-                ['app' => self::APP_ID]
-            );
-
-            return new JSONResponse([
-                'success' => false,
-            ], 503, $headers);
-
-        } finally {
-
-            if ($acquired) {
-
-                try {
-
-                    $provider->releaseLock(
-                        $key,
-                        $lockType
-                    );
-
-                } catch (\Throwable $e) {
-
-                    $this->visitorLogger->warning(
-                        'Photo Sphere visitor resource lock release failed.',
-                        ['app' => self::APP_ID]
-                    );
-                }
-            }
+            try {
+                $this->visitorLogger->warning('Photo Sphere visitor operation failed.', ['app' => self::APP_ID]);
+            } catch (\Throwable $loggingError) { /* Never expose internal errors. */ }
+            return new JSONResponse(['success' => false], 503, $headers);
         }
     }
 
@@ -4124,10 +3968,51 @@ final class TourController extends Controller {
 
     // END PPI VISITOR STATISTICS SESSION V1
 
+    // PPI VISITOR LOCKED AUTHORIZATION V2
+    private function authorizedVisitorResource(string $owner, string $type, string $id, string $token): ?array {
+        if ($type === 'tour') {
+            $found = $this->authorizedTour($token);
+            if ($found === null || $found['owner'] !== $owner || ($found['tour']['id'] ?? null) !== $id) {
+                return null;
+            }
+            foreach ($found['tour']['images'] ?? [] as $item) {
+                if (isset($item['id']) && $this->image($owner, (int)$item['id']) !== null) {
+                    return $found['tour'];
+                }
+            }
+            return null;
+        }
+        if ($type === 'startpage') {
+            $found = $this->findPublicStartPage($token);
+            if ($found !== null && $found['owner'] === $owner && ($found['page']['id'] ?? null) === $id &&
+                $this->startPageUnlocked($token, $found['page'])) {
+                return $found['page'];
+            }
+        }
+        return null;
+    }
+
+    private function authorizedVisitorResponse(bool $counted, string $owner, string $type, array $resource): JSONResponse {
+        $response = $this->visitorResponse($counted);
+        // Refresh the public start-page badge while its authorization and owner lock are still valid.
+        if ($type === 'startpage') {
+            $total = $this->visiblePublicVisitorTotal($owner, $type, $resource);
+            if ($total !== null) {
+                $data = $response->getData();
+                if (is_array($data)) {
+                    $data['visitorTotal'] = $total;
+                    $response->setData($data);
+                }
+            }
+        }
+        return $response;
+    }
+
     private function recordPublicVisit(
         string $owner,
         string $type,
-        array $resource
+        array $resource,
+        string $token
     ): JSONResponse {
 
         $lockId = $resource['id'] ?? null;
@@ -4148,7 +4033,8 @@ final class TourController extends Controller {
                 $owner,
                 $type,
                 $resource,
-                $lockId
+                $lockId,
+                $token
             ): JSONResponse {
 
                 // A previously authorized public
@@ -4168,6 +4054,11 @@ final class TourController extends Controller {
                 }
 
                 try {
+                    $current = $this->authorizedVisitorResource($owner, $type, $lockId, $token);
+                    if ($current === null) {
+                        return $this->visitorResponse(false, 404);
+                    }
+                    $resource = $current;
 
                     $options = $this->globalOptions($owner);
 
@@ -4178,14 +4069,14 @@ final class TourController extends Controller {
                     };
 
                     if (!$enabled) {
-                        return $this->visitorResponse(false);
+                        return $this->authorizedVisitorResponse(false, $owner, $type, $resource);
                     }
 
                     if (
                         !$options['visitorOwn'] &&
                         $this->userId() === $owner
                     ) {
-                        return $this->visitorResponse(false);
+                        return $this->authorizedVisitorResponse(false, $owner, $type, $resource);
                     }
 
                     $id = $resource['id'] ?? null;
@@ -4205,13 +4096,13 @@ final class TourController extends Controller {
                     $entries = $this->visitorSessionEntries($now);
 
                     if (isset($entries[$key])) {
-                        return $this->visitorResponse(false);
+                        return $this->authorizedVisitorResponse(false, $owner, $type, $resource);
                     }
 
                     // Bound session memory without evicting
                     // active cooldowns.
                     if (count($entries) >= self::VISITOR_SESSION_LIMIT) {
-                        return $this->visitorResponse(false);
+                        return $this->authorizedVisitorResponse(false, $owner, $type, $resource);
                     }
 
                     // Reserve the cooldown before recording.
@@ -4244,7 +4135,7 @@ final class TourController extends Controller {
                         throw $writeError;
                     }
 
-                    return $this->visitorResponse(true);
+                    return $this->authorizedVisitorResponse(true, $owner, $type, $resource);
 
                 } catch (\Throwable $e) {
 
@@ -4271,32 +4162,11 @@ final class TourController extends Controller {
             return $this->visitorResponse(false, 404);
         }
 
-        // A tour without any accessible panorama
-        // must not generate a successful view.
-        $accessible = false;
-
-        foreach ($found['tour']['images'] ?? [] as $item) {
-
-            if (
-                isset($item['id']) &&
-                $this->image(
-                    $found['owner'],
-                    (int)$item['id']
-                ) !== null
-            ) {
-                $accessible = true;
-                break;
-            }
-        }
-
-        if (!$accessible) {
-            return $this->visitorResponse(false, 404);
-        }
-
         return $this->recordPublicVisit(
             $found['owner'],
             'tour',
-            $found['tour']
+            $found['tour'],
+            $token
         );
     }
 
@@ -4318,37 +4188,7 @@ final class TourController extends Controller {
             return $this->visitorResponse(false, 404);
         }
 
-        $response = $this->recordPublicVisit(
-            $found['owner'],
-            'startpage',
-            $found['page']
-        );
-
-        // PPI PUBLIC STARTPAGE VISITOR REFRESH V1
-
-        if ($response->getStatus() === 200) {
-
-            $total = $this->visiblePublicVisitorTotal(
-                $found['owner'],
-                'startpage',
-                $found['page']
-            );
-
-            if ($total !== null) {
-
-                $data = $response->getData();
-
-                if (is_array($data)) {
-
-                    $data['visitorTotal'] = $total;
-                    $response->setData($data);
-                }
-            }
-        }
-
-        // END PPI PUBLIC STARTPAGE VISITOR REFRESH V1
-
-        return $response;
+        return $this->recordPublicVisit($found['owner'], 'startpage', $found['page'], $token);
     }
 
     // END PPI VISITOR STATISTICS PUBLIC API V1

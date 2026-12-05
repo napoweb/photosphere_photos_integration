@@ -23,40 +23,35 @@ final class VisitorUserDeletedListener implements IEventListener {
 
     public function __construct(
         private VisitorStatistics $statistics,
-        private LoggerInterface $logger
+        private LoggerInterface $logger,
+        private \OCA\PhotospherePhotosIntegration\Service\OwnerSynchronization $ownerSynchronization,
+        private \OCP\BackgroundJob\IJobList $jobs
     ) {
     }
 
     public function handle(Event $event): void {
-
-        if (!$event instanceof UserDeletedEvent) {
-            return;
-        }
-
+        if (!$event instanceof UserDeletedEvent) { return; }
         $owner = $event->getUser()->getUID();
-
-        if ($owner === '') {
-            return;
-        }
-
+        if ($owner === '' || strlen($owner) > 64 || str_contains($owner, "\0")) { return; }
         try {
-
-            $this->statistics->deleteOwnerStatistics(
-                $owner
-            );
-
+            $this->ownerSynchronization->withOwnerLock($owner, function () use ($owner): void {
+                $this->statistics->deleteOwnerStatistics($owner);
+            });
         } catch (\Throwable $e) {
-
-            // Do not expose user IDs or exception
-            // details in application log messages.
-            //
-            // Account deletion must not be prevented
-            // by an optional statistics subsystem.
-
-            $this->logger->warning(
-                'Photo Sphere deleted account statistics cleanup failed.',
-                ['app' => self::APP_ID]
-            );
+            try {
+                // Only this trusted, successful deletion event may schedule an account cleanup.
+                $this->jobs->add(
+                    \OCA\PhotospherePhotosIntegration\BackgroundJob\CleanupDeletedVisitorAccountJob::class,
+                    ['owner' => $owner]
+                );
+            } catch (\Throwable $queueError) {
+                // Preserve previous best-effort deletion if durable scheduling itself fails.
+                // This exceptional fallback is not synchronized and must be audited separately.
+                try { $this->statistics->deleteOwnerStatistics($owner); } catch (\Throwable $cleanupError) { }
+                try {
+                    $this->logger->warning('Photo Sphere could not schedule deleted account statistics cleanup.', ['app' => self::APP_ID]);
+                } catch (\Throwable $loggingError) { }
+            }
         }
     }
 }

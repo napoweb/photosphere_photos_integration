@@ -330,7 +330,8 @@ final class VisitorStatistics {
         string $owner,
         string $type,
         string $id,
-        int $days = 30
+        int $days = 30,
+        ?int $asOf = null
     ): array {
 
         if ($days < 1 || $days > 3650) {
@@ -346,12 +347,13 @@ final class VisitorStatistics {
             $id
         );
 
+        $asOf ??= time();
         $from = (int) gmdate(
             'Ymd',
-            time() - (($days - 1) * 86400)
+            $asOf - (($days - 1) * 86400)
         );
 
-        $to = (int) gmdate('Ymd');
+        $to = (int) gmdate('Ymd', $asOf);
 
         $qb = $this->db->getQueryBuilder();
 
