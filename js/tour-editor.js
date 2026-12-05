@@ -2548,6 +2548,52 @@
 
   /* END PPI VISITOR DETAILS UI V1 */
 
+
+  /* PPI OVERVIEW COMPACT META V1 */
+
+  function compactOverviewMetadata(status) {
+
+    const text = status.textContent || '';
+
+    const parts = text.split(' · ');
+
+    if (parts.length < 2) {
+      return;
+    }
+
+    const metadata = document.createElement('div');
+
+    metadata.className = 'ppi-overview-meta-line';
+
+    parts.forEach((part, index) => {
+
+      const item = document.createElement('span');
+
+      item.className = 'ppi-overview-meta-item';
+
+      item.textContent = part.trim();
+
+      if (index > 0) {
+
+        const separator = document.createElement('span');
+
+        separator.className = 'ppi-overview-meta-separator';
+
+        separator.textContent = ' · ';
+
+        separator.setAttribute('aria-hidden', 'true');
+
+        item.prepend(separator);
+      }
+
+      metadata.append(item);
+    });
+
+    status.replaceChildren(metadata);
+  }
+
+  /* END PPI OVERVIEW COMPACT META V1 */
+
   /* PPI VISITOR COUNTER UI V1 */
 
   function appendVisitorCounter(status, resource, type) {
@@ -2649,6 +2695,7 @@
         body.append(overviewTitle);
       }
       const visitorStatus = node('div',`${(tour.publicToken||tour.shareLinks?.length)?'🌐 Öffentlich':'🔒 Privat'} · ${tour.images?.length||0} Panoramen · ${tour.links?.length||0} Verbindungen`,'ppi-overview-status');
+      compactOverviewMetadata(visitorStatus);
       appendVisitorCounter(visitorStatus, tour, 'tour');
       body.append(visitorStatus);
       const actions=node('div',undefined,'ppi-overview-actions');
@@ -8288,6 +8335,7 @@
         body.append(overviewTitle);
       }
       const visitorStatus = node('div', (page.publicToken ? '🌐 Freigegeben' : '🔒 Privater Entwurf') + ' · ' + (page.tourIds || []).length + ' Touren', 'ppi-overview-status');
+      compactOverviewMetadata(visitorStatus);
       appendVisitorCounter(visitorStatus, page, 'startpage');
       body.append(visitorStatus);
       const actions = node('div', undefined, 'ppi-overview-actions');

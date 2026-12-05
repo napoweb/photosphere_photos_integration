@@ -2995,8 +2995,8 @@ button[aria-pressed="true"] {
     min-width: 0;
     margin-top: auto !important;
     margin-bottom: 0 !important;
-    padding-top: 10px;
-    line-height: 1.5;
+    padding-top: 3px;
+    line-height: 1.35;
 }
 
 /* Keep the visitor count immediately above the actions. */
@@ -3006,8 +3006,8 @@ button[aria-pressed="true"] {
     align-items: center;
     justify-content: flex-start;
     flex: 0 0 auto;
-    min-height: 28px;
-    margin-top: 5px;
+    min-height: 24px;
+    margin-top: 0;
     margin-bottom: 0;
 }
 
@@ -3028,10 +3028,77 @@ button.ppi-overview-visitor-count {
 
 #ppi-tours-app .ppi-overview-tile .ppi-overview-actions {
     flex: 0 0 auto;
-    margin-top: 12px !important;
+    margin-top: 6px !important;
 }
 
 /* END PPI OVERVIEW TILE ALIGNMENT STYLE V1 */
+
+/* PPI OVERVIEW COMPACT META STYLE V1 */
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-meta-line {
+
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+
+    column-gap: 0;
+    row-gap: 1px;
+
+    min-width: 0;
+    max-width: 100%;
+
+    line-height: 1.35;
+}
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-meta-item {
+
+    display: inline-block;
+    flex: 0 0 auto;
+
+    white-space: nowrap;
+
+    max-width: 100%;
+}
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-meta-separator {
+
+    display: inline;
+
+    white-space: pre;
+}
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-visitor-row {
+
+    min-height: 24px;
+    margin-top: 0 !important;
+    padding-top: 0;
+}
+
+#ppi-tours-app .ppi-overview-tile
+button.ppi-overview-visitor-count {
+
+    min-height: 24px !important;
+    height: auto;
+
+    padding-top: 1px !important;
+    padding-bottom: 1px !important;
+
+    line-height: 1.3;
+}
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-actions {
+
+    margin-top: 6px !important;
+}
+
+/* END PPI OVERVIEW COMPACT META STYLE V1 */
+
+
 
 
 
