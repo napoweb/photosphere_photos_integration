@@ -4,6 +4,15 @@ declare(strict_types=1);
 
 return [
     'routes' => [
+
+        // PPI VISITOR RESET ROUTE V1
+        [
+            'name' => 'tour#resetVisitorStatistics',
+            'url' => '/visitor-statistics/{type}/{id}/reset',
+            'verb' => 'POST',
+        ],
+
+
         [
             'name' => 'tour#visitorDetails',
             'url' => '/visitor-statistics/{type}/{id}',

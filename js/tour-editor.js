@@ -2647,7 +2647,14 @@
       return fragment;
     }
 
+    let visitorResetBusy = false;
+
     async function load(days) {
+
+      if (visitorResetBusy) {
+        return;
+      }
+
 
       selectedDays = days;
 
@@ -2883,6 +2890,328 @@
 
     // Independent owner-only visibility settings.
     mountVisitorVisibility(dialog, resource, type);
+
+    /* PPI VISITOR RESET UI V1 */
+
+    const resetSection = document.createElement('section');
+
+    resetSection.className =
+      'ppi-visitor-reset-section';
+
+    const resetRow = document.createElement('div');
+
+    resetRow.className =
+      'ppi-visitor-reset-row';
+
+    const resetLabel = document.createElement('span');
+
+    resetLabel.textContent =
+      'Besucherstatistik zurücksetzen';
+
+    const resetButton = document.createElement('button');
+
+    resetButton.type = 'button';
+
+    resetButton.className =
+      'ppi-visitor-reset-button';
+
+    resetButton.textContent = 'Zurücksetzen';
+
+    resetRow.append(resetLabel, resetButton);
+
+    const resetConfirm = document.createElement('div');
+
+    resetConfirm.className =
+      'ppi-visitor-reset-confirm';
+
+    resetConfirm.hidden = true;
+
+    const resetHeading = document.createElement('strong');
+
+    resetHeading.textContent =
+      'Besucherstatistik wirklich zurücksetzen?';
+
+    const resetDescription = document.createElement('p');
+
+    resetDescription.textContent =
+      'Alle Gesamt- und Tagesstatistiken dieser ' +
+      (type === 'tour' ? 'Tour' : 'Startseite') +
+      ' werden unwiderruflich gelöscht. ' +
+      'Inhalte, Freigaben und Sichtbarkeitseinstellungen ' +
+      'bleiben erhalten.';
+
+    const resetActions = document.createElement('div');
+
+    resetActions.className =
+      'ppi-visitor-reset-actions';
+
+    const resetCancel = document.createElement('button');
+
+    resetCancel.type = 'button';
+    resetCancel.textContent = 'Abbrechen';
+
+    const resetAccept = document.createElement('button');
+
+    resetAccept.type = 'button';
+
+    resetAccept.className =
+      'ppi-visitor-reset-confirm-button';
+
+    resetAccept.textContent =
+      'Endgültig zurücksetzen';
+
+    resetActions.append(
+      resetCancel,
+      resetAccept
+    );
+
+    resetConfirm.append(
+      resetHeading,
+      resetDescription,
+      resetActions
+    );
+
+    const resetStatus = document.createElement('div');
+
+    resetStatus.className =
+      'ppi-visitor-reset-status';
+
+    resetStatus.setAttribute('role', 'status');
+    resetStatus.setAttribute('aria-live', 'polite');
+
+    resetSection.append(
+      resetRow,
+      resetConfirm,
+      resetStatus
+    );
+
+    dialog.append(resetSection);
+
+    resetButton.setAttribute(
+      'aria-expanded',
+      'false'
+    );
+
+    resetButton.addEventListener('click', () => {
+
+      if (visitorResetBusy) return;
+
+      resetStatus.textContent = '';
+
+      resetConfirm.hidden = !resetConfirm.hidden;
+
+      resetButton.setAttribute(
+        'aria-expanded',
+        String(!resetConfirm.hidden)
+      );
+
+      if (!resetConfirm.hidden) {
+        resetCancel.focus();
+      }
+    });
+
+    resetCancel.addEventListener('click', () => {
+
+      if (visitorResetBusy) return;
+
+      resetConfirm.hidden = true;
+
+      resetButton.setAttribute(
+        'aria-expanded',
+        'false'
+      );
+
+      resetButton.focus();
+    });
+
+    // Keep the dialog open while the reset is pending.
+
+    dialog.addEventListener('cancel', event => {
+
+      if (visitorResetBusy) {
+
+        event.preventDefault();
+
+      } else if (!resetConfirm.hidden) {
+
+        event.preventDefault();
+
+        resetConfirm.hidden = true;
+
+        resetButton.setAttribute(
+          'aria-expanded',
+          'false'
+        );
+
+        resetButton.focus();
+      }
+    });
+
+    resetAccept.addEventListener('click', async () => {
+
+      if (
+        visitorResetBusy ||
+        resetConfirm.hidden ||
+        !dialog.open
+      ) {
+        return;
+      }
+
+      const token =
+        window.OC?.requestToken ||
+        document.head?.getAttribute('data-requesttoken');
+
+      if (!token) {
+
+        resetStatus.textContent =
+          'Sicherheitstoken fehlt. Bitte Seite neu laden.';
+
+        return;
+      }
+
+      visitorResetBusy = true;
+
+      resetStatus.textContent =
+        'Besucherstatistik wird zurückgesetzt …';
+
+      // Invalidate any earlier statistics response
+      // before submitting the reset.
+
+      ++sequence;
+      activeRequest?.abort();
+
+      const controls = Array.from(
+        dialog.querySelectorAll('button, input, select')
+      );
+
+      const previousStates = controls.map(
+        control => [control, control.disabled]
+      );
+
+      for (const control of controls) {
+        control.disabled = true;
+      }
+
+      let succeeded = false;
+
+      try {
+
+        const path = OC.generateUrl(
+          '/apps/photosphere_photos_integration/' +
+          'visitor-statistics/' +
+          encodeURIComponent(type) + '/' +
+          encodeURIComponent(resource.id) +
+          '/reset'
+        );
+
+        const url = new URL(
+          path,
+          window.location.origin
+        );
+
+        if (url.origin !== window.location.origin) {
+
+          throw new Error(
+            'Ungueltige Reset-Adresse'
+          );
+        }
+
+        const response = await fetch(url.href, {
+
+          method: 'POST',
+
+          credentials: 'same-origin',
+
+          cache: 'no-store',
+
+          redirect: 'error',
+
+          headers: {
+            'Accept': 'application/json',
+            'requesttoken': token,
+          },
+
+          body: new URLSearchParams({
+            confirmation: 'reset'
+          })
+        });
+
+        if (!response.ok) {
+
+          throw new Error(
+            'Reset fehlgeschlagen: ' + response.status
+          );
+        }
+
+        const data = await response.json();
+
+        if (
+          data?.success !== true ||
+          data?.reset !== true
+        ) {
+
+          throw new Error(
+            'Ungueltige Reset-Antwort'
+          );
+        }
+
+        succeeded = true;
+
+        resetConfirm.hidden = true;
+
+        resetButton.setAttribute(
+          'aria-expanded',
+          'false'
+        );
+
+        resetStatus.textContent =
+          'Besucherstatistik wurde zurückgesetzt.';
+
+        if (typeof onTotal === 'function') {
+          onTotal(0);
+        }
+
+      } catch (error) {
+
+        resetConfirm.hidden = true;
+
+        resetButton.setAttribute(
+          'aria-expanded',
+          'false'
+        );
+
+        resetStatus.textContent =
+          'Das Zurücksetzen konnte nicht bestätigt werden. ' +
+          'Die Statistik wird erneut geladen.';
+
+      } finally {
+
+        visitorResetBusy = false;
+
+        for (const [control, disabled] of previousStates) {
+
+          if (control.isConnected) {
+            control.disabled = disabled;
+          }
+        }
+
+        refreshButton.disabled = false;
+
+        if (dialog.open) {
+
+          // Always reload authoritative server values.
+          // New visits may occur immediately after reset.
+
+          await load(selectedDays);
+
+          resetButton.focus();
+        }
+      }
+    });
+
+    /* END PPI VISITOR RESET UI V1 */
+
+
 
     } catch {
       dialog.remove();

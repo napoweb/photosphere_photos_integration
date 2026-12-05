@@ -3372,6 +3372,157 @@ input.ppi-visitor-visibility-switch:disabled {
 
 /* END PPI VISITOR VISIBILITY STYLE V1 */
 
+/* PPI VISITOR RESET STYLE V1 */
+
+#ppi-tours-app .ppi-visitor-reset-section {
+
+    margin-top: 12px;
+    padding-top: 12px;
+
+    border-top: 1px solid
+        var(--color-border, #8885);
+
+    font-size: 13px;
+}
+
+#ppi-tours-app .ppi-visitor-reset-row {
+
+    display: flex;
+
+    align-items: center;
+    justify-content: space-between;
+
+    gap: 12px;
+}
+
+#ppi-tours-app button.ppi-visitor-reset-button {
+
+    flex: 0 0 auto;
+
+    color: var(--color-error, #c83232);
+
+    border: 1px solid
+        var(--color-error, #c83232);
+
+    border-radius: 9px;
+
+    background: transparent;
+
+    min-height: 34px;
+
+    padding: 5px 12px;
+
+    font-size: 12px;
+    font-weight: 600;
+}
+
+#ppi-tours-app button.ppi-visitor-reset-button:hover {
+
+    background: var(
+        --color-background-hover,
+        rgba(128,128,128,.10)
+    );
+}
+
+#ppi-tours-app .ppi-visitor-reset-confirm {
+
+    margin-top: 12px;
+    padding: 14px;
+
+    border: 1px solid var(--color-border, #8885);
+    border-radius: 12px;
+
+    background: var(
+        --color-background-hover,
+        rgba(128,128,128,.08)
+    );
+
+    line-height: 1.5;
+}
+
+#ppi-tours-app .ppi-visitor-reset-confirm[hidden] {
+
+    display: none !important;
+}
+
+#ppi-tours-app .ppi-visitor-reset-confirm p {
+
+    margin: 8px 0 12px;
+
+    color: var(--color-main-text);
+}
+
+#ppi-tours-app .ppi-visitor-reset-actions {
+
+    display: flex;
+
+    justify-content: flex-end;
+
+    flex-wrap: wrap;
+
+    gap: 8px;
+}
+
+#ppi-tours-app
+button.ppi-visitor-reset-confirm-button {
+
+    background: var(--color-error, #c83232);
+
+    border-color: var(--color-error, #c83232);
+
+    color: var(--color-error-text, #ffffff);
+
+    border-radius: 9px;
+
+    font-weight: 600;
+}
+
+#ppi-tours-app .ppi-visitor-reset-status {
+
+    margin-top: 8px;
+
+    font-size: 12px;
+
+    overflow-wrap: anywhere;
+}
+
+#ppi-tours-app .ppi-visitor-reset-status:empty {
+
+    display: none;
+}
+
+#ppi-tours-app .ppi-visitor-reset-section
+button:disabled {
+
+    opacity: .55;
+
+    cursor: wait;
+}
+
+@media (max-width: 550px) {
+
+    #ppi-tours-app .ppi-visitor-reset-row {
+
+        gap: 8px;
+
+        font-size: 12px;
+    }
+
+    #ppi-tours-app .ppi-visitor-reset-actions {
+
+        justify-content: stretch;
+    }
+
+    #ppi-tours-app .ppi-visitor-reset-actions button {
+
+        flex: 1 1 auto;
+    }
+}
+
+/* END PPI VISITOR RESET STYLE V1 */
+
+
+
 
 
 

@@ -3257,6 +3257,106 @@ final class TourController extends Controller {
 
     // END PPI VISITOR RESOURCE CLEANUP V1
 
+    // PPI VISITOR RESET API V1
+
+    /**
+     * Reset statistics for one owned resource.
+     *
+     * Sharing preferences and resource contents
+     * are deliberately preserved.
+     */
+    #[NoAdminRequired]
+    public function resetVisitorStatistics(
+        string $type,
+        string $id
+    ): JSONResponse {
+
+        $headers = [
+            'Cache-Control' => 'private, no-store',
+        ];
+
+        $uid = $this->userId();
+
+        if ($uid === null) {
+
+            return new JSONResponse([
+                'success' => false,
+            ], 401, $headers);
+        }
+
+        if (
+            !in_array(
+                $type,
+                ['tour', 'startpage'],
+                true
+            ) ||
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
+        ) {
+
+            return new JSONResponse([
+                'success' => false,
+            ], 404, $headers);
+        }
+
+        $confirmation = $this->request->getParam(
+            'confirmation',
+            ''
+        );
+
+        if ($confirmation !== 'reset') {
+
+            return new JSONResponse([
+                'success' => false,
+            ], 400, $headers);
+        }
+
+        try {
+
+            $resource = $this->visitorOwnedResource(
+                $uid,
+                $type,
+                $id
+            );
+
+            if ($resource === null) {
+
+                return new JSONResponse([
+                    'success' => false,
+                ], 404, $headers);
+            }
+
+            // Existing transactional deletion.
+            // Only the statistics for this specific
+            // owner, type and resource ID are removed.
+
+            $this->visitorStatistics->deleteResource(
+                $uid,
+                $type,
+                $id
+            );
+
+            return new JSONResponse([
+                'success' => true,
+                'reset' => true,
+            ], 200, $headers);
+
+        } catch (\Throwable $e) {
+
+            $this->visitorLogger->warning(
+                'Photo Sphere visitor statistics reset failed.',
+                ['app' => self::APP_ID]
+            );
+
+            return new JSONResponse([
+                'success' => false,
+            ], 503, $headers);
+        }
+    }
+
+    // END PPI VISITOR RESET API V1
+
+
+
 
 
     // PPI PUBLIC STARTPAGE VISITOR TOTALS V1
