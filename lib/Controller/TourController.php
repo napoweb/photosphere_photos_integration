@@ -65,6 +65,8 @@ final class TourController extends Controller {
         private IEventDispatcher $eventDispatcher,
         private PanoramaCache $panoramaCache,
         private IJobList $jobList,
+        private \OCA\PhotospherePhotosIntegration\Service\VisitorStatistics $visitorStatistics,
+        private \Psr\Log\LoggerInterface $visitorLogger,
     ) {
         parent::__construct(self::APP_ID, $request);
     }
@@ -2601,4 +2603,145 @@ final class TourController extends Controller {
         $this->persist($uid, $filtered);
         return new JSONResponse(['success' => true]);
     }
+
+    // PPI VISITOR STATISTICS PUBLIC API V1
+
+    /**
+     * Public view counting never grants access to a resource.
+     * The owner and resource identifier are resolved server-side.
+     */
+    private function visitorResponse(
+        bool $counted,
+        int $status = 200
+    ): JSONResponse {
+
+        $response = new JSONResponse([
+            'success' => $status === 200,
+            'counted' => $counted,
+        ], $status);
+
+        $response->addHeader('Cache-Control', 'no-store');
+
+        return $response;
+    }
+
+    private function recordPublicVisit(
+        string $owner,
+        string $type,
+        array $resource
+    ): JSONResponse {
+
+        try {
+
+            $options = $this->globalOptions($owner);
+
+            $enabled = match ($type) {
+                'tour' => $options['visitorTours'],
+                'startpage' => $options['visitorStartPages'],
+                default => false,
+            };
+
+            if (!$enabled) {
+                return $this->visitorResponse(false);
+            }
+
+            if (
+                !$options['visitorOwn'] &&
+                $this->userId() === $owner
+            ) {
+                return $this->visitorResponse(false);
+            }
+
+            $id = $resource['id'] ?? null;
+
+            if (!is_string($id) || $id === '') {
+                return $this->visitorResponse(false, 404);
+            }
+
+            $this->visitorStatistics->recordView(
+                $owner,
+                $type,
+                $id
+            );
+
+            return $this->visitorResponse(true);
+
+        } catch (\Throwable $e) {
+
+            // Do not log share tokens, owner identifiers,
+            // visitor IP addresses or raw exception messages.
+            $this->visitorLogger->warning(
+                'Photo Sphere visitor statistics write failed.',
+                ['app' => self::APP_ID]
+            );
+
+            return $this->visitorResponse(false, 503);
+        }
+    }
+
+    #[PublicPage]
+    #[NoAdminRequired]
+    public function publicTourVisit(string $token): JSONResponse {
+
+        $found = $this->authorizedTour($token);
+
+        if ($found === null) {
+            return $this->visitorResponse(false, 404);
+        }
+
+        // A tour without any accessible panorama
+        // must not generate a successful view.
+        $accessible = false;
+
+        foreach ($found['tour']['images'] ?? [] as $item) {
+
+            if (
+                isset($item['id']) &&
+                $this->image(
+                    $found['owner'],
+                    (int)$item['id']
+                ) !== null
+            ) {
+                $accessible = true;
+                break;
+            }
+        }
+
+        if (!$accessible) {
+            return $this->visitorResponse(false, 404);
+        }
+
+        return $this->recordPublicVisit(
+            $found['owner'],
+            'tour',
+            $found['tour']
+        );
+    }
+
+    #[PublicPage]
+    #[NoAdminRequired]
+    public function publicStartPageVisit(
+        string $token
+    ): JSONResponse {
+
+        $found = $this->findPublicStartPage($token);
+
+        if (
+            $found === null ||
+            !$this->startPageUnlocked(
+                $token,
+                $found['page']
+            )
+        ) {
+            return $this->visitorResponse(false, 404);
+        }
+
+        return $this->recordPublicVisit(
+            $found['owner'],
+            'startpage',
+            $found['page']
+        );
+    }
+
+    // END PPI VISITOR STATISTICS PUBLIC API V1
 }

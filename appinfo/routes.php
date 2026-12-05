@@ -36,6 +36,9 @@ return [
         ['name' => 'tour#publicView', 'url' => '/tour/{token}', 'verb' => 'GET'],
         ['name' => 'tour#socialCover', 'url' => '/tour/{token}/social-preview', 'verb' => 'GET'],
         ['name' => 'tour#publicManifest', 'url' => '/tour/{token}/manifest', 'verb' => 'GET'],
+        // PPI VISITOR STATISTICS ROUTES V1
+        ['name' => 'tour#publicTourVisit', 'url' => '/tour/{token}/visit', 'verb' => 'POST'],
+        ['name' => 'tour#publicStartPageVisit', 'url' => '/startpage/{token}/visit', 'verb' => 'POST'],
         ['name' => 'tour#publicThumbnail', 'url' => '/tour/{token}/thumbnail/{fileId}', 'verb' => 'GET'],
         ['name' => 'tour#publicOptimizedImage', 'url' => '/tour/{token}/optimized/{fileId}/{profile}', 'verb' => 'GET'],
         ['name' => 'tour#publicImage', 'url' => '/tour/{token}/image/{fileId}', 'verb' => 'GET'],
