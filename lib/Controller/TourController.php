@@ -69,6 +69,7 @@ final class TourController extends Controller {
         private \Psr\Log\LoggerInterface $visitorLogger,
         private \OCP\Lock\ILockingProvider $visitorLockingProvider,
         private \OCA\PhotospherePhotosIntegration\Service\FreshUserConfiguration $freshConfiguration,
+        private \OCA\PhotospherePhotosIntegration\Service\OwnerSynchronization $ownerSynchronization,
     ) {
         parent::__construct(self::APP_ID, $request);
     }
@@ -156,8 +157,147 @@ final class TourController extends Controller {
         ) ?? [];
     }
 
+    // PPI TOUR WRITE SYNCHRONIZATION V1
+
+    /**
+     * Execute a tour write under the owner lock
+     * and, when applicable, the existing resource lock.
+     *
+     * The current resource list must be read inside
+     * the protected callback.
+     */
+    private function withTourWriteLock(
+        string $owner,
+        ?string $id,
+        callable $operation
+    ): JSONResponse {
+
+        $headers = [
+            'Cache-Control' => 'private, no-store',
+        ];
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            str_contains($owner, "\0")
+        ) {
+
+            return new JSONResponse([
+                'success' => false,
+                'error' => 'Anmeldung erforderlich',
+            ], 401, $headers);
+        }
+
+        if (
+            $id !== null &&
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
+        ) {
+
+            return new JSONResponse([
+                'success' => false,
+                'error' => 'Tour nicht gefunden',
+            ], 404, $headers);
+        }
+
+        try {
+
+            if ($id === null) {
+
+                return $this->ownerSynchronization
+                    ->withOwnerLock(
+                        $owner,
+                        $operation
+                    );
+            }
+
+            return $this->ownerSynchronization
+                ->withOwnerAndResourceLock(
+                    $owner,
+                    'tour',
+                    $id,
+                    $operation
+                );
+
+        } catch (\OCP\Lock\LockedException $e) {
+
+            $response = new JSONResponse([
+                'success' => false,
+                'busy' => true,
+                'error' => 'Die Touren werden gerade bearbeitet. Bitte erneut versuchen.',
+            ], 409, $headers);
+
+            $response->addHeader(
+                'Retry-After',
+                '1'
+            );
+
+            return $response;
+
+        } catch (\Throwable $e) {
+
+            try {
+
+                $this->visitorLogger->warning(
+                    'Photo Sphere synchronized tour write failed.',
+                    ['app' => self::APP_ID]
+                );
+
+            } catch (\Throwable $loggingError) {
+
+                // Do not expose internal failures.
+            }
+
+            return new JSONResponse([
+                'success' => false,
+                'error' => 'Die Tour konnte nicht sicher gespeichert werden.',
+            ], 503, $headers);
+        }
+    }
+
+    // END PPI TOUR WRITE SYNCHRONIZATION V1
+
     private function persist(string $uid, array $tours): void {
-        $this->config->setUserValue($uid, self::APP_ID, 'tour_drafts', json_encode(array_values($tours), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
+
+        // PPI PROTECTED TOUR PERSISTENCE V1
+
+        $this->ownerSynchronization
+            ->assertOwnerLockHeld($uid);
+
+        if ($this->userId() !== $uid) {
+
+            throw new \LogicException(
+                'Tour persistence owner mismatch.'
+            );
+        }
+
+        $encoded = json_encode(
+            array_values($tours),
+            JSON_UNESCAPED_UNICODE |
+            JSON_UNESCAPED_SLASHES |
+            JSON_THROW_ON_ERROR
+        );
+
+        $this->config->setUserValue(
+            $uid,
+            self::APP_ID,
+            'tour_drafts',
+            $encoded
+        );
+
+        // Verify the stored value independently of
+        // the process-local configuration cache.
+
+        $stored = $this->freshConfiguration->getString(
+            $uid,
+            'tour_drafts'
+        );
+
+        if ($stored !== $encoded) {
+
+            throw new \RuntimeException(
+                'Tour configuration persistence could not be verified.'
+            );
+        }
     }
 
     /** Never include a password hash in a response, even for the tour owner. */
@@ -1262,15 +1402,22 @@ final class TourController extends Controller {
     public function create(): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $name = trim((string)$this->request->getParam('name', ''));
-        if ($name === '' || mb_strlen($name) > 100) { return $this->error('Tourname: 1 bis 100 Zeichen'); }
-        $tours = $this->records($uid);
-        if (count($tours) >= self::MAX_TOURS) { return $this->error('Maximal 30 Touren pro Benutzer'); }
-        $tour = ['id' => bin2hex(random_bytes(12)), 'name' => $name, 'images' => [], 'links' => [],
-            'created' => gmdate('c'), 'modified' => gmdate('c')];
-        $tours[] = $tour;
-        $this->persist($uid, $tours);
-        return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
+
+        return $this->withTourWriteLock(
+            $uid,
+            null,
+            function () use ($uid): JSONResponse {
+                $name = trim((string)$this->request->getParam('name', ''));
+                if ($name === '' || mb_strlen($name) > 100) { return $this->error('Tourname: 1 bis 100 Zeichen'); }
+                $tours = $this->records($uid);
+                if (count($tours) >= self::MAX_TOURS) { return $this->error('Maximal 30 Touren pro Benutzer'); }
+                $tour = ['id' => bin2hex(random_bytes(12)), 'name' => $name, 'images' => [], 'links' => [],
+                    'created' => gmdate('c'), 'modified' => gmdate('c')];
+                $tours[] = $tour;
+                $this->persist($uid, $tours);
+                return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
+            }
+        );
     }
 
     /** Resolve a selected file inside the *current user's* accessible file tree. */
@@ -1679,85 +1826,92 @@ final class TourController extends Controller {
     public function share(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $enabled = (string)$this->request->getParam('enabled', '') === '1';
-        // An absent expiry parameter leaves existing settings untouched.
-        $expiryRequest = $this->request->getParam('expiresOn', null);
-        $expiry = null;
-        if ($expiryRequest !== null) {
-            if (!is_string($expiryRequest) || ($expiryRequest !== '' &&
-                (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expiryRequest) ||
-                !($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiryRequest, new \DateTimeZone('UTC'))) ||
-                $date->format('Y-m-d') !== $expiryRequest || $this->shareExpiryReached($expiryRequest, $uid)))) {
-                return $this->error('Ungültiges Ablaufdatum (heute oder später erforderlich)');
-            }
-            $expiry = $expiryRequest;
-        }
-        $rotate = (string)$this->request->getParam('rotate', '0') === '1';
-        // A requested custom token is explicit: never silently overwrite someone else's share.
-        // Existing 48-hex tokens remain valid and unmodified until the owner changes them.
-        $customRequest = $this->request->getParam('customToken', null);
-        $customToken = null;
-        if ($customRequest !== null) {
-            if (!$enabled || $rotate || !is_string($customRequest)) {
-                return $this->error('Token-Aktion ungültig');
-            }
-            $customToken = strtolower(trim($customRequest));
-            if (!preg_match('/^[a-z0-9][a-z0-9-]{4,62}[a-z0-9]$/D', $customToken)) {
-                return $this->error('Wunsch-Token: 6 bis 64 Zeichen, nur a-z, 0-9 und Bindestriche; Anfang und Ende ohne Bindestrich');
-            }
-            $existingIndex = $this->config->getAppValue(self::APP_ID, $this->shareIndexKey($customToken), '');
-            if ($existingIndex !== '') {
-                $existing = json_decode($existingIndex, true);
-                if (!is_array($existing) || ($existing['uid'] ?? null) !== $uid || ($existing['id'] ?? null) !== $id) {
-                    return $this->error('Dieser Wunsch-Token ist bereits vergeben. Bitte einen anderen wählen.', 409);
+
+        return $this->withTourWriteLock(
+            $uid,
+            $id,
+            function () use ($uid, $id): JSONResponse {
+                $enabled = (string)$this->request->getParam('enabled', '') === '1';
+                // An absent expiry parameter leaves existing settings untouched.
+                $expiryRequest = $this->request->getParam('expiresOn', null);
+                $expiry = null;
+                if ($expiryRequest !== null) {
+                    if (!is_string($expiryRequest) || ($expiryRequest !== '' &&
+                        (!preg_match('/^\d{4}-\d{2}-\d{2}$/D', $expiryRequest) ||
+                        !($date = \DateTimeImmutable::createFromFormat('!Y-m-d', $expiryRequest, new \DateTimeZone('UTC'))) ||
+                        $date->format('Y-m-d') !== $expiryRequest || $this->shareExpiryReached($expiryRequest, $uid)))) {
+                        return $this->error('Ungültiges Ablaufdatum (heute oder später erforderlich)');
+                    }
+                    $expiry = $expiryRequest;
                 }
-            }
-        }
-        $tours = $this->records($uid);
-        foreach ($tours as &$tour) {
-            if ($tour['id'] !== $id) { continue; }
-            if ($enabled) {
-                if (empty($tour['images']) || !is_array($tour['images'])) {
-                    return $this->error('Bitte zunächst mindestens ein Panorama zur Tour hinzufügen und speichern');
-                }
-                foreach ($tour['images'] as $item) {
-                    if (!isset($item['id']) || !$this->image($uid, (int)$item['id'])) {
-                        return $this->error('Mindestens ein Panorama ist nicht mehr zugänglich', 403);
+                $rotate = (string)$this->request->getParam('rotate', '0') === '1';
+                // A requested custom token is explicit: never silently overwrite someone else's share.
+                // Existing 48-hex tokens remain valid and unmodified until the owner changes them.
+                $customRequest = $this->request->getParam('customToken', null);
+                $customToken = null;
+                if ($customRequest !== null) {
+                    if (!$enabled || $rotate || !is_string($customRequest)) {
+                        return $this->error('Token-Aktion ungültig');
+                    }
+                    $customToken = strtolower(trim($customRequest));
+                    if (!preg_match('/^[a-z0-9][a-z0-9-]{4,62}[a-z0-9]$/D', $customToken)) {
+                        return $this->error('Wunsch-Token: 6 bis 64 Zeichen, nur a-z, 0-9 und Bindestriche; Anfang und Ende ohne Bindestrich');
+                    }
+                    $existingIndex = $this->config->getAppValue(self::APP_ID, $this->shareIndexKey($customToken), '');
+                    if ($existingIndex !== '') {
+                        $existing = json_decode($existingIndex, true);
+                        if (!is_array($existing) || ($existing['uid'] ?? null) !== $uid || ($existing['id'] ?? null) !== $id) {
+                            return $this->error('Dieser Wunsch-Token ist bereits vergeben. Bitte einen anderen wählen.', 409);
+                        }
                     }
                 }
-                // Set new mapping only for the token belonging to this user's tour.
-                $priorToken = isset($tour['publicToken']) && is_string($tour['publicToken']) ? $tour['publicToken'] : null;
-                if ($customToken !== null) {
-                    $tour['publicToken'] = $customToken;
-                } elseif ($rotate || !$priorToken) {
-                    $tour['publicToken'] = bin2hex(random_bytes(24));
+                $tours = $this->records($uid);
+                foreach ($tours as &$tour) {
+                    if ($tour['id'] !== $id) { continue; }
+                    if ($enabled) {
+                        if (empty($tour['images']) || !is_array($tour['images'])) {
+                            return $this->error('Bitte zunächst mindestens ein Panorama zur Tour hinzufügen und speichern');
+                        }
+                        foreach ($tour['images'] as $item) {
+                            if (!isset($item['id']) || !$this->image($uid, (int)$item['id'])) {
+                                return $this->error('Mindestens ein Panorama ist nicht mehr zugänglich', 403);
+                            }
+                        }
+                        // Set new mapping only for the token belonging to this user's tour.
+                        $priorToken = isset($tour['publicToken']) && is_string($tour['publicToken']) ? $tour['publicToken'] : null;
+                        if ($customToken !== null) {
+                            $tour['publicToken'] = $customToken;
+                        } elseif ($rotate || !$priorToken) {
+                            $tour['publicToken'] = bin2hex(random_bytes(24));
+                        }
+                        if ($expiryRequest !== null) {
+                            if ($expiry === null) { unset($tour['shareExpiresOn']); }
+                            else { $tour['shareExpiresOn'] = $expiry; }
+                        }
+                        $token = $tour['publicToken'];
+                        $this->config->setAppValue(self::APP_ID, $this->shareIndexKey($token),
+                            json_encode(['uid' => $uid, 'id' => $id]));
+                        if ($priorToken !== null && $priorToken !== $token) {
+                            $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($priorToken));
+                        }
+                    } else {
+                        if (!empty($tour['publicToken'])) {
+                            $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($tour['publicToken']));
+                        }
+                        unset($tour['publicToken']);
+                    }
+                    $tour['modified'] = gmdate('c');
+                    $this->persist($uid, $tours);
+                    // Use Nextcloud's registered app route, compatible with all standard deployments.
+                    // Root-level /t/{token} routes are restricted to core-whitelisted apps in NC 35.
+                    $url = isset($tour['publicToken'])
+                        ? $this->urlGenerator->linkToRouteAbsolute('photosphere_photos_integration.tour.publicview', ['token' => $tour['publicToken']])
+                        : null;
+                    return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour), 'url' => $url]);
                 }
-                if ($expiryRequest !== null) {
-                    if ($expiry === null) { unset($tour['shareExpiresOn']); }
-                    else { $tour['shareExpiresOn'] = $expiry; }
-                }
-                $token = $tour['publicToken'];
-                $this->config->setAppValue(self::APP_ID, $this->shareIndexKey($token),
-                    json_encode(['uid' => $uid, 'id' => $id]));
-                if ($priorToken !== null && $priorToken !== $token) {
-                    $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($priorToken));
-                }
-            } else {
-                if (!empty($tour['publicToken'])) {
-                    $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($tour['publicToken']));
-                }
-                unset($tour['publicToken']);
+                return $this->error('Tour nicht gefunden', 404);
             }
-            $tour['modified'] = gmdate('c');
-            $this->persist($uid, $tours);
-            // Use Nextcloud's registered app route, compatible with all standard deployments.
-            // Root-level /t/{token} routes are restricted to core-whitelisted apps in NC 35.
-            $url = isset($tour['publicToken'])
-                ? $this->urlGenerator->linkToRouteAbsolute('photosphere_photos_integration.tour.publicview', ['token' => $tour['publicToken']])
-                : null;
-            return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour), 'url' => $url]);
-        }
-        return $this->error('Tour nicht gefunden', 404);
+        );
     }
 
     /** Enforce the same sharing password policy for every independent link. */
@@ -1809,38 +1963,45 @@ final class TourController extends Controller {
     public function createShareLink(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $name = trim((string)$this->request->getParam('name', ''));
-        if ($name === '' || mb_strlen($name) > 60) { return $this->error('Bezeichnung: 1 bis 60 Zeichen'); }
-        $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn', ''));
-        if ($expiry === null) { return $this->error('Ungültiges Ablaufdatum'); }
-        $password = $this->request->getParam('password', '');
-        if (!is_string($password)) { return $this->error('Ungültiges Passwort'); }
-        if ($password !== '' && ($error = $this->validateSharePassword($password)) !== null) { return $error; }
-        $tours = $this->records($uid);
-        foreach ($tours as &$tour) {
-            if ($tour['id'] !== $id) { continue; }
-            if (empty($tour['images']) || !is_array($tour['images'])) { return $this->error('Bitte zuerst Panoramen hinzufügen'); }
-            foreach ($tour['images'] as $item) {
-                if (empty($item['id']) || $this->image($uid, (int)$item['id']) === null) {
-                    return $this->error('Mindestens ein Panorama ist nicht mehr zugänglich', 403);
+
+        return $this->withTourWriteLock(
+            $uid,
+            $id,
+            function () use ($uid, $id): JSONResponse {
+                $name = trim((string)$this->request->getParam('name', ''));
+                if ($name === '' || mb_strlen($name) > 60) { return $this->error('Bezeichnung: 1 bis 60 Zeichen'); }
+                $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn', ''));
+                if ($expiry === null) { return $this->error('Ungültiges Ablaufdatum'); }
+                $password = $this->request->getParam('password', '');
+                if (!is_string($password)) { return $this->error('Ungültiges Passwort'); }
+                if ($password !== '' && ($error = $this->validateSharePassword($password)) !== null) { return $error; }
+                $tours = $this->records($uid);
+                foreach ($tours as &$tour) {
+                    if ($tour['id'] !== $id) { continue; }
+                    if (empty($tour['images']) || !is_array($tour['images'])) { return $this->error('Bitte zuerst Panoramen hinzufügen'); }
+                    foreach ($tour['images'] as $item) {
+                        if (empty($item['id']) || $this->image($uid, (int)$item['id']) === null) {
+                            return $this->error('Mindestens ein Panorama ist nicht mehr zugänglich', 403);
+                        }
+                    }
+                    $links = $tour['shareLinks'] ?? [];
+                    if (!is_array($links) || count($links) >= self::MAX_EXTRA_SHARES) {
+                        return $this->error('Maximal 12 zusätzliche Links pro Tour');
+                    }
+                    $token = bin2hex(random_bytes(24));
+                    $link = ['id' => bin2hex(random_bytes(8)), 'token' => $token, 'name' => $name,
+                        'created' => gmdate('c'), 'expiresOn' => $expiry];
+                    if ($password !== '') { $link['passwordHash'] = password_hash($password, PASSWORD_DEFAULT); }
+                    $links[] = $link;
+                    $tour['shareLinks'] = $links;
+                    $tour['modified'] = gmdate('c');
+                    $this->persist($uid, $tours);
+                    $this->config->setAppValue(self::APP_ID, $this->shareIndexKey($token), json_encode(['uid' => $uid, 'id' => $id]));
+                    return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
                 }
+                return $this->error('Tour nicht gefunden', 404);
             }
-            $links = $tour['shareLinks'] ?? [];
-            if (!is_array($links) || count($links) >= self::MAX_EXTRA_SHARES) {
-                return $this->error('Maximal 12 zusätzliche Links pro Tour');
-            }
-            $token = bin2hex(random_bytes(24));
-            $link = ['id' => bin2hex(random_bytes(8)), 'token' => $token, 'name' => $name,
-                'created' => gmdate('c'), 'expiresOn' => $expiry];
-            if ($password !== '') { $link['passwordHash'] = password_hash($password, PASSWORD_DEFAULT); }
-            $links[] = $link;
-            $tour['shareLinks'] = $links;
-            $tour['modified'] = gmdate('c');
-            $this->persist($uid, $tours);
-            $this->config->setAppValue(self::APP_ID, $this->shareIndexKey($token), json_encode(['uid' => $uid, 'id' => $id]));
-            return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
-        }
-        return $this->error('Tour nicht gefunden', 404);
+        );
     }
 
     /** Update one link without changing any of the tour's other public links. */
@@ -1848,98 +2009,105 @@ final class TourController extends Controller {
     public function updateShareLink(string $id, string $linkId): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $action = (string)$this->request->getParam('action', '');
-        if (!in_array($action, ['settings', 'password', 'removePassword', 'disable', 'enable', 'revoke', 'rotate'], true)) {
-            return $this->error('Ungültige Aktion');
-        }
-        $expiry = null;
-        $name = null;
-        $password = null;
-        if ($action === 'settings') {
-            $name = trim((string)$this->request->getParam('name', ''));
-            $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn', ''));
-            if ($name === '' || mb_strlen($name) > 60 || $expiry === null) {
-                return $this->error('Ungültige Bezeichnung oder Ablaufdatum');
-            }
-        }
-        if ($action === 'password') {
-            $password = $this->request->getParam('password', '');
-            if (!is_string($password)) { return $this->error('Ungültiges Passwort'); }
-            if (($error = $this->validateSharePassword($password)) !== null) { return $error; }
-        }
-        $tours = $this->records($uid);
-        foreach ($tours as &$tour) {
-            if ($tour['id'] !== $id) { continue; }
-            if (!isset($tour['shareLinks']) || !is_array($tour['shareLinks'])) { return $this->error('Freigabelink nicht gefunden', 404); }
-            foreach ($tour['shareLinks'] as $i => &$link) {
-                if (!is_array($link) || ($link['id'] ?? '') !== $linkId) { continue; }
-                if ($action === 'revoke') {
-                    $token = (string)$link['token'];
-                    unset($tour['shareLinks'][$i]);
-                    $tour['shareLinks'] = array_values($tour['shareLinks']);
-                    $this->persist($uid, $tours);
-                    $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($token));
-                } else {
-                    if ($action === 'settings') { $link['name'] = $name; $link['expiresOn'] = $expiry; }
-                    if ($action === 'password') { $link['passwordHash'] = password_hash($password, PASSWORD_DEFAULT); }
-                    if ($action === 'removePassword') { unset($link['passwordHash']); }
-                    if ($action === 'disable') { $link['disabled'] = true; }
-                    if ($action === 'enable') {
-                        if (!empty($link['expiresOn']) && $this->shareExpiryReached($link['expiresOn'], $uid)) {
-                            return $this->error('Vor dem Aktivieren bitte das Ablaufdatum aktualisieren');
-                        }
-                        foreach ($tour['images'] ?? [] as $item) {
-                            if (empty($item['id']) || $this->image($uid, (int)$item['id']) === null) {
-                                return $this->error('Mindestens ein Panorama ist nicht mehr zugänglich', 403);
-                            }
-                        }
-                        unset($link['disabled']);
-                    }
-                    if ($action === 'rotate') {
-                        $oldToken = (string)($link['token'] ?? '');
-                        if (!preg_match('/^[a-f0-9]{48}$/D', $oldToken)) {
-                            return $this->error('Ungültiges bisheriges Freigabe-Token', 409);
-                        }
 
-                        // Eigenständiges, kryptografisch sicheres Token.
-                        // Niemals einen bestehenden Freigabeindex überschreiben.
-                        do {
-                            $newToken = bin2hex(random_bytes(24));
-                        } while ($this->config->getAppValue(
-                            self::APP_ID,
-                            $this->shareIndexKey($newToken),
-                            ''
-                        ) !== '');
-
-                        // Zuerst neuen Index vorbereiten.
-                        $this->config->setAppValue(
-                            self::APP_ID,
-                            $this->shareIndexKey($newToken),
-                            json_encode(['uid' => $uid, 'id' => $id])
-                        );
-
-                        // Nur den Token dieses Zusatzlinks ersetzen.
-                        // Passwort, Name, Ablaufdatum und Status bleiben erhalten.
-                        $link['token'] = $newToken;
-                    }
-
-                    $tour['modified'] = gmdate('c');
-                    $this->persist($uid, $tours);
-
-                    if ($action === 'rotate') {
-                        // Alter Link und alte Besuchersitzungen werden ungültig.
-                        $this->config->deleteAppValue(
-                            self::APP_ID,
-                            $this->shareIndexKey($oldToken)
-                        );
+        return $this->withTourWriteLock(
+            $uid,
+            $id,
+            function () use ($uid, $id, $linkId): JSONResponse {
+                $action = (string)$this->request->getParam('action', '');
+                if (!in_array($action, ['settings', 'password', 'removePassword', 'disable', 'enable', 'revoke', 'rotate'], true)) {
+                    return $this->error('Ungültige Aktion');
+                }
+                $expiry = null;
+                $name = null;
+                $password = null;
+                if ($action === 'settings') {
+                    $name = trim((string)$this->request->getParam('name', ''));
+                    $expiry = $this->validateShareExpiry($this->request->getParam('expiresOn', ''));
+                    if ($name === '' || mb_strlen($name) > 60 || $expiry === null) {
+                        return $this->error('Ungültige Bezeichnung oder Ablaufdatum');
                     }
                 }
-                return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
+                if ($action === 'password') {
+                    $password = $this->request->getParam('password', '');
+                    if (!is_string($password)) { return $this->error('Ungültiges Passwort'); }
+                    if (($error = $this->validateSharePassword($password)) !== null) { return $error; }
+                }
+                $tours = $this->records($uid);
+                foreach ($tours as &$tour) {
+                    if ($tour['id'] !== $id) { continue; }
+                    if (!isset($tour['shareLinks']) || !is_array($tour['shareLinks'])) { return $this->error('Freigabelink nicht gefunden', 404); }
+                    foreach ($tour['shareLinks'] as $i => &$link) {
+                        if (!is_array($link) || ($link['id'] ?? '') !== $linkId) { continue; }
+                        if ($action === 'revoke') {
+                            $token = (string)$link['token'];
+                            unset($tour['shareLinks'][$i]);
+                            $tour['shareLinks'] = array_values($tour['shareLinks']);
+                            $this->persist($uid, $tours);
+                            $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($token));
+                        } else {
+                            if ($action === 'settings') { $link['name'] = $name; $link['expiresOn'] = $expiry; }
+                            if ($action === 'password') { $link['passwordHash'] = password_hash($password, PASSWORD_DEFAULT); }
+                            if ($action === 'removePassword') { unset($link['passwordHash']); }
+                            if ($action === 'disable') { $link['disabled'] = true; }
+                            if ($action === 'enable') {
+                                if (!empty($link['expiresOn']) && $this->shareExpiryReached($link['expiresOn'], $uid)) {
+                                    return $this->error('Vor dem Aktivieren bitte das Ablaufdatum aktualisieren');
+                                }
+                                foreach ($tour['images'] ?? [] as $item) {
+                                    if (empty($item['id']) || $this->image($uid, (int)$item['id']) === null) {
+                                        return $this->error('Mindestens ein Panorama ist nicht mehr zugänglich', 403);
+                                    }
+                                }
+                                unset($link['disabled']);
+                            }
+                            if ($action === 'rotate') {
+                                $oldToken = (string)($link['token'] ?? '');
+                                if (!preg_match('/^[a-f0-9]{48}$/D', $oldToken)) {
+                                    return $this->error('Ungültiges bisheriges Freigabe-Token', 409);
+                                }
+
+                                // Eigenständiges, kryptografisch sicheres Token.
+                                // Niemals einen bestehenden Freigabeindex überschreiben.
+                                do {
+                                    $newToken = bin2hex(random_bytes(24));
+                                } while ($this->config->getAppValue(
+                                    self::APP_ID,
+                                    $this->shareIndexKey($newToken),
+                                    ''
+                                ) !== '');
+
+                                // Zuerst neuen Index vorbereiten.
+                                $this->config->setAppValue(
+                                    self::APP_ID,
+                                    $this->shareIndexKey($newToken),
+                                    json_encode(['uid' => $uid, 'id' => $id])
+                                );
+
+                                // Nur den Token dieses Zusatzlinks ersetzen.
+                                // Passwort, Name, Ablaufdatum und Status bleiben erhalten.
+                                $link['token'] = $newToken;
+                            }
+
+                            $tour['modified'] = gmdate('c');
+                            $this->persist($uid, $tours);
+
+                            if ($action === 'rotate') {
+                                // Alter Link und alte Besuchersitzungen werden ungültig.
+                                $this->config->deleteAppValue(
+                                    self::APP_ID,
+                                    $this->shareIndexKey($oldToken)
+                                );
+                            }
+                        }
+                        return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
+                    }
+                    unset($link);
+                    return $this->error('Freigabelink nicht gefunden', 404);
+                }
+                return $this->error('Tour nicht gefunden', 404);
             }
-            unset($link);
-            return $this->error('Freigabelink nicht gefunden', 404);
-        }
-        return $this->error('Tour nicht gefunden', 404);
+        );
     }
 
     /** Owner-only password changes. Changing the password revokes prior visitor sessions. */
@@ -1947,40 +2115,47 @@ final class TourController extends Controller {
     public function sharePassword(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $action = (string)$this->request->getParam('action', '');
-        if (!in_array($action, ['set', 'remove'], true)) { return $this->error('Ungültige Passwort-Aktion'); }
-        $password = $this->request->getParam('password', '');
-        if ($action === 'set') {
-            if (!is_string($password) || $password === '' || mb_strlen($password) > 128) {
-                return $this->error('Passwort darf nicht leer sein und höchstens 128 Zeichen enthalten');
+
+        return $this->withTourWriteLock(
+            $uid,
+            $id,
+            function () use ($uid, $id): JSONResponse {
+                $action = (string)$this->request->getParam('action', '');
+                if (!in_array($action, ['set', 'remove'], true)) { return $this->error('Ungültige Passwort-Aktion'); }
+                $password = $this->request->getParam('password', '');
+                if ($action === 'set') {
+                    if (!is_string($password) || $password === '' || mb_strlen($password) > 128) {
+                        return $this->error('Passwort darf nicht leer sein und höchstens 128 Zeichen enthalten');
+                    }
+                    try {
+                        // Same policy context as the regular Nextcloud public-link shares.
+                        $this->eventDispatcher->dispatchTyped(new ValidatePasswordPolicyEvent($password, PasswordContext::SHARING));
+                    } catch (HintException $e) {
+                        return $this->error($e->getHint() ?: 'Passwort entspricht nicht den Nextcloud-Freigaberichtlinien');
+                    } catch (\Throwable $e) {
+                        // Never skip policy checks silently when validation fails unexpectedly.
+                        return $this->error('Passwortrichtlinie konnte nicht geprüft werden', 500);
+                    }
+                }
+                $tours = $this->records($uid);
+                foreach ($tours as &$tour) {
+                    if ($tour['id'] !== $id) { continue; }
+                    if (empty($tour['publicToken'])) { return $this->error('Zuerst einen Freigabelink erstellen'); }
+                    if ($action === 'set') {
+                        $tour['sharePasswordHash'] = password_hash($password, PASSWORD_DEFAULT);
+                    } else {
+                        // Only remove the password protecting the legacy tour link.
+                        // Independent share links keep their own password hashes intact.
+                        // Hashes are removed solely from serialized API responses in publicRecord().
+                        unset($tour['sharePasswordHash']);
+                    }
+                    $tour['modified'] = gmdate('c');
+                    $this->persist($uid, $tours);
+                    return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
+                }
+                return $this->error('Tour nicht gefunden', 404);
             }
-            try {
-                // Same policy context as the regular Nextcloud public-link shares.
-                $this->eventDispatcher->dispatchTyped(new ValidatePasswordPolicyEvent($password, PasswordContext::SHARING));
-            } catch (HintException $e) {
-                return $this->error($e->getHint() ?: 'Passwort entspricht nicht den Nextcloud-Freigaberichtlinien');
-            } catch (\Throwable $e) {
-                // Never skip policy checks silently when validation fails unexpectedly.
-                return $this->error('Passwortrichtlinie konnte nicht geprüft werden', 500);
-            }
-        }
-        $tours = $this->records($uid);
-        foreach ($tours as &$tour) {
-            if ($tour['id'] !== $id) { continue; }
-            if (empty($tour['publicToken'])) { return $this->error('Zuerst einen Freigabelink erstellen'); }
-            if ($action === 'set') {
-                $tour['sharePasswordHash'] = password_hash($password, PASSWORD_DEFAULT);
-            } else {
-                // Only remove the password protecting the legacy tour link.
-                // Independent share links keep their own password hashes intact.
-                // Hashes are removed solely from serialized API responses in publicRecord().
-                unset($tour['sharePasswordHash']);
-            }
-            $tour['modified'] = gmdate('c');
-            $this->persist($uid, $tours);
-            return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
-        }
-        return $this->error('Tour nicht gefunden', 404);
+        );
     }
 
     // PPI VISITOR STATISTICS OPTIONS V1
@@ -2658,201 +2833,208 @@ final class TourController extends Controller {
     public function save(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $tours = $this->records($uid);
-        foreach ($tours as &$tour) {
-            if ($tour['id'] !== $id) { continue; }
-            $name = trim((string)$this->request->getParam('name', $tour['name']));
-            if ($name === '' || mb_strlen($name) > 100) { return $this->error('Ungültiger Tourname'); }
-            $rawImages = $this->request->getParam('images', '[]');
-            $rawLinks = $this->request->getParam('links', '[]');
-            $images = is_string($rawImages) ? json_decode($rawImages, true) : $rawImages;
-            $links = is_string($rawLinks) ? json_decode($rawLinks, true) : $rawLinks;
-            if (!is_array($images) || !array_is_list($images) || count($images) > self::MAX_IMAGES
-                || !is_array($links) || !array_is_list($links) || count($links) > 300) {
-                return $this->error('Ungültige Tourdaten oder Mengenlimit überschritten');
-            }
-            $previousStartViews = [];
-            $previousHighlights = [];
-            $previousHighlightStyles = [];
 
-            foreach ($tour['images'] ?? [] as $previousImage) {
-                if (!is_array($previousImage) ||
-                    !isset($previousImage['id'])) {
-                    continue;
-                }
+        return $this->withTourWriteLock(
+            $uid,
+            $id,
+            function () use ($uid, $id): JSONResponse {
+                $tours = $this->records($uid);
+                foreach ($tours as &$tour) {
+                    if ($tour['id'] !== $id) { continue; }
+                    $name = trim((string)$this->request->getParam('name', $tour['name']));
+                    if ($name === '' || mb_strlen($name) > 100) { return $this->error('Ungültiger Tourname'); }
+                    $rawImages = $this->request->getParam('images', '[]');
+                    $rawLinks = $this->request->getParam('links', '[]');
+                    $images = is_string($rawImages) ? json_decode($rawImages, true) : $rawImages;
+                    $links = is_string($rawLinks) ? json_decode($rawLinks, true) : $rawLinks;
+                    if (!is_array($images) || !array_is_list($images) || count($images) > self::MAX_IMAGES
+                        || !is_array($links) || !array_is_list($links) || count($links) > 300) {
+                        return $this->error('Ungültige Tourdaten oder Mengenlimit überschritten');
+                    }
+                    $previousStartViews = [];
+                    $previousHighlights = [];
+                    $previousHighlightStyles = [];
 
-                $oldStyle = $this->normalizePanoramaHighlightStyle(
-                    $previousImage['highlightStyle'] ?? null
-                );
-
-                if ($oldStyle !== null) {
-                    $previousHighlightStyles[
-                        (string)$previousImage['id']
-                    ] = $oldStyle;
-                }
-
-                $previousView = $this->normalizePanoramaStartView(
-                    $previousImage['startView'] ?? null
-                );
-
-                $oldHighlights = $this->normalizePanoramaHighlights(
-                    $previousImage['highlights'] ?? []
-                );
-
-                if ($oldHighlights !== null) {
-                    $previousHighlights[(string)$previousImage['id']]
-                        = $oldHighlights;
-                }
-
-                if ($previousView !== null) {
-                    $previousStartViews[(string)$previousImage['id']]
-                        = $previousView;
-                }
-            }
-
-            $verified = [];
-            foreach ($images as $image) {
-                if (!is_array($image) || !isset($image['id']) || !filter_var($image['id'], FILTER_VALIDATE_INT)) {
-                    return $this->error('Ungültige Bildauswahl');
-                }
-                $node = $this->image($uid, (int)$image['id']);
-                if ($node === null) { return $this->error('Mindestens ein Bild ist nicht mehr zugänglich', 403); }
-                $key = (string)$node['id'];
-                if (array_key_exists('startView', $image)) {
-                    // Explicit null resets the custom start view.
-                    if ($image['startView'] !== null) {
-                        $startView = $this->normalizePanoramaStartView(
-                            $image['startView']
-                        );
-
-                        if ($startView === null) {
-                            return $this->error(
-                                'Ungültige Panorama-Startansicht'
-                            );
+                    foreach ($tour['images'] ?? [] as $previousImage) {
+                        if (!is_array($previousImage) ||
+                            !isset($previousImage['id'])) {
+                            continue;
                         }
 
-                        $node['startView'] = $startView;
-                    }
-                } elseif (isset($previousStartViews[$key])) {
-                    $node['startView'] = $previousStartViews[$key];
-                }
-
-                if (array_key_exists('highlights', $image)) {
-                    $highlights = $this->normalizePanoramaHighlights(
-                        $image['highlights']
-                    );
-
-                    if ($highlights === null) {
-                        return $this->error(
-                            'Ungültige Panorama-Highlights'
-                        );
-                    }
-
-                    $node['highlights'] = $highlights;
-
-                } elseif (!empty($previousHighlights[$key])) {
-                    $node['highlights'] = $previousHighlights[$key];
-                }
-
-                // PPI PANORAMA HIGHLIGHT DESIGN V1
-                if (array_key_exists('highlightStyle', $image)) {
-                    $rawStyle = $image['highlightStyle'];
-
-                    if ($rawStyle !== null) {
-                        $style = $this->normalizePanoramaHighlightStyle(
-                            $rawStyle
+                        $oldStyle = $this->normalizePanoramaHighlightStyle(
+                            $previousImage['highlightStyle'] ?? null
                         );
 
-                        if ($style === null) {
-                            return $this->error(
-                                'Ungültiges Panorama-Highlight-Design'
-                            );
+                        if ($oldStyle !== null) {
+                            $previousHighlightStyles[
+                                (string)$previousImage['id']
+                            ] = $oldStyle;
                         }
 
-                        $node['highlightStyle'] = $style;
+                        $previousView = $this->normalizePanoramaStartView(
+                            $previousImage['startView'] ?? null
+                        );
+
+                        $oldHighlights = $this->normalizePanoramaHighlights(
+                            $previousImage['highlights'] ?? []
+                        );
+
+                        if ($oldHighlights !== null) {
+                            $previousHighlights[(string)$previousImage['id']]
+                                = $oldHighlights;
+                        }
+
+                        if ($previousView !== null) {
+                            $previousStartViews[(string)$previousImage['id']]
+                                = $previousView;
+                        }
                     }
-                } elseif (isset($previousHighlightStyles[$key])) {
-                    $node['highlightStyle'] =
-                        $previousHighlightStyles[$key];
-                }
 
-                $verified[$key] = $node;
-            }
-            $verifiedLinks = [];
-            foreach ($links as $link) {
-                if (!is_array($link) || !isset($link['from'], $link['to'])) { return $this->error('Ungültige Verknüpfung'); }
-                $from = (string)$link['from']; $to = (string)$link['to'];
-                if ($from === $to || !isset($verified[$from], $verified[$to])) { return $this->error('Verknüpfung verweist auf ungültiges Bild'); }
-                $pair = $from . ':' . $to;
-                $yaw = filter_var($link['yaw'] ?? 0, FILTER_VALIDATE_FLOAT);
-                $pitch = filter_var($link['pitch'] ?? -0.10, FILTER_VALIDATE_FLOAT);
-                if ($yaw === false || $pitch === false || !is_finite((float)$yaw) || !is_finite((float)$pitch)
-                    || abs((float)$yaw) > 100000 || (float)$pitch < -1.55 || (float)$pitch > 1.55) {
-                    return $this->error('Ungültige Position eines Navigationspunkts');
-                }
-                $verifiedLinks[$pair] = ['from' => (int)$from, 'to' => (int)$to,
-                    'yaw' => (float)$yaw, 'pitch' => (float)$pitch];
-            }
-            $rawDisplay = $this->request->getParam('display', null);
-            if ($rawDisplay !== null) {
-                $input = is_string($rawDisplay) ? json_decode($rawDisplay, true) : $rawDisplay;
-                if (!is_array($input)) { return $this->error('Ungültige Darstellungsoptionen'); }
-                $startId = filter_var($input['startImageId'] ?? 0, FILTER_VALIDATE_INT);
-                $startYaw = filter_var($input['startYaw'] ?? 0, FILTER_VALIDATE_INT);
-                $description = trim((string)($input['introText'] ?? ''));
-                if (mb_strlen($description) > 1200) { return $this->error('Beschreibung: maximal 1.200 Zeichen'); }
-                $size = (string)($input['hotspotSize'] ?? 'medium');
-                // Preserve older tours: replace the retired chat pin when display is saved.
-                $style = (string)($input['hotspotStyle'] ?? 'classic');
-                if ($style === 'chat-pin') { $style = 'map-pin'; }
-                $svgPinColor = (string)($input['svgPinColor'] ?? ($tour['display']['svgPinColor'] ?? '#1687bc'));
-                $watermarkEnabled = filter_var($input['watermarkEnabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
-                $watermarkId = (string)($input['watermarkId'] ?? 'none');
-                if ($watermarkEnabled && !$this->tourWatermarkAllowed($watermarkId)) {
-                    return $this->error('Wasserzeichen nicht für Touren freigegeben', 403);
-                }
-                if ($startId === false || ($startId !== 0 && !isset($verified[(string)$startId])) ||
-                    $startYaw === false || $startYaw < -180 || $startYaw > 180 ||
-                    !in_array($size, ['xsmall','small','medium','large','xlarge'], true) ||
-                    !in_array($style, ['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'], true) ||
-                    !preg_match('/^#[0-9a-fA-F]{6}$/D', $svgPinColor)) {
-                    return $this->error('Ungültige Startansicht oder Hotspot-Größe');
-                }
-                $tour['display'] = [
-                    'startImageId' => $startId, 'startYaw' => $startYaw,
-                    'introText' => $description,
-                    'hotspotSize' => $size,
-                    'hotspotStyle' => $style,
-                    'svgPinColor' => strtolower($svgPinColor),
-                    // Legacy per-tour socialPreviewMode is superseded by global owner settings.
-                    'showTitle' => filter_var($input['showTitle'] ?? true, FILTER_VALIDATE_BOOLEAN),
-                    'showNavigation' => filter_var($input['showNavigation'] ?? true, FILTER_VALIDATE_BOOLEAN),
-                    // PPI HIGHLIGHT DESIGN V1
-                    'highlightStyle' => in_array(
-                        $input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass'),
-                        ['glass', 'minimal', 'card', 'anchored', 'town-sign'], true
-                    ) ? ($input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass')) : 'glass',
+                    $verified = [];
+                    foreach ($images as $image) {
+                        if (!is_array($image) || !isset($image['id']) || !filter_var($image['id'], FILTER_VALIDATE_INT)) {
+                            return $this->error('Ungültige Bildauswahl');
+                        }
+                        $node = $this->image($uid, (int)$image['id']);
+                        if ($node === null) { return $this->error('Mindestens ein Bild ist nicht mehr zugänglich', 403); }
+                        $key = (string)$node['id'];
+                        if (array_key_exists('startView', $image)) {
+                            // Explicit null resets the custom start view.
+                            if ($image['startView'] !== null) {
+                                $startView = $this->normalizePanoramaStartView(
+                                    $image['startView']
+                                );
 
-                    // PPI HIGHLIGHT VISIBILITY V1
-                    'showHighlights' => filter_var(
-                        $input['showHighlights'] ??
-                        ($tour['display']['showHighlights'] ?? true),
-                        FILTER_VALIDATE_BOOLEAN
-                    ),
-                    'showFullscreen' => true,
-                    'watermarkEnabled' => $watermarkEnabled,
-                    'watermarkId' => $watermarkEnabled ? $watermarkId : 'none',
-                ];
+                                if ($startView === null) {
+                                    return $this->error(
+                                        'Ungültige Panorama-Startansicht'
+                                    );
+                                }
+
+                                $node['startView'] = $startView;
+                            }
+                        } elseif (isset($previousStartViews[$key])) {
+                            $node['startView'] = $previousStartViews[$key];
+                        }
+
+                        if (array_key_exists('highlights', $image)) {
+                            $highlights = $this->normalizePanoramaHighlights(
+                                $image['highlights']
+                            );
+
+                            if ($highlights === null) {
+                                return $this->error(
+                                    'Ungültige Panorama-Highlights'
+                                );
+                            }
+
+                            $node['highlights'] = $highlights;
+
+                        } elseif (!empty($previousHighlights[$key])) {
+                            $node['highlights'] = $previousHighlights[$key];
+                        }
+
+                        // PPI PANORAMA HIGHLIGHT DESIGN V1
+                        if (array_key_exists('highlightStyle', $image)) {
+                            $rawStyle = $image['highlightStyle'];
+
+                            if ($rawStyle !== null) {
+                                $style = $this->normalizePanoramaHighlightStyle(
+                                    $rawStyle
+                                );
+
+                                if ($style === null) {
+                                    return $this->error(
+                                        'Ungültiges Panorama-Highlight-Design'
+                                    );
+                                }
+
+                                $node['highlightStyle'] = $style;
+                            }
+                        } elseif (isset($previousHighlightStyles[$key])) {
+                            $node['highlightStyle'] =
+                                $previousHighlightStyles[$key];
+                        }
+
+                        $verified[$key] = $node;
+                    }
+                    $verifiedLinks = [];
+                    foreach ($links as $link) {
+                        if (!is_array($link) || !isset($link['from'], $link['to'])) { return $this->error('Ungültige Verknüpfung'); }
+                        $from = (string)$link['from']; $to = (string)$link['to'];
+                        if ($from === $to || !isset($verified[$from], $verified[$to])) { return $this->error('Verknüpfung verweist auf ungültiges Bild'); }
+                        $pair = $from . ':' . $to;
+                        $yaw = filter_var($link['yaw'] ?? 0, FILTER_VALIDATE_FLOAT);
+                        $pitch = filter_var($link['pitch'] ?? -0.10, FILTER_VALIDATE_FLOAT);
+                        if ($yaw === false || $pitch === false || !is_finite((float)$yaw) || !is_finite((float)$pitch)
+                            || abs((float)$yaw) > 100000 || (float)$pitch < -1.55 || (float)$pitch > 1.55) {
+                            return $this->error('Ungültige Position eines Navigationspunkts');
+                        }
+                        $verifiedLinks[$pair] = ['from' => (int)$from, 'to' => (int)$to,
+                            'yaw' => (float)$yaw, 'pitch' => (float)$pitch];
+                    }
+                    $rawDisplay = $this->request->getParam('display', null);
+                    if ($rawDisplay !== null) {
+                        $input = is_string($rawDisplay) ? json_decode($rawDisplay, true) : $rawDisplay;
+                        if (!is_array($input)) { return $this->error('Ungültige Darstellungsoptionen'); }
+                        $startId = filter_var($input['startImageId'] ?? 0, FILTER_VALIDATE_INT);
+                        $startYaw = filter_var($input['startYaw'] ?? 0, FILTER_VALIDATE_INT);
+                        $description = trim((string)($input['introText'] ?? ''));
+                        if (mb_strlen($description) > 1200) { return $this->error('Beschreibung: maximal 1.200 Zeichen'); }
+                        $size = (string)($input['hotspotSize'] ?? 'medium');
+                        // Preserve older tours: replace the retired chat pin when display is saved.
+                        $style = (string)($input['hotspotStyle'] ?? 'classic');
+                        if ($style === 'chat-pin') { $style = 'map-pin'; }
+                        $svgPinColor = (string)($input['svgPinColor'] ?? ($tour['display']['svgPinColor'] ?? '#1687bc'));
+                        $watermarkEnabled = filter_var($input['watermarkEnabled'] ?? false, FILTER_VALIDATE_BOOLEAN);
+                        $watermarkId = (string)($input['watermarkId'] ?? 'none');
+                        if ($watermarkEnabled && !$this->tourWatermarkAllowed($watermarkId)) {
+                            return $this->error('Wasserzeichen nicht für Touren freigegeben', 403);
+                        }
+                        if ($startId === false || ($startId !== 0 && !isset($verified[(string)$startId])) ||
+                            $startYaw === false || $startYaw < -180 || $startYaw > 180 ||
+                            !in_array($size, ['xsmall','small','medium','large','xlarge'], true) ||
+                            !in_array($style, ['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'], true) ||
+                            !preg_match('/^#[0-9a-fA-F]{6}$/D', $svgPinColor)) {
+                            return $this->error('Ungültige Startansicht oder Hotspot-Größe');
+                        }
+                        $tour['display'] = [
+                            'startImageId' => $startId, 'startYaw' => $startYaw,
+                            'introText' => $description,
+                            'hotspotSize' => $size,
+                            'hotspotStyle' => $style,
+                            'svgPinColor' => strtolower($svgPinColor),
+                            // Legacy per-tour socialPreviewMode is superseded by global owner settings.
+                            'showTitle' => filter_var($input['showTitle'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                            'showNavigation' => filter_var($input['showNavigation'] ?? true, FILTER_VALIDATE_BOOLEAN),
+                            // PPI HIGHLIGHT DESIGN V1
+                            'highlightStyle' => in_array(
+                                $input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass'),
+                                ['glass', 'minimal', 'card', 'anchored', 'town-sign'], true
+                            ) ? ($input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass')) : 'glass',
+
+                            // PPI HIGHLIGHT VISIBILITY V1
+                            'showHighlights' => filter_var(
+                                $input['showHighlights'] ??
+                                ($tour['display']['showHighlights'] ?? true),
+                                FILTER_VALIDATE_BOOLEAN
+                            ),
+                            'showFullscreen' => true,
+                            'watermarkEnabled' => $watermarkEnabled,
+                            'watermarkId' => $watermarkEnabled ? $watermarkId : 'none',
+                        ];
+                    }
+                    $tour['name'] = $name;
+                    $tour['images'] = array_values($verified);
+                    $tour['links'] = array_values($verifiedLinks);
+                    $tour['modified'] = gmdate('c');
+                    $this->persist($uid, $tours);
+                    $this->queuePanoramas($uid, $tour['images']);
+                    return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
+                }
+                return $this->error('Tour nicht gefunden', 404);
             }
-            $tour['name'] = $name;
-            $tour['images'] = array_values($verified);
-            $tour['links'] = array_values($verifiedLinks);
-            $tour['modified'] = gmdate('c');
-            $this->persist($uid, $tours);
-            $this->queuePanoramas($uid, $tour['images']);
-            return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
-        }
-        return $this->error('Tour nicht gefunden', 404);
+        );
     }
 
     #[NoAdminRequired]
@@ -2860,9 +3042,8 @@ final class TourController extends Controller {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
 
-        return $this->withVisitorResourceLock(
+        return $this->withTourWriteLock(
             $uid,
-            'tour',
             $id,
             function () use ($uid, $id): JSONResponse {
             $tours = $this->records($uid);
