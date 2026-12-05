@@ -67,6 +67,7 @@ final class TourController extends Controller {
         private IJobList $jobList,
         private \OCA\PhotospherePhotosIntegration\Service\VisitorStatistics $visitorStatistics,
         private \Psr\Log\LoggerInterface $visitorLogger,
+        private \OCP\Lock\ILockingProvider $visitorLockingProvider,
     ) {
         parent::__construct(self::APP_ID, $request);
     }
@@ -745,26 +746,34 @@ final class TourController extends Controller {
     public function deleteStartPage(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $pages = $this->startPageRecords($uid);
-        $remaining = array_values(array_filter($pages, static fn($page) => $page['id'] !== $id));
-        if (count($remaining) === count($pages)) { return $this->error('Startseite nicht gefunden', 404); }
-        foreach ($pages as $oldPage) {
-            if ($oldPage['id'] === $id) {
-                if (!empty($oldPage['publicToken'])) {
-                    $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($oldPage['publicToken']));
-                }
-                foreach ($oldPage['shareLinks'] ?? [] as $link) {
-                    if (is_array($link) && !empty($link['token'])) {
-                        $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($link['token']));
+
+        return $this->withVisitorResourceLock(
+            $uid,
+            'startpage',
+            $id,
+            function () use ($uid, $id): JSONResponse {
+            $pages = $this->startPageRecords($uid);
+            $remaining = array_values(array_filter($pages, static fn($page) => $page['id'] !== $id));
+            if (count($remaining) === count($pages)) { return $this->error('Startseite nicht gefunden', 404); }
+            foreach ($pages as $oldPage) {
+                if ($oldPage['id'] === $id) {
+                    if (!empty($oldPage['publicToken'])) {
+                        $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($oldPage['publicToken']));
+                    }
+                    foreach ($oldPage['shareLinks'] ?? [] as $link) {
+                        if (is_array($link) && !empty($link['token'])) {
+                            $this->config->deleteAppValue(self::APP_ID, $this->startPageIndexKey($link['token']));
+                        }
                     }
                 }
             }
-        }
-        $this->persistStartPages($uid, $remaining);
-        // PPI VISITOR RESOURCE CLEANUP HOOK V1
-        $this->cleanupDeletedVisitorResource($uid, 'startpage', $id);
+            $this->persistStartPages($uid, $remaining);
+            // PPI VISITOR RESOURCE CLEANUP HOOK V1
+            $this->cleanupDeletedVisitorResource($uid, 'startpage', $id);
 
-        return new JSONResponse(['success' => true]);
+            return new JSONResponse(['success' => true]);
+            }
+        );
     }
 
 
@@ -2841,26 +2850,34 @@ final class TourController extends Controller {
     public function delete(string $id): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        $tours = $this->records($uid);
-        foreach ($tours as $tour) {
-            if ($tour['id'] === $id) {
-                if (!empty($tour['publicToken'])) {
-                    $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($tour['publicToken']));
-                }
-                foreach ($tour['shareLinks'] ?? [] as $link) {
-                    if (is_array($link) && !empty($link['token'])) {
-                        $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey((string)$link['token']));
+
+        return $this->withVisitorResourceLock(
+            $uid,
+            'tour',
+            $id,
+            function () use ($uid, $id): JSONResponse {
+            $tours = $this->records($uid);
+            foreach ($tours as $tour) {
+                if ($tour['id'] === $id) {
+                    if (!empty($tour['publicToken'])) {
+                        $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey($tour['publicToken']));
+                    }
+                    foreach ($tour['shareLinks'] ?? [] as $link) {
+                        if (is_array($link) && !empty($link['token'])) {
+                            $this->config->deleteAppValue(self::APP_ID, $this->shareIndexKey((string)$link['token']));
+                        }
                     }
                 }
             }
-        }
-        $filtered = array_values(array_filter($tours, fn($t) => $t['id'] !== $id));
-        if (count($filtered) === count($tours)) { return $this->error('Tour nicht gefunden', 404); }
-        $this->persist($uid, $filtered);
-        // PPI VISITOR RESOURCE CLEANUP HOOK V1
-        $this->cleanupDeletedVisitorResource($uid, 'tour', $id);
+            $filtered = array_values(array_filter($tours, fn($t) => $t['id'] !== $id));
+            if (count($filtered) === count($tours)) { return $this->error('Tour nicht gefunden', 404); }
+            $this->persist($uid, $filtered);
+            // PPI VISITOR RESOURCE CLEANUP HOOK V1
+            $this->cleanupDeletedVisitorResource($uid, 'tour', $id);
 
-        return new JSONResponse(['success' => true]);
+            return new JSONResponse(['success' => true]);
+            }
+        );
     }
 
 
@@ -3310,50 +3327,194 @@ final class TourController extends Controller {
             ], 400, $headers);
         }
 
-        try {
+        return $this->withVisitorResourceLock(
+            $uid,
+            $type,
+            $id,
+            function () use ($uid, $type, $id, $headers): JSONResponse {
+                try {
 
-            $resource = $this->visitorOwnedResource(
-                $uid,
-                $type,
-                $id
-            );
+                    $resource = $this->visitorOwnedResource(
+                        $uid,
+                        $type,
+                        $id
+                    );
 
-            if ($resource === null) {
+                    if ($resource === null) {
 
-                return new JSONResponse([
-                    'success' => false,
-                ], 404, $headers);
+                        return new JSONResponse([
+                            'success' => false,
+                        ], 404, $headers);
+                    }
+
+                    // Existing transactional deletion.
+                    // Only the statistics for this specific
+                    // owner, type and resource ID are removed.
+
+                    $this->visitorStatistics->deleteResource(
+                        $uid,
+                        $type,
+                        $id
+                    );
+
+                    return new JSONResponse([
+                        'success' => true,
+                        'reset' => true,
+                    ], 200, $headers);
+
+                } catch (\Throwable $e) {
+
+                    $this->visitorLogger->warning(
+                        'Photo Sphere visitor statistics reset failed.',
+                        ['app' => self::APP_ID]
+                    );
+
+                    return new JSONResponse([
+                        'success' => false,
+                    ], 503, $headers);
+                }
             }
+        );
+    }
 
-            // Existing transactional deletion.
-            // Only the statistics for this specific
-            // owner, type and resource ID are removed.
+    // END PPI VISITOR RESET API V1
 
-            $this->visitorStatistics->deleteResource(
-                $uid,
+    // PPI VISITOR RESOURCE LOCK V1
+
+    /**
+     * Serialize visitor writes, resets and resource
+     * deletion for the same owner, type and ID.
+     */
+    private function withVisitorResourceLock(
+        string $owner,
+        string $type,
+        string $id,
+        callable $operation
+    ): JSONResponse {
+
+        $headers = [
+            'Cache-Control' => 'private, no-store',
+        ];
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            !in_array(
                 $type,
-                $id
-            );
+                ['tour', 'startpage'],
+                true
+            ) ||
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
+        ) {
 
             return new JSONResponse([
-                'success' => true,
-                'reset' => true,
-            ], 200, $headers);
+                'success' => false,
+            ], 404, $headers);
+        }
+
+        $provider = $this->visitorLockingProvider;
+
+        $providerClass = get_class($provider);
+
+        // Some installations disable transactional
+        // locking and provide a non-locking adapter.
+        //
+        // Never silently claim a lock was acquired.
+
+        if (
+            stripos($providerClass, 'noop') !== false ||
+            stripos($providerClass, 'null') !== false
+        ) {
+
+            return new JSONResponse([
+                'success' => false,
+            ], 503, $headers);
+        }
+
+        $key = 'ppi-visitor-resource-' . hash(
+            'sha256',
+            $owner . "\0" . $type . "\0" . $id
+        );
+
+        $lockType =
+            \OCP\Lock\ILockingProvider::LOCK_EXCLUSIVE;
+
+        $acquired = false;
+
+        try {
+
+            // A busy resource must never trigger
+            // an unprotected database operation.
+
+            $provider->acquireLock(
+                $key,
+                $lockType
+            );
+
+            $acquired = true;
+
+            if (!$provider->isLocked(
+                $key,
+                $lockType
+            )) {
+
+                throw new \RuntimeException(
+                    'Visitor resource lock unavailable.'
+                );
+            }
+
+            return $operation();
+
+        } catch (\OCP\Lock\LockedException $e) {
+
+            $response = new JSONResponse([
+                'success' => false,
+                'busy' => true,
+            ], 409, $headers);
+
+            $response->addHeader(
+                'Retry-After',
+                '1'
+            );
+
+            return $response;
 
         } catch (\Throwable $e) {
 
             $this->visitorLogger->warning(
-                'Photo Sphere visitor statistics reset failed.',
+                'Photo Sphere visitor resource operation failed.',
                 ['app' => self::APP_ID]
             );
 
             return new JSONResponse([
                 'success' => false,
             ], 503, $headers);
+
+        } finally {
+
+            if ($acquired) {
+
+                try {
+
+                    $provider->releaseLock(
+                        $key,
+                        $lockType
+                    );
+
+                } catch (\Throwable $e) {
+
+                    $this->visitorLogger->warning(
+                        'Photo Sphere visitor resource lock release failed.',
+                        ['app' => self::APP_ID]
+                    );
+                }
+            }
         }
     }
 
-    // END PPI VISITOR RESET API V1
+    // END PPI VISITOR RESOURCE LOCK V1
+
+
 
 
 
@@ -3621,96 +3782,135 @@ final class TourController extends Controller {
         array $resource
     ): JSONResponse {
 
-        try {
+        $lockId = $resource['id'] ?? null;
 
-            $options = $this->globalOptions($owner);
+        if (
+            !is_string($lockId) ||
+            !preg_match('/^[a-f0-9]{24}$/D', $lockId)
+        ) {
 
-            $enabled = match ($type) {
-                'tour' => $options['visitorTours'],
-                'startpage' => $options['visitorStartPages'],
-                default => false,
-            };
+            return $this->visitorResponse(false, 404);
+        }
 
-            if (!$enabled) {
-                return $this->visitorResponse(false);
-            }
-
-            if (
-                !$options['visitorOwn'] &&
-                $this->userId() === $owner
-            ) {
-                return $this->visitorResponse(false);
-            }
-
-            $id = $resource['id'] ?? null;
-
-            if (!is_string($id) || $id === '') {
-                return $this->visitorResponse(false, 404);
-            }
-
-            $now = time();
-
-            $key = $this->visitorSessionKey(
+        return $this->withVisitorResourceLock(
+            $owner,
+            $type,
+            $lockId,
+            function () use (
                 $owner,
                 $type,
-                $id
-            );
+                $resource,
+                $lockId
+            ): JSONResponse {
 
-            $entries = $this->visitorSessionEntries($now);
+                // A previously authorized public
+                // request may have waited while
+                // its resource was being deleted.
 
-            if (isset($entries[$key])) {
-                return $this->visitorResponse(false);
-            }
-
-            // Bound session memory without evicting
-            // active cooldowns.
-            if (count($entries) >= self::VISITOR_SESSION_LIMIT) {
-                return $this->visitorResponse(false);
-            }
-
-            // Reserve the cooldown before recording.
-            // If session storage fails, do not count.
-            $entries[$key] = $now + self::VISITOR_COOLDOWN;
-
-            $this->session->set(
-                self::VISITOR_SESSION_KEY,
-                $entries
-            );
-
-            try {
-
-                $this->visitorStatistics->recordView(
+                if ($this->visitorOwnedResource(
                     $owner,
                     $type,
-                    $id
-                );
+                    $lockId
+                ) === null) {
 
-            } catch (\Throwable $writeError) {
+                    return $this->visitorResponse(
+                        false,
+                        404
+                    );
+                }
 
-                // Allow a later retry after a failed write.
-                unset($entries[$key]);
+                try {
 
-                $this->session->set(
-                    self::VISITOR_SESSION_KEY,
-                    $entries
-                );
+                    $options = $this->globalOptions($owner);
 
-                throw $writeError;
+                    $enabled = match ($type) {
+                        'tour' => $options['visitorTours'],
+                        'startpage' => $options['visitorStartPages'],
+                        default => false,
+                    };
+
+                    if (!$enabled) {
+                        return $this->visitorResponse(false);
+                    }
+
+                    if (
+                        !$options['visitorOwn'] &&
+                        $this->userId() === $owner
+                    ) {
+                        return $this->visitorResponse(false);
+                    }
+
+                    $id = $resource['id'] ?? null;
+
+                    if (!is_string($id) || $id === '') {
+                        return $this->visitorResponse(false, 404);
+                    }
+
+                    $now = time();
+
+                    $key = $this->visitorSessionKey(
+                        $owner,
+                        $type,
+                        $id
+                    );
+
+                    $entries = $this->visitorSessionEntries($now);
+
+                    if (isset($entries[$key])) {
+                        return $this->visitorResponse(false);
+                    }
+
+                    // Bound session memory without evicting
+                    // active cooldowns.
+                    if (count($entries) >= self::VISITOR_SESSION_LIMIT) {
+                        return $this->visitorResponse(false);
+                    }
+
+                    // Reserve the cooldown before recording.
+                    // If session storage fails, do not count.
+                    $entries[$key] = $now + self::VISITOR_COOLDOWN;
+
+                    $this->session->set(
+                        self::VISITOR_SESSION_KEY,
+                        $entries
+                    );
+
+                    try {
+
+                        $this->visitorStatistics->recordView(
+                            $owner,
+                            $type,
+                            $id
+                        );
+
+                    } catch (\Throwable $writeError) {
+
+                        // Allow a later retry after a failed write.
+                        unset($entries[$key]);
+
+                        $this->session->set(
+                            self::VISITOR_SESSION_KEY,
+                            $entries
+                        );
+
+                        throw $writeError;
+                    }
+
+                    return $this->visitorResponse(true);
+
+                } catch (\Throwable $e) {
+
+                    // Do not log share tokens, owner identifiers,
+                    // visitor IP addresses or raw exception messages.
+                    $this->visitorLogger->warning(
+                        'Photo Sphere visitor statistics write failed.',
+                        ['app' => self::APP_ID]
+                    );
+
+                    return $this->visitorResponse(false, 503);
+                }
             }
-
-            return $this->visitorResponse(true);
-
-        } catch (\Throwable $e) {
-
-            // Do not log share tokens, owner identifiers,
-            // visitor IP addresses or raw exception messages.
-            $this->visitorLogger->warning(
-                'Photo Sphere visitor statistics write failed.',
-                ['app' => self::APP_ID]
-            );
-
-            return $this->visitorResponse(false, 503);
-        }
+        );
     }
 
     #[PublicPage]
