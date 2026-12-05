@@ -520,6 +520,104 @@ final class VisitorStatistics {
 
     // END PPI VISITOR RETENTION SERVICE V1
 
+
+
+    // PPI VISITOR ORPHAN SERVICE V1
+
+    /**
+     * Enumerate statistics resource keys in bounded
+     * batches, using a stable composite cursor.
+     *
+     * No visitor data is exposed through this method.
+     */
+    public function statisticsResourceBatch(
+        bool $daily,
+        ?array $after = null,
+        int $limit = 100
+    ): array {
+
+        $limit = max(1, min(500, $limit));
+
+        $table = $daily
+            ? self::DAILY
+            : self::TOTALS;
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->select(
+            'owner_uid',
+            'resource_type',
+            'resource_id'
+        )
+            ->distinct()
+            ->from($table)
+            ->orderBy('owner_uid', 'ASC')
+            ->addOrderBy('resource_type', 'ASC')
+            ->addOrderBy('resource_id', 'ASC')
+            ->setMaxResults($limit);
+
+        if ($after !== null) {
+
+            $owner = $qb->createNamedParameter(
+                $after['owner_uid']
+            );
+
+            $type = $qb->createNamedParameter(
+                $after['resource_type']
+            );
+
+            $id = $qb->createNamedParameter(
+                $after['resource_id']
+            );
+
+            $expr = $qb->expr();
+
+            $qb->where(
+                $expr->orX(
+                    $expr->gt('owner_uid', $owner),
+                    $expr->andX(
+                        $expr->eq('owner_uid', $owner),
+                        $expr->gt('resource_type', $type)
+                    ),
+                    $expr->andX(
+                        $expr->eq('owner_uid', $owner),
+                        $expr->eq('resource_type', $type),
+                        $expr->gt('resource_id', $id)
+                    )
+                )
+            );
+        }
+
+        $result = $qb->executeQuery();
+
+        $rows = [];
+
+        try {
+
+            while ($row = $result->fetchAssociative()) {
+
+                $rows[] = [
+                    'owner_uid' =>
+                        (string)$row['owner_uid'],
+
+                    'resource_type' =>
+                        (string)$row['resource_type'],
+
+                    'resource_id' =>
+                        (string)$row['resource_id'],
+                ];
+            }
+
+        } finally {
+
+            $result->closeCursor();
+        }
+
+        return $rows;
+    }
+
+    // END PPI VISITOR ORPHAN SERVICE V1
+
     public function deleteResource(
         string $owner,
         string $type,
