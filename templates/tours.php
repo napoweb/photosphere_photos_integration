@@ -21,6 +21,109 @@
     <button class="primary" id="ppi-tour-create" type="button">+ Neue Tour erstellen</button>
     <button class="primary" id="ppi-start-page-create" type="button" hidden>+ Neue Startseite</button>
     <button id="ppi-global-settings-open" type="button" aria-label="Globale Einstellungen öffnen" title="Globale Einstellungen" hidden>⚙</button>
+
+<!-- PPI FEEDBACK HEADER V1 -->
+
+<div id="ppi-feedback-header">
+
+  <button id="ppi-feedback-open"
+          type="button"
+          title="Hilfe und Feedback"
+          aria-label="Hilfe und Feedback"
+          aria-expanded="false"
+          aria-controls="ppi-feedback-panel">
+
+    <svg viewBox="0 0 24 24"
+         width="25" height="25"
+         fill="none" stroke="currentColor"
+         stroke-width="1.8"
+         stroke-linecap="round"
+         aria-hidden="true">
+      <circle cx="12" cy="12" r="9"/>
+      <path d="M9.5 9a2.5 2.5 0 0 1 5 0c0 2-2.5 2-2.5 4"/>
+      <path d="M12 16h.01"/>
+    </svg>
+
+  </button>
+
+  <div id="ppi-feedback-panel"
+       role="region"
+       aria-labelledby="ppi-feedback-title"
+       hidden>
+
+    <strong id="ppi-feedback-title">
+      Hilfe &amp; Feedback
+    </strong>
+
+    <div class="ppi-feedback-divider"></div>
+
+
+    <a href="https://github.com/napoweb/photosphere_photos_integration/issues/new?template=bug_report.yml"
+       target="_blank"
+       rel="noopener noreferrer"
+       referrerpolicy="no-referrer">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="7" y="7" width="10" height="13" rx="5"/><path d="M9 7V5a3 3 0 0 1 6 0v2M3 9h4M17 9h4M3 15h4M17 15h4M12 11v9"/>
+      </svg>
+      <span>Fehler melden</span>
+      <svg class="ppi-feedback-external"
+viewBox="0 0 24 24" aria-hidden="true">
+<path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/>
+</svg>
+    </a>
+
+    <a href="https://github.com/napoweb/photosphere_photos_integration/issues/new?template=feature_request.yml"
+       target="_blank"
+       rel="noopener noreferrer"
+       referrerpolicy="no-referrer">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M9 18h6M10 22h4M9 15a6 6 0 1 1 6 0v3H9z"/>
+      </svg>
+      <span>Funktionen vorschlagen</span>
+      <svg class="ppi-feedback-external"
+viewBox="0 0 24 24" aria-hidden="true">
+<path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/>
+</svg>
+    </a>
+    <div class="ppi-feedback-divider"></div>
+    <a href="https://github.com/napoweb/photosphere_photos_integration"
+       target="_blank"
+       rel="noopener noreferrer"
+       referrerpolicy="no-referrer">
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M8 6l-6 6 6 6M16 6l6 6-6 6M14 4l-4 16"/>
+      </svg>
+      <span>GitHub-Projekt</span>
+      <svg class="ppi-feedback-external"
+viewBox="0 0 24 24" aria-hidden="true">
+<path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/>
+</svg>
+    </a>
+
+
+    <div class="ppi-feedback-divider"></div>
+
+    <div class="ppi-feedback-footer">
+
+      <strong>Photo Sphere – 360° Panorama</strong>
+
+      <?php
+        $ppiFeedbackVersion = \OCP\Server::get(
+            \OCP\App\IAppManager::class
+        )->getAppVersion('photosphere_photos_integration');
+      ?>
+
+      <span>Version <?php p($ppiFeedbackVersion); ?></span>
+
+    </div>
+
+  </div>
+
+</div>
+
+<!-- END PPI FEEDBACK HEADER V1 -->
+
+
   </header>
   <p id="ppi-tour-message" role="status" aria-live="polite" hidden></p>
   </div>
@@ -9759,5 +9862,152 @@ button[aria-label="Highlight löschen"] svg {
 }
 
 /* END PPI FEEDBACK SUPPORT V1 */
+
+
+
+/* PPI FEEDBACK HEADER V1 */
+
+#ppi-tours-app #ppi-feedback-header {
+    position:relative;
+    display:flex;
+    flex:0 0 43px;
+    align-items:center;
+    width:43px;
+}
+
+#ppi-tours-app #ppi-feedback-open {
+    box-sizing:border-box;
+    display:grid;
+    place-items:center;
+    width:43px;
+    height:43px;
+    min-width:43px;
+    margin:0;
+    padding:0;
+    border-radius:10px;
+    border:1px solid var(--color-border);
+    background:var(--color-main-background);
+    color:var(--color-text-maxcontrast);
+    cursor:pointer;
+    transition:background-color .2s ease;
+}
+
+#ppi-tours-app #ppi-feedback-open:hover,
+#ppi-tours-app #ppi-feedback-open[aria-expanded="true"] {
+    background:var(--color-background-hover);
+    color:var(--color-main-text);
+}
+
+#ppi-tours-app #ppi-feedback-open:focus-visible {
+    outline:2px solid var(--color-primary-element);
+    outline-offset:2px;
+}
+
+#ppi-tours-app #ppi-feedback-panel {
+    position:absolute;
+    top:calc(100% + 10px);
+    right:0;
+    z-index:100;
+    box-sizing:border-box;
+    width:285px;
+    max-width:calc(100vw - 32px);
+    padding:10px;
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    background:var(--color-main-background);
+    color:var(--color-main-text);
+    box-shadow:0 6px 24px rgba(0,0,0,.18);
+    animation:ppiFeedbackOpenV1 .18s ease-out;
+}
+
+#ppi-tours-app #ppi-feedback-panel[hidden] {
+    display:none!important;
+}
+
+#ppi-tours-app #ppi-feedback-title {
+    display:block;
+    padding:8px 10px;
+    font-size:14px;
+}
+
+#ppi-tours-app #ppi-feedback-panel a {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-height:44px;
+    box-sizing:border-box;
+    padding:9px 10px;
+    border-radius:7px;
+    text-decoration:none;
+    color:var(--color-main-text);
+    font-size:13px;
+    line-height:1.4;
+}
+
+#ppi-tours-app #ppi-feedback-panel a:hover,
+#ppi-tours-app #ppi-feedback-panel a:focus-visible {
+    background:var(--color-background-hover);
+}
+
+#ppi-tours-app #ppi-feedback-panel a svg {
+    flex-shrink:0;
+    width:19px;
+    height:19px;
+    fill:none;
+    stroke:currentColor;
+    stroke-width:1.7;
+    stroke-linecap:round;
+    stroke-linejoin:round;
+}
+
+#ppi-tours-app #ppi-feedback-panel a span {
+    flex:1;
+    min-width:0;
+}
+
+#ppi-tours-app #ppi-feedback-panel
+a svg.ppi-feedback-external {
+    width:14px;
+    height:14px;
+    opacity:.55;
+}
+
+#ppi-tours-app .ppi-feedback-divider {
+    height:1px;
+    margin:6px 3px;
+    background:var(--color-border);
+}
+
+#ppi-tours-app .ppi-feedback-footer {
+    display:flex;
+    flex-direction:column;
+    gap:4px;
+    padding:8px 10px;
+    font-size:11px;
+    color:var(--color-text-maxcontrast);
+}
+
+#ppi-tours-app .ppi-feedback-footer strong {
+    font-size:12px;
+}
+
+@keyframes ppiFeedbackOpenV1 {
+    from {
+        opacity:0;
+        transform:translateY(-5px);
+    }
+    to {
+        opacity:1;
+        transform:translateY(0);
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-tours-app #ppi-feedback-panel {
+        animation:none;
+    }
+}
+
+/* END PPI FEEDBACK HEADER V1 */
 
 </style>

@@ -7693,3 +7693,131 @@
         initializeInlineHexColor();
     }
 })();
+
+
+/* PPI FEEDBACK HEADER V1 */
+
+;(() => {
+
+  'use strict';
+
+  function initialize(){
+
+    const root=document.getElementById('ppi-tours-app');
+
+    if(!root)return;
+
+    const wrap=root.querySelector('#ppi-feedback-header');
+    const button=root.querySelector('#ppi-feedback-open');
+    const panel=root.querySelector('#ppi-feedback-panel');
+
+    if(!wrap || !button || !panel)return;
+
+    if(wrap.dataset.ppiFeedbackInitialized==='true')return;
+
+    wrap.dataset.ppiFeedbackInitialized='true';
+
+    function close(restoreFocus=false){
+
+      panel.hidden=true;
+      button.setAttribute('aria-expanded','false');
+
+      if(restoreFocus && button.offsetWidth>0){
+        button.focus();
+      }
+    }
+
+    function position(){
+
+      panel.style.right='0';
+
+      const rect=panel.getBoundingClientRect();
+      const min=12;
+      const max=document.documentElement.clientWidth-12;
+
+      let shift=0;
+
+      if(rect.left<min){
+        shift=min-rect.left;
+      }else if(rect.right>max){
+        shift=max-rect.right;
+      }
+
+      if(shift){
+        panel.style.right=`${-shift}px`;
+      }
+    }
+
+    button.addEventListener('click',()=>{
+
+      if(!panel.hidden){
+        close();
+        return;
+      }
+
+      panel.hidden=false;
+      button.setAttribute('aria-expanded','true');
+
+      position();
+    });
+
+    document.addEventListener('pointerdown',event=>{
+
+      if(!panel.hidden &&
+         !wrap.contains(event.target)){
+        close();
+      }
+    });
+
+    document.addEventListener('keydown',event=>{
+
+      if(event.key==='Escape' && !panel.hidden){
+
+        event.preventDefault();
+        event.stopPropagation();
+
+        close(true);
+      }
+    },true);
+
+    wrap.addEventListener('focusout',event=>{
+
+      if(!panel.hidden &&
+         event.relatedTarget &&
+         !wrap.contains(event.relatedTarget)){
+        close();
+      }
+    });
+
+    panel.addEventListener('click',event=>{
+
+      if(event.target.closest('a')){
+        close(true);
+      }
+    });
+
+    window.addEventListener('resize',()=>{
+
+      if(!panel.hidden){
+        position();
+      }
+    });
+
+  }
+
+  if(document.readyState==='loading'){
+
+    document.addEventListener(
+      'DOMContentLoaded',
+      initialize,
+      {once:true}
+    );
+
+  }else{
+
+    initialize();
+  }
+
+})();
+
+/* END PPI FEEDBACK HEADER V1 */
