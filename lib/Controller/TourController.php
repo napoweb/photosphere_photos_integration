@@ -2625,6 +2625,75 @@ final class TourController extends Controller {
         return $response;
     }
 
+
+    // PPI VISITOR STATISTICS SESSION V1
+
+    private const VISITOR_SESSION_KEY =
+        'ppi_visitor_statistics_recent_v1';
+
+    private const VISITOR_COOLDOWN = 1800;
+
+    private const VISITOR_SESSION_LIMIT = 128;
+
+    /**
+     * Resource-specific session key.
+     * Different public links of the same resource
+     * intentionally share the same cooldown.
+     */
+    private function visitorSessionKey(
+        string $owner,
+        string $type,
+        string $id
+    ): string {
+
+        return hash(
+            'sha256',
+            $owner . "\0" . $type . "\0" . $id
+        );
+    }
+
+    /**
+     * Keep only active cooldown entries.
+     * No visitor identifier or IP address is stored.
+     */
+    private function visitorSessionEntries(
+        int $now
+    ): array {
+
+        $raw = $this->session->get(
+            self::VISITOR_SESSION_KEY
+        );
+
+        if (!is_array($raw)) {
+            return [];
+        }
+
+        $entries = [];
+
+        foreach ($raw as $key => $expires) {
+
+            if (
+                !is_string($key) ||
+                !preg_match('/^[a-f0-9]{64}$/D', $key) ||
+                !is_int($expires) ||
+                $expires <= $now ||
+                $expires > $now + self::VISITOR_COOLDOWN
+            ) {
+                continue;
+            }
+
+            $entries[$key] = $expires;
+
+            if (count($entries) >= self::VISITOR_SESSION_LIMIT) {
+                break;
+            }
+        }
+
+        return $entries;
+    }
+
+    // END PPI VISITOR STATISTICS SESSION V1
+
     private function recordPublicVisit(
         string $owner,
         string $type,
@@ -2658,11 +2727,55 @@ final class TourController extends Controller {
                 return $this->visitorResponse(false, 404);
             }
 
-            $this->visitorStatistics->recordView(
+            $now = time();
+
+            $key = $this->visitorSessionKey(
                 $owner,
                 $type,
                 $id
             );
+
+            $entries = $this->visitorSessionEntries($now);
+
+            if (isset($entries[$key])) {
+                return $this->visitorResponse(false);
+            }
+
+            // Bound session memory without evicting
+            // active cooldowns.
+            if (count($entries) >= self::VISITOR_SESSION_LIMIT) {
+                return $this->visitorResponse(false);
+            }
+
+            // Reserve the cooldown before recording.
+            // If session storage fails, do not count.
+            $entries[$key] = $now + self::VISITOR_COOLDOWN;
+
+            $this->session->set(
+                self::VISITOR_SESSION_KEY,
+                $entries
+            );
+
+            try {
+
+                $this->visitorStatistics->recordView(
+                    $owner,
+                    $type,
+                    $id
+                );
+
+            } catch (\Throwable $writeError) {
+
+                // Allow a later retry after a failed write.
+                unset($entries[$key]);
+
+                $this->session->set(
+                    self::VISITOR_SESSION_KEY,
+                    $entries
+                );
+
+                throw $writeError;
+            }
 
             return $this->visitorResponse(true);
 
