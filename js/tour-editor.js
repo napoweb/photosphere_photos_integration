@@ -1778,6 +1778,351 @@
   }
 
 
+
+  /* PPI VISITOR VISIBILITY UI V1 */
+
+  function mountVisitorVisibility(dialog, resource, type) {
+
+    if (
+      !dialog.open ||
+      !['tour', 'startpage'].includes(type) ||
+      typeof resource?.id !== 'string'
+    ) {
+      return;
+    }
+
+    const section = document.createElement('section');
+
+    section.className = 'ppi-visitor-visibility';
+    section.setAttribute(
+      'aria-labelledby',
+      'ppi-visitor-visibility-title'
+    );
+
+    const heading = document.createElement('h3');
+
+    heading.id = 'ppi-visitor-visibility-title';
+    heading.textContent = 'Öffentliche Sichtbarkeit';
+
+    const label = document.createElement('label');
+
+    label.className = 'ppi-visitor-visibility-row';
+
+    const text = document.createElement('span');
+
+    text.className = 'ppi-visitor-visibility-label';
+
+    const caption = document.createElement('strong');
+
+    caption.textContent =
+      'Besucherzahl öffentlich anzeigen';
+
+    const description = document.createElement('small');
+
+    description.textContent =
+      'Nur die Gesamtzahl der Aufrufe freigeben.';
+
+    text.append(caption, description);
+
+    const toggle = document.createElement('input');
+
+    toggle.type = 'checkbox';
+    toggle.className = 'ppi-visitor-visibility-switch';
+    toggle.setAttribute('role', 'switch');
+
+    toggle.setAttribute(
+      'aria-describedby',
+      'ppi-visitor-visibility-status'
+    );
+
+    // Never assume a resource is public.
+    // Wait for the authenticated server response.
+
+    toggle.checked = false;
+    toggle.disabled = true;
+
+    label.append(text, toggle);
+
+    const status = document.createElement('p');
+
+    status.id = 'ppi-visitor-visibility-status';
+    status.className = 'ppi-visitor-visibility-status';
+
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+
+    status.textContent =
+      'Einstellungen werden geladen …';
+
+    const retry = document.createElement('button');
+
+    retry.type = 'button';
+    retry.className = 'ppi-visitor-visibility-retry';
+    retry.textContent = 'Erneut prüfen';
+    retry.hidden = true;
+
+    section.append(heading, label, status, retry);
+
+    dialog.append(section);
+
+    const endpoint = OC.generateUrl(
+      '/apps/photosphere_photos_integration/' +
+      'visitor-visibility/' +
+      encodeURIComponent(type) + '/' +
+      encodeURIComponent(resource.id)
+    );
+
+    let state = null;
+    let busy = false;
+    let closed = false;
+
+    const controller = new AbortController();
+
+    function isActive() {
+
+      return !closed && dialog.open &&
+             section.isConnected;
+    }
+
+    function updateControl() {
+
+      if (!isActive()) return;
+
+      toggle.checked = state?.enabled === true;
+
+      const canEnable =
+        state?.globalEnabled === true &&
+        state?.countingEnabled === true;
+
+      // A previously enabled setting may always
+      // be switched off, even when globally disabled.
+
+      toggle.disabled =
+        busy || !state ||
+        (!canEnable && !state.enabled);
+
+      if (busy) {
+
+        status.textContent =
+          'Einstellung wird verarbeitet …';
+
+        return;
+      }
+
+      if (!state) return;
+
+      if (!state.countingEnabled) {
+
+        status.textContent =
+          'Die Besucherzählung ist deaktiviert.';
+
+      } else if (!state.globalEnabled) {
+
+        status.textContent =
+          'Die öffentliche Anzeige ist in den ' +
+          'globalen Einstellungen deaktiviert.';
+
+      } else if (state.effective) {
+
+        status.textContent =
+          'Öffentliche Sichtbarkeit aktiviert.';
+
+      } else {
+
+        status.textContent =
+          'Die Besucherzahl bleibt privat.';
+      }
+    }
+
+    async function visibilityRequest(method, enabled) {
+
+      const token =
+        window.OC?.requestToken ||
+        document.querySelector('head')
+          ?.getAttribute('data-requesttoken') ||
+        '';
+
+      if (!token) {
+        throw new Error('Request token missing');
+      }
+
+      const options = {
+        method,
+        credentials: 'same-origin',
+        cache: 'no-store',
+        redirect: 'error',
+        signal: controller.signal,
+        headers: {
+          'Accept': 'application/json',
+          'requesttoken': token
+        }
+      };
+
+      if (method === 'POST') {
+
+        options.headers['Content-Type'] =
+          'application/x-www-form-urlencoded';
+
+        options.body = new URLSearchParams({
+          enabled: enabled ? '1' : '0'
+        }).toString();
+      }
+
+      const response = await fetch(endpoint, options);
+
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+
+      const data = await response.json();
+
+      if (
+        data?.success !== true ||
+        typeof data.enabled !== 'boolean' ||
+        typeof data.globalEnabled !== 'boolean' ||
+        typeof data.countingEnabled !== 'boolean' ||
+        typeof data.effective !== 'boolean' ||
+        data.effective !== (
+          data.enabled &&
+          data.globalEnabled &&
+          data.countingEnabled
+        )
+      ) {
+        throw new Error('Invalid visibility response');
+      }
+
+      return data;
+    }
+
+    async function refreshVisibility() {
+
+      if (!isActive() || busy) return;
+
+      busy = true;
+      state = null;
+
+      retry.hidden = true;
+      updateControl();
+
+      let failed = false;
+
+      try {
+
+        state = await visibilityRequest('GET');
+
+      } catch (error) {
+
+        failed = true;
+
+      } finally {
+
+        busy = false;
+
+        if (isActive()) {
+
+          updateControl();
+
+          if (failed) {
+
+            status.textContent =
+              'Sichtbarkeit konnte nicht geprüft werden.';
+
+            retry.hidden = false;
+          }
+        }
+      }
+    }
+
+    toggle.addEventListener('change', async () => {
+
+      if (!isActive() || busy || !state) return;
+
+      const desired = toggle.checked;
+
+      busy = true;
+      retry.hidden = true;
+
+      updateControl();
+
+      let failed = false;
+
+      try {
+
+        const result = await visibilityRequest(
+          'POST',
+          desired
+        );
+
+        state = result;
+
+        if (result.enabled !== desired) {
+
+          throw new Error(
+            'Unexpected visibility state'
+          );
+        }
+
+      } catch (error) {
+
+        failed = true;
+
+        // A failed network response does not prove
+        // that the server rejected the write.
+        // Re-read the authoritative server state.
+
+        state = null;
+
+        if (isActive()) {
+
+          try {
+
+            state = await visibilityRequest('GET');
+
+          } catch (readError) {
+
+            state = null;
+          }
+        }
+
+      } finally {
+
+        busy = false;
+
+        if (isActive()) {
+
+          updateControl();
+
+          if (failed) {
+
+            status.textContent = state
+              ? 'Speicherung nicht bestätigt. ' +
+                'Aktueller Serverstatus wurde geladen.'
+              : 'Speicherung nicht bestätigt. ' +
+                'Bitte Sichtbarkeit erneut prüfen.';
+
+            retry.hidden = false;
+          }
+        }
+      }
+    });
+
+    retry.addEventListener('click', () => {
+
+      void refreshVisibility();
+    });
+
+    dialog.addEventListener('close', () => {
+
+      closed = true;
+      controller.abort();
+
+    }, {once: true});
+
+    void refreshVisibility();
+  }
+
+  /* END PPI VISITOR VISIBILITY UI V1 */
+
   /* PPI VISITOR DETAILS UI V1 */
 
   function openVisitorDetails(resource, type, onTotal) {
@@ -2535,6 +2880,9 @@
       );
 
       dialog.showModal();
+
+    // Independent owner-only visibility settings.
+    mountVisitorVisibility(dialog, resource, type);
 
     } catch {
       dialog.remove();

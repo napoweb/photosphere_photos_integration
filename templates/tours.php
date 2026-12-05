@@ -3098,6 +3098,183 @@ button.ppi-overview-visitor-count {
 
 /* END PPI OVERVIEW COMPACT META STYLE V1 */
 
+/* PPI VISITOR VISIBILITY STYLE V1 */
+
+#ppi-tours-app .ppi-visitor-visibility {
+    box-sizing: border-box;
+    margin-top: 16px;
+    padding-top: 14px;
+    border-top: 1px solid var(--color-border);
+    min-width: 0;
+}
+
+#ppi-tours-app .ppi-visitor-visibility h3 {
+    margin: 0 0 10px;
+    padding: 0;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.4;
+}
+
+#ppi-tours-app .ppi-visitor-visibility-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    width: 100%;
+    margin: 0;
+    cursor: pointer;
+}
+
+#ppi-tours-app .ppi-visitor-visibility-label {
+    display: flex;
+    flex: 1 1 auto;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+#ppi-tours-app .ppi-visitor-visibility-label strong {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.4;
+}
+
+#ppi-tours-app .ppi-visitor-visibility-label small {
+    color: var(--color-text-maxcontrast);
+    font-size: 12px;
+    line-height: 1.4;
+}
+
+#ppi-tours-app input.ppi-visitor-visibility-switch {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+
+    display: inline-block !important;
+    position: relative;
+
+    box-sizing: border-box !important;
+
+    flex: 0 0 44px !important;
+    width: 44px !important;
+    min-width: 44px !important;
+    height: 26px !important;
+    min-height: 26px !important;
+
+    margin: 0 !important;
+    padding: 0 !important;
+
+    border: 0 !important;
+    border-radius: 999px !important;
+
+    background: var(
+        --color-text-maxcontrast, #808080
+    ) !important;
+
+    background-image: none !important;
+
+    cursor: pointer;
+    transition: background-color .18s ease;
+}
+
+#ppi-tours-app
+input.ppi-visitor-visibility-switch::before {
+
+    content: "";
+    position: absolute;
+
+    display: block;
+
+    top: 3px;
+    left: 3px;
+
+    width: 20px;
+    height: 20px;
+
+    border: 0;
+    border-radius: 50%;
+
+    background: #fff;
+
+    box-shadow: 0 1px 3px rgba(0,0,0,.2);
+
+    transition: transform .18s ease;
+}
+
+#ppi-tours-app
+input.ppi-visitor-visibility-switch::after {
+    content: none !important;
+}
+
+#ppi-tours-app
+input.ppi-visitor-visibility-switch:checked {
+
+    background: var(
+        --color-primary-element, #0082c9
+    ) !important;
+}
+
+#ppi-tours-app
+input.ppi-visitor-visibility-switch:checked::before {
+    transform: translateX(18px);
+}
+
+#ppi-tours-app
+input.ppi-visitor-visibility-switch:focus-visible {
+    outline: 2px solid var(--color-main-text);
+    outline-offset: 3px;
+}
+
+#ppi-tours-app
+input.ppi-visitor-visibility-switch:disabled {
+    opacity: .5;
+    cursor: not-allowed;
+}
+
+#ppi-tours-app .ppi-visitor-visibility-status {
+    margin: 9px 0 0;
+    min-height: 18px;
+    color: var(--color-text-maxcontrast);
+    font-size: 12px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+}
+
+#ppi-tours-app .ppi-visitor-visibility-retry {
+    margin-top: 6px;
+}
+
+#ppi-tours-app
+.ppi-visitor-visibility-retry[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 520px) {
+
+    #ppi-tours-app .ppi-visitor-visibility {
+        margin-top: 12px;
+        padding-top: 10px;
+    }
+
+    #ppi-tours-app .ppi-visitor-visibility-row {
+        gap: 10px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #ppi-tours-app input.ppi-visitor-visibility-switch,
+
+    #ppi-tours-app
+    input.ppi-visitor-visibility-switch::before {
+        transition: none;
+    }
+}
+
+/* END PPI VISITOR VISIBILITY STYLE V1 */
+
+
+
 
 
 
