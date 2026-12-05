@@ -67,6 +67,7 @@ final class OwnerSynchronization {
     public function __construct(
         private ILockingProvider $lockingProvider,
         private LoggerInterface $logger,
+        private DatabaseAdvisoryLocks $databaseFallback,
     ) {
     }
 
@@ -157,9 +158,16 @@ final class OwnerSynchronization {
      * Fail closed when reliable locking cannot be
      * established.
      *
-     * A portable alternative provider is intentionally
-     * deferred until the locking fallback phase.
+     * The known no-op provider uses the separately validated
+     * MySQL/MariaDB advisory lock backend. Other failures
+     * never trigger a backend switch.
      */
+    private function usesDatabaseFallback(): bool {
+        // Select the backend once from the actual configured provider.
+        // Never switch backends because an acquisition is busy or fails.
+        return get_class($this->lockingProvider) === 'OC\\Lock\\NoopLockingProvider';
+    }
+
     private function assertUsable(): void {
 
         if ($this->poisoned) {
@@ -167,6 +175,16 @@ final class OwnerSynchronization {
             throw new RuntimeException(
                 'Synchronization state is unsafe.'
             );
+        }
+
+        if ($this->usesDatabaseFallback()) {
+            try {
+                $this->databaseFallback->assertAllHeld();
+            } catch (Throwable $e) {
+                $this->poisoned = true;
+                throw $e;
+            }
+            return;
         }
 
         $providerClass = get_class(
@@ -209,6 +227,7 @@ final class OwnerSynchronization {
                 'Required owner lock is not held.'
             );
         }
+        $this->assertUsable();
     }
 
     public function isResourceLockHeld(
@@ -240,6 +259,18 @@ final class OwnerSynchronization {
     ): void {
 
         $this->assertUsable();
+
+        if ($this->usesDatabaseFallback()) {
+            try {
+                $this->databaseFallback->acquire($key);
+            } catch (\OCP\Lock\LockedException $e) {
+                throw $e;
+            } catch (Throwable $e) {
+                $this->poisoned = true;
+                throw $e;
+            }
+            return;
+        }
 
         $lockType =
             ILockingProvider::LOCK_EXCLUSIVE;
@@ -291,10 +322,14 @@ final class OwnerSynchronization {
 
         try {
 
-            $this->lockingProvider->releaseLock(
-                $key,
-                ILockingProvider::LOCK_EXCLUSIVE
-            );
+            if ($this->usesDatabaseFallback()) {
+                $this->databaseFallback->release($key);
+            } else {
+                $this->lockingProvider->releaseLock(
+                    $key,
+                    ILockingProvider::LOCK_EXCLUSIVE
+                );
+            }
 
         } catch (Throwable $releaseError) {
 
