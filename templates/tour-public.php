@@ -3462,4 +3462,97 @@
 
 /* END PPI TOWN SIGN FIXED GEOMETRY V6.3 */
 
+
+
+/* PPI PUBLIC VISITOR BADGE STYLE V1 */
+
+#ppi-public-tour .ppi-public-tourname {
+    position: relative;
+}
+
+#ppi-public-tour .ppi-public-tourname
+.ppi-public-visitor-badge {
+
+    position: absolute;
+
+    top: calc(100% + 6px);
+    left: 0;
+
+    display: inline-flex;
+
+    align-items: center;
+    justify-content: flex-start;
+
+    gap: 6px;
+
+    padding: 5px 10px;
+
+    border: 1px solid rgba(255,255,255,.18);
+    border-radius: 9px;
+
+    background: rgba(7,20,31,.47);
+    backdrop-filter: blur(9px);
+
+    color: #fff;
+
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 500;
+    line-height: 1.4;
+
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+
+    pointer-events: none;
+    user-select: none;
+}
+
+#ppi-public-tour .ppi-public-visitor-badge svg {
+
+    display: block;
+
+    width: 16px;
+    height: 16px;
+
+    flex: 0 0 16px;
+}
+
+#ppi-public-tour
+.ppi-public-visitor-badge span {
+
+    overflow: visible;
+    white-space: nowrap;
+}
+
+#ppi-public-tour
+.ppi-public-visitor-badge[hidden] {
+
+    display: none !important;
+}
+
+@media (max-width: 650px) {
+
+    #ppi-public-tour .ppi-public-tourname
+    .ppi-public-visitor-badge {
+
+        top: calc(100% + 4px);
+
+        padding: 4px 8px;
+        font-size: 11px;
+        gap: 5px;
+    }
+
+    #ppi-public-tour .ppi-public-visitor-badge svg {
+
+        width: 14px;
+        height: 14px;
+        flex-basis: 14px;
+    }
+}
+
+/* END PPI PUBLIC VISITOR BADGE STYLE V1 */
+
+
 </style>

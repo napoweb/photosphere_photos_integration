@@ -81,7 +81,7 @@
       }
 
       try {
-        await fetch(url.href, {
+        const response = await fetch(url.href, {
           method: 'POST',
           credentials: 'same-origin',
           cache: 'no-store',
@@ -93,6 +93,22 @@
           },
           keepalive: true
         });
+
+        if (response.ok) {
+          const result = await response.json();
+
+          if (result?.success === true) {
+
+            /* PPI VISITOR COMPLETION EVENT V1 */
+
+            root.dispatchEvent(new CustomEvent(
+              'ppi:visitor-record-complete'
+            ));
+
+            /* END PPI VISITOR COMPLETION EVENT V1 */
+          }
+        }
+
       } catch {
         // Optional statistics must never interrupt playback.
         // No automatic retry to avoid uncertain duplicate counts.
