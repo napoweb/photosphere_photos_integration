@@ -3909,10 +3909,22 @@
 
   const ppiTownSignFixedStem=60;
 
+  /* PPI TOWN SIGN FIXED GEOMETRY V6.3 */
+
+  function ppiFixedTownSignRect(point,width,height){
+
+    return {
+      x:point.x-width/2,
+      y:point.y-ppiTownSignFixedStem-height,
+      w:width,
+      h:height
+    };
+  }
+
   function ppiFixedTownSignPath(point,rect){
 
     return `M ${point.x} ${point.y}
-            L ${point.x} ${rect.y+rect.h}`;
+            L ${point.x} ${point.y-ppiTownSignFixedStem}`;
   }
 
   function ppiTownSignPath(point,rect,joint=null){
@@ -4904,6 +4916,13 @@
         state.style==='town-sign'
       );
 
+      if(state.style==='town-sign'){
+
+        layout.label=ppiFixedTownSignRect(
+          point,lw,lh
+        );
+      }
+
       visible.push({
         state,point,layout
       });
@@ -5006,6 +5025,14 @@
       if(state.style==='town-sign'){
 
         n.joint.setAttribute('hidden','');
+
+        n.svg.setAttribute(
+          'preserveAspectRatio','none'
+        );
+
+        n.labelLine.setAttribute(
+          'vector-effect','non-scaling-stroke'
+        );
 
         n.labelLine.setAttribute(
           'd',

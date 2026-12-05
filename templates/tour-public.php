@@ -3426,4 +3426,39 @@
 
 /* END PPI INFO BOARD PIVOT V6.2 */
 
+
+/* PPI TOWN SIGN FIXED GEOMETRY V6.3 */
+
+#ppi-public-tour
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-highlight-style="town-sign"]
+.ppi-anchor-lines {
+    position:absolute;
+    inset:0;
+    width:100%;
+    height:100%;
+    transform:none!important;
+    transition:none!important;
+    animation:none!important;
+}
+
+#ppi-public-tour
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-highlight-style="town-sign"]
+.ppi-anchor-label-line {
+    vector-effect:non-scaling-stroke;
+    transform:none!important;
+    transition:none!important;
+    animation:none!important;
+}
+
+#ppi-public-tour
+:is(#ppi-anchored-highlight,.ppi-anchored-highlight)[data-highlight-style="town-sign"]
+.ppi-anchor-label {
+    scale:none!important;
+    rotate:none!important;
+    transition:none!important;
+    animation:none!important;
+}
+
+/* END PPI TOWN SIGN FIXED GEOMETRY V6.3 */
+
 </style>
