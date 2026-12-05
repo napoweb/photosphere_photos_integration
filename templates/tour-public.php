@@ -1,4 +1,5 @@
-<main id="ppi-public-tour" data-manifest-url="<?php p($_['manifestUrl'] ?? ''); ?>"
+<main id="ppi-public-tour"
+      data-visitor-url="<?php p($_['visitorUrl'] ?? ''); ?>" data-manifest-url="<?php p($_['manifestUrl'] ?? ''); ?>"
       data-image-url="<?php p($_['imageUrl'] ?? ''); ?>" data-optimized-image-url="<?php p($_['optimizedImageUrl'] ?? ''); ?>" data-watermark-url="<?php p($_['watermarkUrl'] ?? ''); ?>"
       data-watermark-options="<?php p($_['watermarkOptions'] ?? '{}'); ?>" data-thumb-url="<?php p($_['thumbUrl'] ?? ''); ?>" data-invalid="<?php p(!empty($_['invalid']) ? '1' : '0'); ?>">
   <?php if (!empty($_['invalid'])): ?>

@@ -5422,7 +5422,13 @@
           if(token!==loaderToken)return;
           if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;runStartZoom();scheduleAutoRotation();
             cinemaToggle.hidden=false;
-            scheduleCinemaMode();}
+            scheduleCinemaMode();
+
+            // PPI VISITOR COUNT VIEWER V1
+            if (window.PPIVisitorStatistics) {
+              window.PPIVisitorStatistics.record(root);
+            }
+          }
           else if(/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)){
             cancelStartZoom(false);
             preloadDebug('Panorama-Fehler',String(id));veil?.remove();

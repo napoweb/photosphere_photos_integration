@@ -976,8 +976,13 @@ final class TourController extends Controller {
         foreach ($page['tourIds'] ?? [] as $tourId) {
             if (isset($availableTours[$tourId])) { $ordered[] = $availableTours[$tourId]; }
         }
+        Util::addScript(self::APP_ID, 'visitor-statistics');
+
         $response = new TemplateResponse(self::APP_ID, 'startpage-public', [
             'page' => $page, 'tours' => $ordered,
+            'visitorUrl' => $this->visitorViewUrl(
+                $found['owner'], 'startpage', $token
+            ),
             'backgroundUrl' => (int)($page['backgroundFileId'] ?? 0) > 0
                 ? $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicStartPageBackground', ['token' => $token]) : '',
         ], 'guest');
@@ -2012,9 +2017,13 @@ final class TourController extends Controller {
         }
         $this->queuePanoramas($found['owner'], $tour['images'] ?? []);
         Util::addScript(self::APP_ID, 'tour-sphere');
+        Util::addScript(self::APP_ID, 'visitor-statistics');
         Util::addScript(self::APP_ID, 'tour-public');
         $response = new TemplateResponse(self::APP_ID, 'tour-public', ['invalid' => false, 'token' => $token,
             'manifestUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicManifest', ['token' => $token]),
+            'visitorUrl' => $this->visitorViewUrl(
+                $found['owner'], 'tour', $token
+            ),
             'thumbUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicThumbnail', ['token' => $token, 'fileId' => 0]),
             'imageUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicImage', ['token' => $token, 'fileId' => 0]),
             'optimizedImageUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicOptimizedImage', ['token' => $token, 'fileId' => 0, 'profile' => 'desktop']),
@@ -2610,6 +2619,54 @@ final class TourController extends Controller {
      * Public view counting never grants access to a resource.
      * The owner and resource identifier are resolved server-side.
      */
+
+    // PPI VISITOR VIEWER CONFIG V1
+
+    private function visitorViewUrl(
+        string $owner,
+        string $type,
+        string $token
+    ): string {
+
+        try {
+
+            $options = $this->globalOptions($owner);
+
+            $enabled = match ($type) {
+                'tour' => $options['visitorTours'],
+                'startpage' => $options['visitorStartPages'],
+                default => false,
+            };
+
+            if (!$enabled ||
+                (!$options['visitorOwn'] &&
+                 $this->userId() === $owner)) {
+                return '';
+            }
+
+            $route = match ($type) {
+                'tour' => '.tour.publicTourVisit',
+                'startpage' => '.tour.publicStartPageVisit',
+                default => '',
+            };
+
+            if ($route === '') {
+                return '';
+            }
+
+            return $this->urlGenerator->linkToRoute(
+                self::APP_ID . $route,
+                ['token' => $token]
+            );
+
+        } catch (\Throwable $e) {
+
+            return '';
+        }
+    }
+
+    // END PPI VISITOR VIEWER CONFIG V1
+
     private function visitorResponse(
         bool $counted,
         int $status = 200

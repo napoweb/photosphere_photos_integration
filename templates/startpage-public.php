@@ -18,7 +18,8 @@ $headingShadow = 'rgba(0,0,0,.40)';
 $descriptionShadow = 'rgba(0,0,0,.20)';
 $dividerColor = $light($headerBg) ? 'rgba(0,0,0,.30)' : 'rgba(255,255,255,.60)';
 ?>
-<main id="ppi-public-startpage" data-layout="<?php p($layout); ?>" data-effect="<?php p($effect); ?>" data-cols="<?php p($columns); ?>" data-mobile-cols="<?php p($mobileColumns); ?>"
+<main id="ppi-public-startpage"
+ data-visitor-url="<?php p(!$invalid && !$locked ? ($_['visitorUrl'] ?? '') : ''); ?>" data-layout="<?php p($layout); ?>" data-effect="<?php p($effect); ?>" data-cols="<?php p($columns); ?>" data-mobile-cols="<?php p($mobileColumns); ?>"
  style="--page-bg:<?php p($bg); ?>;--header-bg:<?php p($headerBg); ?>;--title-color:<?php p($heading); ?>;--desc-color:<?php p($description); ?>;--title-shadow:<?php p($headingShadow); ?>;--title-stroke:<?php p($headingStroke); ?>;--desc-shadow:<?php p($descriptionShadow); ?>;--split-divider:<?php p($dividerColor); ?>;<?php if (!empty($_['backgroundUrl'])): ?>--bg-image:url('<?php p($_['backgroundUrl']); ?>');<?php endif; ?>">
 <?php if ($invalid): ?>
  <?php $ppiShareKind = 'startpage'; include __DIR__ . '/public-share-unavailable.php'; ?>
