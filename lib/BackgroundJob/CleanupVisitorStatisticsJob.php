@@ -12,12 +12,15 @@ use OCP\Lock\ILockingProvider;
 use OCP\Lock\LockedException;
 use Psr\Log\LoggerInterface;
 use OCA\PhotospherePhotosIntegration\Service\VisitorStatistics;
+use OCA\PhotospherePhotosIntegration\Service\FreshUserConfiguration;
 
 /**
  * Apply each owner's configured statistics retention.
  *
- * Only anonymous daily aggregates are pruned.
- * Lifetime counters are never removed by this job.
+ * Retention pruning only removes daily aggregates.
+ * Lifetime counters are preserved during retention pruning.
+ * Confirmed orphan resources may have both totals and
+ * daily aggregates removed.
  */
 final class CleanupVisitorStatisticsJob extends TimedJob {
 
@@ -32,7 +35,8 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
         private IConfig $config,
         private LoggerInterface $logger,
         private IUserManager $userManager,
-        private ILockingProvider $lockingProvider
+        private ILockingProvider $lockingProvider,
+        private FreshUserConfiguration $freshConfiguration
     ) {
 
         parent::__construct($time);
@@ -59,78 +63,58 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
         string $id
     ): bool {
 
+        // PPI FRESH ORPHAN CONFIGURATION V1
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            str_contains($owner, "\0") ||
+            !in_array(
+                $type,
+                ['tour', 'startpage'],
+                true
+            ) ||
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
+        ) {
+
+            return false;
+        }
+
         $user = $this->userManager->get($owner);
 
         if ($user === null) {
 
-            // User backends can be temporarily unavailable.
-            // Account deletion requires independent
-            // verification and must not be inferred here.
+            // User backends may be unavailable.
+            // Never infer account deletion here.
 
             return false;
         }
 
-        $configKey = match ($type) {
+        $records =
+            $this->freshConfiguration->getResourceRecords(
+                $owner,
+                $type
+            );
 
-            'tour' => 'tour_drafts',
-
-            'startpage' => 'tour_start_pages',
-
-            default => null,
-        };
-
-        if ($configKey === null) {
-            return false;
-        }
-
-        $raw = $this->config->getUserValue(
-            $owner,
-            self::APP_ID,
-            $configKey,
-            '__ppi_missing_configuration__'
-        );
-
-        if ($raw === '__ppi_missing_configuration__') {
+        if ($records === null) {
 
             // Missing configuration is ambiguous.
-            // Do not delete statistics on this basis.
+            // Only a valid, explicit list can confirm
+            // that a resource is absent.
 
-            return false;
-        }
-
-        $records = json_decode(
-            $raw,
-            true,
-            512,
-            JSON_THROW_ON_ERROR
-        );
-
-        if (
-            !is_array($records) ||
-            !array_is_list($records)
-        ) {
             return false;
         }
 
         foreach ($records as $record) {
 
-            if (
-                !is_array($record) ||
-                !isset($record['id']) ||
-                !is_string($record['id']) ||
-                $record['id'] === ''
-            ) {
-
-                // Invalid resource records make the
-                // entire list unsuitable for deletion.
-
-                return false;
-            }
-
             if ($record['id'] === $id) {
+
                 return false;
             }
         }
+
+        // All records were validated by the shared
+        // service before absence can be confirmed.
 
         return true;
     }
@@ -231,14 +215,11 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
             // Must match visitorVisibilityKey()
             // in TourController.
 
-            $visibilityKey = 'ppi_vpub_' . substr(
-                hash(
-                    'sha256',
-                    $type . "\0" . $id
-                ),
-                0,
-                48
-            );
+            $visibilityKey =
+                $this->freshConfiguration->visibilityKey(
+                    $type,
+                    $id
+                );
 
             $this->config->deleteUserValue(
                 $owner,
@@ -318,6 +299,54 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
 
     // END PPI VISITOR ORPHAN CLEANUP V1
 
+    /**
+     * Return the currently configured retention policy.
+     *
+     * Null means no automatic daily-row deletion.
+     * Missing configuration uses the existing default.
+     * Invalid stored data must not authorize deletion.
+     */
+    private function currentRetentionDays(
+        string $owner
+    ): ?int {
+
+        // PPI FRESH RETENTION CONFIGURATION V1
+
+        $options =
+            $this->freshConfiguration->getGlobalOptions(
+                $owner
+            );
+
+        if (
+            $options === null ||
+            !array_key_exists(
+                'visitorRetention',
+                $options
+            )
+        ) {
+
+            return 365;
+        }
+
+        $retention = $options['visitorRetention'];
+
+        if (
+            !in_array(
+                $retention,
+                ['30', '90', '180', '365'],
+                true
+            )
+        ) {
+
+            // Includes "all", explicit null and
+            // every unsupported value.
+
+            return null;
+        }
+
+        return (int)$retention;
+    }
+
     protected function run($argument): void {
 
         try {
@@ -352,49 +381,20 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
 
                     try {
 
-                        $raw = $this->config->getUserValue(
-                            $owner,
-                            self::APP_ID,
-                            'global_ui_options',
-                            '{}'
-                        );
-
-                        $options = json_decode(
-                            $raw,
-                            true,
-                            512,
-                            JSON_THROW_ON_ERROR
-                        );
-
-                        // Invalid settings must not
-                        // cause unintended deletion.
-
-                        if (!is_array($options)) {
-                            continue;
-                        }
-
                         $retention =
-                            $options['visitorRetention']
-                            ?? '365';
+                            $this->currentRetentionDays(
+                                $owner
+                            );
 
-                        if ($retention === 'all') {
-                            continue;
-                        }
+                        if ($retention === null) {
 
-                        if (
-                            !in_array(
-                                $retention,
-                                ['30', '90', '180', '365'],
-                                true
-                            )
-                        ) {
                             continue;
                         }
 
                         $this->statistics
                             ->pruneDailyStatistics(
                                 $owner,
-                                (int)$retention
+                                $retention
                             );
 
                     } catch (\Throwable $e) {
