@@ -2641,12 +2641,12 @@ button[aria-pressed="true"] {
     fill: var(--color-main-text);
 }
 
-#ppi-tours-app .ppi-visitor-details-dialog[open] {
+#ppi-tours-app .ppi-visitor-details-dialog[open].ppi-visitor-dialog-opening {
     animation: ppiVisitorDialogEnter
         .22s cubic-bezier(.2,.7,.25,1) both;
 }
 
-#ppi-tours-app .ppi-visitor-details-dialog[open]::backdrop {
+#ppi-tours-app .ppi-visitor-details-dialog[open].ppi-visitor-dialog-opening::backdrop {
     animation: ppiVisitorBackdropEnter
         .22s ease-out both;
 }
@@ -2723,6 +2723,107 @@ button[aria-pressed="true"] {
 }
 
 /* END PPI VISITOR DETAILS POLISH STYLE V1 */
+
+/* PPI VISITOR STABLE SWITCH STYLE V1 */
+
+#ppi-tours-app .ppi-visitor-details-dialog {
+    scrollbar-gutter: stable;
+}
+
+#ppi-tours-app .ppi-visitor-details-chart {
+    min-height: 285px;
+}
+
+#ppi-tours-app .ppi-visitor-details-chart > svg {
+    display: block;
+    box-sizing: border-box;
+    width: 100%;
+    height: 260px;
+    min-width: 380px;
+}
+
+#ppi-tours-app .ppi-visitor-details-status {
+    display: block !important;
+    box-sizing: border-box;
+    min-height: 34px;
+    margin: 0 0 4px;
+    padding: 3px 0;
+    line-height: 14px;
+}
+
+#ppi-tours-app .ppi-visitor-details-status:empty {
+    visibility: hidden;
+}
+
+#ppi-tours-app .ppi-visitor-details-metric {
+    min-height: 78px;
+    box-sizing: border-box;
+}
+
+#ppi-tours-app .ppi-visitor-details-metric strong {
+    min-height: 1.3em;
+}
+
+#ppi-tours-app .ppi-visitor-details-chart {
+    opacity: 1;
+    transition: opacity .16s ease;
+}
+
+#ppi-tours-app .ppi-visitor-details-loading
+.ppi-visitor-details-chart {
+    opacity: .78;
+}
+
+#ppi-tours-app .ppi-visitor-details-loading
+.ppi-visitor-details-periods button {
+    cursor: progress;
+}
+
+#ppi-tours-app .ppi-visitor-details-dialog:not(
+    .ppi-visitor-dialog-opening
+) {
+    animation: none;
+    opacity: 1;
+    transform: none;
+}
+
+#ppi-tours-app .ppi-visitor-details-dialog:not(
+    .ppi-visitor-dialog-opening
+)::backdrop {
+    animation: none;
+    opacity: 1;
+}
+
+@media (max-width: 520px) {
+
+    #ppi-tours-app .ppi-visitor-details-chart {
+        min-height: 225px;
+    }
+
+    #ppi-tours-app .ppi-visitor-details-chart > svg {
+        height: 200px;
+    }
+
+    #ppi-tours-app .ppi-visitor-details-metric {
+        min-height: 68px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+
+    #ppi-tours-app .ppi-visitor-details-chart {
+        transition: none;
+    }
+
+    #ppi-tours-app .ppi-visitor-details-dialog[open],
+    #ppi-tours-app .ppi-visitor-details-dialog[open]::backdrop {
+        animation: none !important;
+    }
+}
+
+/* END PPI VISITOR STABLE SWITCH STYLE V1 */
+
+
 
 
 

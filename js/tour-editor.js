@@ -1952,6 +1952,42 @@
     let sequence = 0;
     let selectedDays = 7;
 
+    // PPI VISITOR STABLE SWITCH V1
+
+    let displayedDays = null;
+    let hasLoadedStatistics = false;
+
+    function selectDisplayedPeriod(days) {
+
+      for (const button of periods.children) {
+
+        button.setAttribute(
+          'aria-pressed',
+          String(Number(button.dataset.days) === days)
+        );
+      }
+    }
+
+    function showLoadingState(loading) {
+
+      dialog.classList.toggle(
+        'ppi-visitor-details-loading',
+        loading
+      );
+
+      chart.setAttribute(
+        'aria-busy',
+        String(loading)
+      );
+
+      refreshButton.disabled = loading;
+
+      refreshButton.classList.toggle(
+        'ppi-visitor-refresh-loading',
+        loading
+      );
+    }
+
     const periodLabels = {
       1: 'Heute (UTC)',
       7: 'Letzte 7 Tage',
@@ -2037,9 +2073,10 @@
       return [...months.values()];
     }
 
-    function draw(points) {
+    function buildChart(points) {
 
-      chart.replaceChildren();
+      const fragment =
+        document.createDocumentFragment();
 
       const maximum = Math.max(
         1, ...points.map(point => point.value)
@@ -2181,7 +2218,7 @@
         }
       });
 
-      chart.append(svg);
+      fragment.append(svg);
 
       const details = element('details');
       details.className = 'ppi-visitor-data-table';
@@ -2218,21 +2255,22 @@
 
       table.append(body);
       details.append(table);
-      chart.append(details);
+
+      // Preserve the expanded detail-table state.
+      details.open = Boolean(
+        chart.querySelector('details[open]')
+      );
+
+      fragment.append(details);
+
+      return fragment;
     }
 
     async function load(days) {
 
       selectedDays = days;
 
-      rangeCaption.textContent =
-        periodLabels[days] || 'Zeitraum';
-
-      refreshButton.disabled = true;
-
-      refreshButton.classList.add(
-        'ppi-visitor-refresh-loading'
-      );
+      showLoadingState(true);
 
       const current = ++sequence;
 
@@ -2241,21 +2279,14 @@
       const controller = new AbortController();
       activeRequest = controller;
 
-      for (const button of periods.children) {
-
-        const selected =
-          Number(button.dataset.days) === days;
-
-        button.setAttribute(
-          'aria-pressed', String(selected)
-        );
+      if (!hasLoadedStatistics) {
+        selectDisplayedPeriod(days);
       }
 
       status.textContent = 'Statistik wird geladen …';
-      chart.replaceChildren();
-      total.textContent = '–';
-      today.textContent = '–';
-      range.textContent = '–';
+
+      // Preserve the currently displayed chart and metrics.
+      // Replace them only after a successful response.
 
       try {
 
@@ -2325,20 +2356,46 @@
           throw new Error('Ungueltige Besucherzahlen');
         }
 
-        total.textContent = format.format(data.total);
-        today.textContent = format.format(data.today);
-
-        if (typeof onTotal === 'function') {
-          onTotal(data.total);
-        }
-
         const sum = points.reduce(
           (result, point) => result + point.value, 0
         );
 
+        if (
+          !Number.isSafeInteger(sum) ||
+          sum < 0 ||
+          points.some(point =>
+            !Number.isSafeInteger(point.value) ||
+            point.value < 0
+          )
+        ) {
+          throw new Error('Ungueltige Statistikwerte');
+        }
+
+        const nextChart = buildChart(points);
+
+        if (current !== sequence || !dialog.open) {
+          return;
+        }
+
+        // Commit the new chart and all labels together.
+        chart.replaceChildren(nextChart);
+
+        total.textContent = format.format(data.total);
+        today.textContent = format.format(data.today);
         range.textContent = format.format(sum);
 
-        draw(points);
+        rangeCaption.textContent =
+          periodLabels[days] || 'Zeitraum';
+
+        displayedDays = days;
+        selectedDays = days;
+        hasLoadedStatistics = true;
+
+        selectDisplayedPeriod(days);
+
+        if (typeof onTotal === 'function') {
+          onTotal(data.total);
+        }
 
         status.textContent = sum === 0
           ? 'Keine erfassten Aufrufe in diesem Zeitraum.'
@@ -2351,19 +2408,28 @@
           current === sequence &&
           dialog.open
         ) {
-          status.textContent =
-            'Die Statistik konnte nicht geladen werden.';
+          if (hasLoadedStatistics) {
+
+            selectedDays = displayedDays;
+
+            selectDisplayedPeriod(displayedDays);
+
+            status.textContent =
+              'Aktualisierung fehlgeschlagen. ' +
+              'Die bisherigen Daten bleiben sichtbar.';
+
+          } else {
+
+            status.textContent =
+              'Die Statistik konnte nicht geladen werden.';
+          }
         }
 
       } finally {
 
         if (current === sequence && dialog.open) {
 
-          refreshButton.disabled = false;
-
-          refreshButton.classList.remove(
-            'ppi-visitor-refresh-loading'
-          );
+          showLoadingState(false);
         }
       }
     }
@@ -2411,7 +2477,29 @@
     root.append(dialog);
 
     try {
+
+      dialog.classList.add(
+        'ppi-visitor-dialog-opening'
+      );
+
+      dialog.addEventListener(
+        'animationend',
+        event => {
+
+          if (
+            event.target === dialog &&
+            event.animationName ===
+              'ppiVisitorDialogEnter'
+          ) {
+            dialog.classList.remove(
+              'ppi-visitor-dialog-opening'
+            );
+          }
+        }
+      );
+
       dialog.showModal();
+
     } catch {
       dialog.remove();
       return;
