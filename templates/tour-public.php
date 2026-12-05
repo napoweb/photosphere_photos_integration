@@ -3485,17 +3485,11 @@
 
     gap: 6px;
 
-    padding: 5px 10px;
+    padding: 6px 12px;
 
-    border: 1px solid rgba(255,255,255,.18);
-    border-radius: 9px;
 
-    background: rgba(7,20,31,.47);
-    backdrop-filter: blur(9px);
 
-    color: #fff;
 
-    box-shadow: 0 2px 6px rgba(0,0,0,.15);
 
     font-family: inherit;
     font-size: 12px;
@@ -3553,6 +3547,24 @@
 }
 
 /* END PPI PUBLIC VISITOR BADGE STYLE V1 */
+
+/* PPI PUBLIC VISITOR DESIGN UNIFIED V1 */
+
+#ppi-public-tour .ppi-public-tourname,
+#ppi-public-tour .ppi-public-tourname
+.ppi-public-visitor-badge {
+    background: rgba(7,20,31,.47);
+    border: 1px solid rgba(255,255,255,.23);
+    border-radius: 13px;
+    backdrop-filter: blur(9px);
+    color: #fff;
+    text-shadow: 0 1px 4px #0008;
+    box-shadow: 0 2px 6px rgba(0,0,0,.15);
+}
+
+/* END PPI PUBLIC VISITOR DESIGN UNIFIED V1 */
+
+
 
 
 </style>
