@@ -3911,11 +3911,40 @@
 
   /* PPI TOWN SIGN FIXED GEOMETRY V6.3 */
 
-  function ppiFixedTownSignRect(point,width,height){
+  /* PPI TOWN SIGN ZOOM STEM V6.4 */
+
+  const ppiTownSignZoomInStem=60;
+  const ppiTownSignZoomOutStem=20;
+
+  function ppiTownSignZoomStem(fov,limits){
+
+    const min=limits?.min;
+    const max=limits?.max;
+
+    if(![fov,min,max].every(Number.isFinite) ||
+       max<=min){
+
+      return ppiTownSignZoomInStem;
+    }
+
+    const t=Math.max(
+      0,Math.min(1,(fov-min)/(max-min))
+    );
+
+    return ppiTownSignZoomInStem+
+      (ppiTownSignZoomOutStem-
+       ppiTownSignZoomInStem)*t;
+  }
+
+  function ppiFixedTownSignRect(
+    point,width,height,fov,limits
+  ){
+
+    const stem=ppiTownSignZoomStem(fov,limits);
 
     return {
       x:point.x-width/2,
-      y:point.y-ppiTownSignFixedStem-height,
+      y:point.y-stem-height,
       w:width,
       h:height
     };
@@ -3924,8 +3953,10 @@
   function ppiFixedTownSignPath(point,rect){
 
     return `M ${point.x} ${point.y}
-            L ${point.x} ${point.y-ppiTownSignFixedStem}`;
+            L ${point.x} ${rect.y+rect.h}`;
   }
+
+  /* END PPI TOWN SIGN ZOOM STEM V6.4 */
 
   function ppiTownSignPath(point,rect,joint=null){
     const x=rect.x+rect.w/2;
@@ -4919,7 +4950,7 @@
       if(state.style==='town-sign'){
 
         layout.label=ppiFixedTownSignRect(
-          point,lw,lh
+          point,lw,lh,view.fov,limits
         );
       }
 
