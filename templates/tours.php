@@ -484,6 +484,61 @@ viewBox="0 0 24 24" aria-hidden="true">
         <label><input type="radio" name="ppi-global-social" value="off"> <span>Keine eigenen Open-Graph-Metadaten</span></label>
         <label><input type="radio" name="ppi-global-social" value="cover_protected" aria-describedby="ppi-global-social-note"> <span>Bild und Beschreibung auch bei Passwortschutz</span></label>
       </fieldset>
+      <!-- PPI VISITOR STATISTICS UI V1 -->
+      <fieldset class="ppi-global-visitor-fields">
+        <legend>Besucherstatistik</legend>
+
+        <small>
+          Einstellungen für alle deine öffentlichen Touren und Startseiten.
+        </small>
+
+        <label>
+          <input type="checkbox" id="ppi-visitor-tours">
+          <span>Aufrufe von 360°-Touren erfassen</span>
+        </label>
+
+        <label>
+          <input type="checkbox" id="ppi-visitor-startpages">
+          <span>Aufrufe von Startseiten erfassen</span>
+        </label>
+
+        <div class="ppi-visitor-options">
+          <label>
+            <input type="checkbox" id="ppi-visitor-public" disabled>
+            <span>Besucherzahlen öffentlich anzeigen</span>
+          </label>
+
+          <label>
+            <input type="checkbox" id="ppi-visitor-own" disabled>
+            <span>Eigene Aufrufe mitzählen</span>
+          </label>
+
+          <label class="ppi-visitor-retention-label" for="ppi-visitor-retention">
+            Aufbewahrung der Tagesstatistik
+          </label>
+
+          <select id="ppi-visitor-retention" disabled>
+            <option value="30">30 Tage</option>
+            <option value="90">90 Tage</option>
+            <option value="180">180 Tage</option>
+            <option value="365" selected>365 Tage</option>
+            <option value="all">Unbegrenzt</option>
+          </select>
+        </div>
+
+        <p class="ppi-visitor-privacy">
+          Die geplante Statistik speichert keine Besucher-IP-Adressen
+          und verwendet keine Tracking-Cookies oder externen Statistikdienste.
+          Der Gesamtzähler bleibt bei der Bereinigung älterer Tagesdaten erhalten.
+        </p>
+
+        <small class="ppi-visitor-development-note">
+          Entwicklungsversion: Die Einstellungen werden bereits gespeichert.
+          Die eigentliche Aufrufzählung und Anzeige folgen im nächsten Schritt.
+        </small>
+      </fieldset>
+      <!-- END PPI VISITOR STATISTICS UI V1 -->
+
       <footer class="ppi-global-settings-footer">
         <span id="ppi-global-settings-status" role="status" aria-live="polite"></span>
         <button id="ppi-global-settings-save" type="button" class="primary">Einstellungen speichern</button>
@@ -10035,4 +10090,74 @@ a svg.ppi-feedback-external {
 
 /* END PPI FEEDBACK HEADER V1 */
 
+</style>
+
+<style>
+/* PPI VISITOR STATISTICS UI V1 */
+
+#ppi-global-settings-dialog .ppi-global-visitor-fields {
+    min-width: 0;
+    display: grid;
+    gap: 10px;
+}
+
+#ppi-global-settings-dialog .ppi-global-visitor-fields label {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    cursor: pointer;
+}
+
+#ppi-global-settings-dialog .ppi-global-visitor-fields input[type=checkbox] {
+    flex-shrink: 0;
+    margin: 0;
+}
+
+#ppi-global-settings-dialog .ppi-visitor-options {
+    display: grid;
+    gap: 10px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+}
+
+#ppi-global-settings-dialog .ppi-visitor-options label:has(input:disabled),
+#ppi-global-settings-dialog .ppi-visitor-options:has(select:disabled)
+.ppi-visitor-retention-label {
+    opacity: .5;
+    cursor: default;
+}
+
+#ppi-global-settings-dialog .ppi-visitor-retention-label {
+    margin-top: 4px;
+    font-weight: 600;
+}
+
+#ppi-global-settings-dialog #ppi-visitor-retention {
+    width: 100%;
+    max-width: 320px;
+    min-height: 38px;
+    box-sizing: border-box;
+    background: var(--color-main-background);
+    color: var(--color-main-text);
+    border: 1px solid var(--color-border);
+    border-radius: 8px;
+}
+
+#ppi-global-settings-dialog .ppi-visitor-privacy {
+    margin: 4px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid var(--color-border);
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--color-text-maxcontrast);
+}
+
+#ppi-global-settings-dialog .ppi-visitor-development-note {
+    font-size: 12px;
+    line-height: 1.5;
+    color: var(--color-text-maxcontrast);
+}
+
+/* END PPI VISITOR STATISTICS UI V1 */
 </style>

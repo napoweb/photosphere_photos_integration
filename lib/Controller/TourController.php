@@ -1738,6 +1738,23 @@ final class TourController extends Controller {
         return $this->error('Tour nicht gefunden', 404);
     }
 
+    // PPI VISITOR STATISTICS OPTIONS V1
+    private function visitorStatisticsOptions(array $raw): array {
+        $retention = $raw['visitorRetention'] ?? '365';
+
+        return [
+            'visitorTours' => ($raw['visitorTours'] ?? false) === true,
+            'visitorStartPages' => ($raw['visitorStartPages'] ?? false) === true,
+            'visitorPublic' => ($raw['visitorPublic'] ?? false) === true,
+            'visitorOwn' => ($raw['visitorOwn'] ?? false) === true,
+            'visitorRetention' => in_array(
+                $retention,
+                ['30', '90', '180', '365', 'all'],
+                true
+            ) ? $retention : '365',
+        ];
+    }
+
     /** Shared settings for all tours and start pages of one owner, never system-wide. */
     private function globalOptions(string $uid): array {
         $raw = json_decode($this->config->getUserValue($uid, self::APP_ID, 'global_ui_options', '{}'), true);
@@ -1751,6 +1768,7 @@ final class TourController extends Controller {
             'socialPreview' => in_array($raw['socialPreview'] ?? null, ['cover','neutral','off','cover_protected'], true) ? $raw['socialPreview'] : 'cover',
             'tileLayout' => in_array($raw['tileLayout'] ?? null, ['adaptive','compact'], true) ? $raw['tileLayout'] : 'adaptive',
             'tileSort' => in_array($raw['tileSort'] ?? null, ['original','name_asc','name_desc','newest','oldest'], true) ? $raw['tileSort'] : 'original',
+            ...$this->visitorStatisticsOptions($raw),
         ];
     }
 
@@ -1792,7 +1810,50 @@ final class TourController extends Controller {
             !is_string($sort) || !in_array($sort, ['original','name_asc','name_desc','newest','oldest'], true)) {
             return $this->error('Ungültige globale Einstellungen');
         }
-        $options = ['socialPreview'=>$social, 'tileLayout'=>$layout, 'tileSort'=>$sort];
+        // PPI VISITOR STATISTICS SAVE V1
+        $options = $this->globalOptions($uid);
+        unset($options['appearance']);
+
+        $options['socialPreview'] = $social;
+        $options['tileLayout'] = $layout;
+        $options['tileSort'] = $sort;
+
+        foreach ([
+            'visitorTours',
+            'visitorStartPages',
+            'visitorPublic',
+            'visitorOwn',
+        ] as $key) {
+            $value = $this->request->getParam($key, null);
+
+            // Older clients may omit the new options.
+            if ($value === null) {
+                continue;
+            }
+
+            if (!is_string($value) ||
+                !in_array($value, ['0', '1'], true)) {
+                return $this->error('Ungültige Besucherstatistik-Einstellung');
+            }
+
+            $options[$key] = $value === '1';
+        }
+
+        $retention = $this->request->getParam('visitorRetention', null);
+
+        if ($retention !== null) {
+            if (!is_string($retention) ||
+                !in_array($retention, ['30', '90', '180', '365', 'all'], true)) {
+                return $this->error('Ungültige Aufbewahrungsdauer');
+            }
+
+            $options['visitorRetention'] = $retention;
+        }
+
+        if (!$options['visitorTours'] && !$options['visitorStartPages']) {
+            $options['visitorPublic'] = false;
+            $options['visitorOwn'] = false;
+        }
         $this->config->setUserValue($uid, self::APP_ID, 'global_ui_options', json_encode($options));
         return new JSONResponse(['success'=>true, 'settings'=>$this->globalOptions($uid)]);
     }

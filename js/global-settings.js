@@ -10,10 +10,67 @@
   if(!modal||!gear)return;
   // Render above every Nextcloud stacking context, preserving the underlying tab.
   document.body.append(modal);
-  const defaults={socialPreview:'cover',tileLayout:'adaptive',tileSort:'original',appearance:'auto'};
+  const defaults={
+    socialPreview:'cover',
+    tileLayout:'adaptive',
+    tileSort:'original',
+    appearance:'auto',
+    visitorTours:false,
+    visitorStartPages:false,
+    visitorPublic:false,
+    visitorOwn:false,
+    visitorRetention:'365'
+   };
   let settings={...defaults};let previousFocus=null;let busy=false;
-  const readForm=()=>({socialPreview:modal.querySelector('input[name="ppi-global-social"]:checked')?.value||'cover',tileLayout:modal.querySelector('input[name="ppi-global-layout"]:checked')?.value||'adaptive',tileSort:by('ppi-global-sort').value});
-  const fillForm=()=>{
+  const readForm=()=>({socialPreview:modal.querySelector('input[name="ppi-global-social"]:checked')?.value||'cover',tileLayout:modal.querySelector('input[name="ppi-global-layout"]:checked')?.value||'adaptive',tileSort:by('ppi-global-sort').value,
+    visitorTours:by('ppi-visitor-tours').checked?'1':'0',
+    visitorStartPages:by('ppi-visitor-startpages').checked?'1':'0',
+    visitorPublic:by('ppi-visitor-public').checked?'1':'0',
+    visitorOwn:by('ppi-visitor-own').checked?'1':'0',
+    visitorRetention:by('ppi-visitor-retention').value
+   });
+   // PPI VISITOR STATISTICS SETTINGS V1
+   const visitorOptions=[
+    ['ppi-visitor-tours','visitorTours'],
+    ['ppi-visitor-startpages','visitorStartPages'],
+    ['ppi-visitor-public','visitorPublic'],
+    ['ppi-visitor-own','visitorOwn']
+   ];
+
+   function updateVisitorControls(){
+    const enabled=by('ppi-visitor-tours').checked ||
+                  by('ppi-visitor-startpages').checked;
+
+    for(const id of [
+     'ppi-visitor-public',
+     'ppi-visitor-own',
+     'ppi-visitor-retention'
+    ]){
+     by(id).disabled=!enabled;
+    }
+
+    if(!enabled){
+     by('ppi-visitor-public').checked=false;
+     by('ppi-visitor-own').checked=false;
+    }
+   }
+
+   for(const id of [
+    'ppi-visitor-tours',
+    'ppi-visitor-startpages'
+   ]){
+    by(id).addEventListener('change',updateVisitorControls);
+   }
+
+   const fillForm=()=>{
+    for(const [id,key] of visitorOptions){
+     by(id).checked=settings[key]===true;
+    }
+
+    by('ppi-visitor-retention').value=
+     settings.visitorRetention||'365';
+
+    updateVisitorControls();
    for(const [name,value] of [['ppi-global-social',settings.socialPreview],['ppi-global-layout',settings.tileLayout],['ppi-global-appearance',settings.appearance]]){
     const radio=[...modal.querySelectorAll('input[type=radio]')].find(el=>el.name===name&&el.value===value);
     if(radio)radio.checked=true;
