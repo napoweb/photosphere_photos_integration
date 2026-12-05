@@ -423,8 +423,8 @@ final class VisitorStatistics {
         $qb = $this->db->getQueryBuilder();
 
         $qb->select('owner_uid')
-            ->distinct()
             ->from(self::DAILY)
+            ->groupBy('owner_uid')
             ->orderBy('owner_uid', 'ASC')
             ->setMaxResults($limit);
 
@@ -549,8 +549,10 @@ final class VisitorStatistics {
             'resource_type',
             'resource_id'
         )
-            ->distinct()
             ->from($table)
+            ->groupBy('owner_uid')
+            ->addGroupBy('resource_type')
+            ->addGroupBy('resource_id')
             ->orderBy('owner_uid', 'ASC')
             ->addOrderBy('resource_type', 'ASC')
             ->addOrderBy('resource_id', 'ASC')
