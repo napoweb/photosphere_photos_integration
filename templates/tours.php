@@ -3098,6 +3098,105 @@ button.ppi-overview-visitor-count {
 
 /* END PPI OVERVIEW COMPACT META STYLE V1 */
 
+/* PPI OVERVIEW COMPACT SPACING STYLE V1 */
+
+/* Compact overview cards for tours and start pages.
+ * Preserve image dimensions and horizontal padding.
+ */
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-body {
+
+    padding-top: 8px !important;
+    padding-bottom: 10px !important;
+
+    gap: 0 !important;
+    row-gap: 0 !important;
+}
+
+/* Reduce spacing above and below the resource title. */
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-name {
+
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+
+    line-height: 1.4 !important;
+}
+
+/* Keep metadata aligned across cards. */
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-status {
+
+    margin-top: auto !important;
+    margin-bottom: 0 !important;
+
+    padding-top: 4px !important;
+    padding-bottom: 0 !important;
+
+    gap: 0 !important;
+    line-height: 1.35 !important;
+}
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-meta-line {
+
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+
+    row-gap: 0 !important;
+}
+
+/* Visitor counter spacing. */
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-visitor-row {
+
+    min-height: 22px !important;
+
+    margin-top: 3px !important;
+    margin-bottom: 0 !important;
+
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+#ppi-tours-app .ppi-overview-tile
+button.ppi-overview-visitor-count {
+
+    min-height: 22px !important;
+
+    margin-top: 0 !important;
+    margin-bottom: 0 !important;
+
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* Compact space above the action buttons. */
+
+#ppi-tours-app .ppi-overview-tile
+.ppi-overview-actions {
+
+    margin-top: 8px !important;
+    margin-bottom: 0 !important;
+
+    padding-top: 0 !important;
+    padding-bottom: 0 !important;
+}
+
+/* END PPI OVERVIEW COMPACT SPACING STYLE V1 */
+
+
+
 /* PPI VISITOR VISIBILITY STYLE V1 */
 
 #ppi-tours-app .ppi-visitor-visibility {
