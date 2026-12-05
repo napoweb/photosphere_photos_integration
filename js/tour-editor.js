@@ -2640,7 +2640,14 @@
         tile.append(preview);
       } else tile.append(node('div','🌐','ppi-overview-placeholder'));
       const body=node('div',undefined,'ppi-overview-body');
-      body.append(node('h3',tour.name,'ppi-overview-name'));
+      {
+        /* PPI OVERVIEW TILE ALIGNMENT V1 */
+        const overviewTitle = node(
+          'h3', tour.name, 'ppi-overview-name'
+        );
+        overviewTitle.title = overviewTitle.textContent || '';
+        body.append(overviewTitle);
+      }
       const visitorStatus = node('div',`${(tour.publicToken||tour.shareLinks?.length)?'🌐 Öffentlich':'🔒 Privat'} · ${tour.images?.length||0} Panoramen · ${tour.links?.length||0} Verbindungen`,'ppi-overview-status');
       appendVisitorCounter(visitorStatus, tour, 'tour');
       body.append(visitorStatus);
@@ -8272,7 +8279,14 @@
       cover.append(node('div', '▦', 'ppi-overview-placeholder'));
       tile.append(cover);
       const body = node('div', undefined, 'ppi-overview-body');
-      body.append(node('h3', page.name, 'ppi-overview-name'));
+      {
+        /* PPI OVERVIEW TILE ALIGNMENT V1 */
+        const overviewTitle = node(
+          'h3', page.name, 'ppi-overview-name'
+        );
+        overviewTitle.title = overviewTitle.textContent || '';
+        body.append(overviewTitle);
+      }
       const visitorStatus = node('div', (page.publicToken ? '🌐 Freigegeben' : '🔒 Privater Entwurf') + ' · ' + (page.tourIds || []).length + ' Touren', 'ppi-overview-status');
       appendVisitorCounter(visitorStatus, page, 'startpage');
       body.append(visitorStatus);

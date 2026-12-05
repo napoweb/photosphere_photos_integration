@@ -2944,6 +2944,97 @@ button[aria-pressed="true"] {
 
 /* END PPI VISITOR ACTION BUTTONS UNIFIED V1 */
 
+/* PPI OVERVIEW TILE ALIGNMENT STYLE V1 */
+
+/* Keep the existing preview, radius and shadow. */
+
+#ppi-tours-app .ppi-overview-tile {
+    display: flex;
+    flex-direction: column;
+    align-self: stretch;
+    min-width: 0;
+}
+
+/* The body fills the remaining card height. */
+
+#ppi-tours-app .ppi-overview-tile .ppi-overview-body {
+    display: flex;
+    flex-direction: column;
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+/* All titles occupy exactly one line. */
+
+#ppi-tours-app .ppi-overview-tile .ppi-overview-name {
+    display: block !important;
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
+    box-sizing: border-box;
+    overflow: hidden !important;
+    white-space: nowrap !important;
+    text-overflow: ellipsis !important;
+    overflow-wrap: normal !important;
+    word-break: normal !important;
+    -webkit-line-clamp: unset !important;
+    line-height: 1.4;
+    min-height: 1.4em;
+    max-height: 1.4em;
+}
+
+/* Move metadata to the lower portion of the card. */
+
+#ppi-tours-app .ppi-overview-tile .ppi-overview-status {
+    display: flex;
+    flex-direction: column;
+    flex: 1 0 auto;
+    justify-content: flex-end;
+    align-items: stretch;
+    min-width: 0;
+    margin-top: auto !important;
+    margin-bottom: 0 !important;
+    padding-top: 10px;
+    line-height: 1.5;
+}
+
+/* Keep the visitor count immediately above the actions. */
+
+#ppi-tours-app .ppi-overview-tile .ppi-overview-visitor-row {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    flex: 0 0 auto;
+    min-height: 28px;
+    margin-top: 5px;
+    margin-bottom: 0;
+}
+
+/* Align the eye icon and count with the metadata. */
+
+#ppi-tours-app .ppi-overview-tile
+button.ppi-overview-visitor-count {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: flex-start !important;
+    padding-left: 0 !important;
+    padding-right: 6px !important;
+    margin: 0 !important;
+    white-space: nowrap;
+}
+
+/* Existing action buttons retain their appearance. */
+
+#ppi-tours-app .ppi-overview-tile .ppi-overview-actions {
+    flex: 0 0 auto;
+    margin-top: 12px !important;
+}
+
+/* END PPI OVERVIEW TILE ALIGNMENT STYLE V1 */
+
+
+
 
 
 
