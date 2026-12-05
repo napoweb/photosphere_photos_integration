@@ -24,6 +24,14 @@ class Application extends App implements IBootstrap {
     }
 
     public function register(IRegistrationContext $context): void {
+
+        // PPI VISITOR USER DELETION EVENT V1
+        $context->registerEventListener(
+            \OCP\User\Events\UserDeletedEvent::class,
+            \OCA\PhotospherePhotosIntegration\Listener\VisitorUserDeletedListener::class
+        );
+        // END PPI VISITOR USER DELETION EVENT V1
+
         $context->registerEventListener(BeforeTemplateRenderedEvent::class, AddPhotosScriptListener::class);
         $context->registerEventListener(LoadAdditionalEntriesEvent::class, TourNavigationListener::class);
         $context->registerEventListener(PublicShareTemplateRenderedEvent::class, AddPhotosScriptListener::class);

@@ -620,6 +620,77 @@ final class VisitorStatistics {
 
     // END PPI VISITOR ORPHAN SERVICE V1
 
+
+
+    // PPI VISITOR OWNER CLEANUP V1
+
+    /**
+     * Remove all aggregated statistics belonging
+     * to one definitively deleted Nextcloud user.
+     *
+     * This method is intended for trusted internal
+     * lifecycle events, never public HTTP requests.
+     */
+    public function deleteOwnerStatistics(
+        string $owner
+    ): void {
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64
+        ) {
+
+            throw new InvalidArgumentException(
+                'Invalid statistics owner.'
+            );
+        }
+
+        if ($this->db->inTransaction()) {
+
+            throw new RuntimeException(
+                'Unexpected active database transaction.'
+            );
+        }
+
+        $this->db->beginTransaction();
+
+        try {
+
+            // Keep the existing table lock order.
+
+            foreach ([
+                self::TOTALS,
+                self::DAILY,
+            ] as $table) {
+
+                $qb = $this->db->getQueryBuilder();
+
+                $qb->delete($table);
+
+                // Every deletion is explicitly
+                // restricted to the deleted owner.
+
+                $this->applyKey($qb, [
+                    'owner_uid' => $owner,
+                ]);
+
+                $qb->executeStatement();
+            }
+
+            $this->db->commit();
+
+        } catch (Throwable $e) {
+
+            if ($this->db->inTransaction()) {
+                $this->db->rollBack();
+            }
+
+            throw $e;
+        }
+    }
+
+    // END PPI VISITOR OWNER CLEANUP V1
+
     public function deleteResource(
         string $owner,
         string $type,
