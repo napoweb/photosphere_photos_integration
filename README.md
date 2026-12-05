@@ -153,3 +153,30 @@ mit stabilen IDs `builtin:*` definiert. Vor einer offiziellen Veröffentlichung:
 
 Die persönlichen Presets sind benutzerspezifisch gespeichert und werden nicht automatisch
 Teil des App-Pakets. Diese Trennung verhindert, dass private Dateireferenzen veröffentlicht werden.
+
+
+<!-- PPI COMMUNITY SUPPORT V1 -->
+
+## Community, Feedback & Support
+
+Join the Photo Sphere community, share your experiences
+and help improve the app.
+
+Werde Teil der Photo Sphere Community, teile deine
+Erfahrungen und hilf uns, die App weiterzuentwickeln.
+
+| Bereich / Topic | Link |
+| --- | --- |
+| Community | [GitHub Discussions](https://github.com/napoweb/photosphere_photos_integration/discussions) |
+| Willkommen / Welcome | [Welcome to the community](https://github.com/napoweb/photosphere_photos_integration/discussions/9) |
+| Touren präsentieren / Share tours | [Show and tell](https://github.com/napoweb/photosphere_photos_integration/discussions/10) |
+| Fehler melden / Report a bug | [Bug report](https://github.com/napoweb/photosphere_photos_integration/issues/new?template=bug_report.yml) |
+| Funktionswunsch / Feature request | [Feature request](https://github.com/napoweb/photosphere_photos_integration/issues/new?template=feature_request.yml) |
+| Sicherheitslücke / Security vulnerability | [Private security report](https://github.com/napoweb/photosphere_photos_integration/security/advisories/new) |
+| Sicherheitsrichtlinie / Security policy | [SECURITY.md](SECURITY.md) |
+
+Please report security vulnerabilities privately.
+
+Bitte melde Sicherheitslücken ausschließlich vertraulich.
+
+<!-- END PPI COMMUNITY SUPPORT V1 -->
