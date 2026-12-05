@@ -2364,6 +2364,30 @@ viewBox="0 0 24 24" aria-hidden="true">
 #ppi-tours-app .ppi-overview-body{padding:14px;display:flex;flex-direction:column;gap:10px}
 #ppi-tours-app .ppi-overview-name{font-size:17px;margin:0;overflow-wrap:anywhere}
 #ppi-tours-app .ppi-overview-status{font-size:12px;color:var(--color-text-maxcontrast)}
+
+/* PPI VISITOR COUNTER STYLE V1 */
+
+#ppi-tours-app .ppi-overview-visitor-count {
+    display: inline-flex;
+    align-items: center;
+    vertical-align: middle;
+    gap: 4px;
+    color: inherit;
+    font-size: inherit;
+    line-height: inherit;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+#ppi-tours-app .ppi-overview-visitor-count svg {
+    display: block;
+    width: 15px;
+    height: 15px;
+    flex: 0 0 15px;
+}
+
+/* END PPI VISITOR COUNTER STYLE V1 */
+
 #ppi-tours-app .ppi-overview-actions{display:flex;flex-wrap:wrap;gap:7px}
 #ppi-tours-app .ppi-overview-actions button{font-size:12px;min-height:34px;padding:6px 10px}
 #ppi-tours-app .ppi-setup-tabs{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0;padding:8px;background:var(--color-background-hover);border-radius:12px}

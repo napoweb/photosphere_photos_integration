@@ -324,11 +324,95 @@ final class TourController extends Controller {
             json_encode(array_values($pages), JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES));
     }
 
+
+    // PPI VISITOR OWNER COUNTERS V1
+
+    /**
+     * Attach read-only statistics to authenticated owner lists.
+     * Never persist counters inside tour or start-page records.
+     */
+    private function attachVisitorTotals(
+        string $uid,
+        string $type,
+        array $records
+    ): array {
+
+        foreach ($records as &$record) {
+            unset($record['visitorTotal']);
+        }
+        unset($record);
+
+        try {
+
+            if ($this->userId() !== $uid) {
+                return $records;
+            }
+
+            $options = $this->globalOptions($uid);
+
+            $enabled = match ($type) {
+                'tour' => $options['visitorTours'],
+                'startpage' => $options['visitorStartPages'],
+                default => false,
+            };
+
+            if (!$enabled || $records === []) {
+                return $records;
+            }
+
+            $totals = $this->visitorStatistics->getTotals(
+                $uid,
+                $type
+            );
+
+            foreach ($records as &$record) {
+                $id = $record['id'] ?? null;
+
+                if (is_string($id) && $id !== '') {
+                    $record['visitorTotal'] =
+                        $totals[$id] ?? 0;
+                }
+            }
+
+            unset($record);
+
+        } catch (\Throwable $e) {
+
+            unset($record);
+
+            foreach ($records as &$record) {
+                unset($record['visitorTotal']);
+            }
+            unset($record);
+
+            $this->visitorLogger->warning(
+                'Photo Sphere visitor statistics read failed.',
+                ['app' => self::APP_ID]
+            );
+        }
+
+        return $records;
+    }
+
+    // END PPI VISITOR OWNER COUNTERS V1
+
     #[NoAdminRequired]
     public function listStartPages(): JSONResponse {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
-        return new JSONResponse(['success' => true, 'pages' => array_map(fn($p) => $this->startPagePublicRecord($p), $this->startPageRecords($uid))]);
+        $pages = array_map(
+            fn($p) => $this->startPagePublicRecord($p),
+            $this->startPageRecords($uid)
+        );
+
+        return new JSONResponse([
+            'success' => true,
+            'pages' => $this->attachVisitorTotals(
+                $uid, 'startpage', $pages
+            ),
+        ], 200, [
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     /** Personal, design-only presets. No sharing credentials or tour references. */
@@ -1017,7 +1101,19 @@ final class TourController extends Controller {
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
         $tours = $this->records($uid);
         foreach ($tours as $tour) { $this->queuePanoramas($uid, $tour['images'] ?? []); }
-        return new JSONResponse(['success' => true, 'tours' => array_map(fn($tour) => $this->publicRecord($tour), $tours)]);
+        $records = array_map(
+            fn($tour) => $this->publicRecord($tour),
+            $tours
+        );
+
+        return new JSONResponse([
+            'success' => true,
+            'tours' => $this->attachVisitorTotals(
+                $uid, 'tour', $records
+            ),
+        ], 200, [
+            'Cache-Control' => 'private, no-store',
+        ]);
     }
 
     #[NoAdminRequired]

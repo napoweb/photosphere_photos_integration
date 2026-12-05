@@ -1776,6 +1776,62 @@
     const b=node('button',label);b.type='button';if(primary)b.classList.add('primary');
     b.addEventListener('click',handler);return b;
   }
+
+  /* PPI VISITOR COUNTER UI V1 */
+
+  function appendVisitorCounter(status, resource) {
+
+    const total = resource?.visitorTotal;
+
+    if (!Number.isSafeInteger(total) || total < 0) {
+      return;
+    }
+
+    const counter = document.createElement('span');
+    counter.className = 'ppi-overview-visitor-count';
+    counter.title = 'Erfasste öffentliche Aufrufe insgesamt';
+
+    const svgNS = 'http://www.w3.org/2000/svg';
+
+    const eye = document.createElementNS(svgNS, 'svg');
+    eye.setAttribute('viewBox', '0 0 24 24');
+    eye.setAttribute('fill', 'none');
+    eye.setAttribute('stroke', 'currentColor');
+    eye.setAttribute('stroke-width', '1.8');
+    eye.setAttribute('stroke-linecap', 'round');
+    eye.setAttribute('stroke-linejoin', 'round');
+    eye.setAttribute('aria-hidden', 'true');
+    eye.setAttribute('focusable', 'false');
+
+    const outline = document.createElementNS(svgNS, 'path');
+    outline.setAttribute(
+      'd',
+      'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z'
+    );
+
+    const pupil = document.createElementNS(svgNS, 'circle');
+    pupil.setAttribute('cx', '12');
+    pupil.setAttribute('cy', '12');
+    pupil.setAttribute('r', '3');
+
+    eye.append(outline, pupil);
+
+    const formatted = new Intl.NumberFormat().format(total);
+
+    const label = document.createElement('span');
+    label.textContent = formatted +
+      (total === 1 ? ' Aufruf' : ' Aufrufe');
+
+    counter.append(eye, label);
+
+    status.append(
+      document.createTextNode(' · '),
+      counter
+    );
+  }
+
+  /* END PPI VISITOR COUNTER UI V1 */
+
   async function refresh() {
     const data = await request(api);
     tours = data.tours;
@@ -1795,7 +1851,9 @@
       } else tile.append(node('div','🌐','ppi-overview-placeholder'));
       const body=node('div',undefined,'ppi-overview-body');
       body.append(node('h3',tour.name,'ppi-overview-name'));
-      body.append(node('div',`${(tour.publicToken||tour.shareLinks?.length)?'🌐 Öffentlich':'🔒 Privat'} · ${tour.images?.length||0} Panoramen · ${tour.links?.length||0} Verbindungen`,'ppi-overview-status'));
+      const visitorStatus = node('div',`${(tour.publicToken||tour.shareLinks?.length)?'🌐 Öffentlich':'🔒 Privat'} · ${tour.images?.length||0} Panoramen · ${tour.links?.length||0} Verbindungen`,'ppi-overview-status');
+      appendVisitorCounter(visitorStatus, tour);
+      body.append(visitorStatus);
       const actions=node('div',undefined,'ppi-overview-actions');
       actions.append(tourAction('Bearbeiten',()=>openTour(tour,'edit'),true));
       actions.append(tourAction('Vorschau',()=>{
@@ -7425,7 +7483,9 @@
       tile.append(cover);
       const body = node('div', undefined, 'ppi-overview-body');
       body.append(node('h3', page.name, 'ppi-overview-name'));
-      body.append(node('div', (page.publicToken ? '🌐 Freigegeben' : '🔒 Privater Entwurf') + ' · ' + (page.tourIds || []).length + ' Touren', 'ppi-overview-status'));
+      const visitorStatus = node('div', (page.publicToken ? '🌐 Freigegeben' : '🔒 Privater Entwurf') + ' · ' + (page.tourIds || []).length + ' Touren', 'ppi-overview-status');
+      appendVisitorCounter(visitorStatus, page);
+      body.append(visitorStatus);
       const actions = node('div', undefined, 'ppi-overview-actions');
       actions.append(tourAction('Bearbeiten', () => showStartPageEditor(page), true));
       actions.append(tourAction('Vorschau', () => {

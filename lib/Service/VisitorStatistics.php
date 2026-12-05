@@ -241,6 +241,55 @@ final class VisitorStatistics {
         }
     }
 
+
+    // PPI VISITOR BULK TOTALS V1
+
+    /**
+     * Read aggregated counters for one owner and resource type.
+     * Authorization remains the controller's responsibility.
+     */
+    public function getTotals(
+        string $owner,
+        string $type
+    ): array {
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            !in_array($type, ['tour', 'startpage'], true)
+        ) {
+            throw new InvalidArgumentException(
+                'Invalid statistics resource scope.'
+            );
+        }
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->select('resource_id', 'views')
+            ->from(self::TOTALS);
+
+        $this->applyKey($qb, [
+            'owner_uid' => $owner,
+            'resource_type' => $type,
+        ]);
+
+        $result = $qb->executeQuery();
+        $totals = [];
+
+        try {
+            while ($row = $result->fetchAssociative()) {
+                $totals[(string)$row['resource_id']] =
+                    max(0, (int)$row['views']);
+            }
+        } finally {
+            $result->closeCursor();
+        }
+
+        return $totals;
+    }
+
+    // END PPI VISITOR BULK TOTALS V1
+
     public function getTotal(
         string $owner,
         string $type,
