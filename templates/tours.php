@@ -1457,6 +1457,59 @@
   </div>
 
   <footer class="ppi-editor-help-footer">
+
+    <!-- PPI FEEDBACK SUPPORT V1 -->
+
+    <a class="ppi-feedback-support"
+       href="https://github.com/napoweb/photosphere_photos_integration/issues/new/choose"
+       target="_blank"
+       rel="noopener noreferrer"
+       referrerpolicy="no-referrer"
+       title="GitHub in einem neuen Tab öffnen">
+
+      <svg viewBox="0 0 24 24"
+           width="20"
+           height="20"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="1.7"
+           stroke-linecap="round"
+           stroke-linejoin="round"
+           aria-hidden="true">
+
+        <path d="M21 11a8 8 0 0 1-8 8H8l-5 3V11a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/>
+        <path d="M12 7v8M8 11h8"/>
+
+      </svg>
+
+      <span class="ppi-feedback-support-text">
+
+        <strong>Fehler melden oder Funktionen vorschlagen</strong>
+
+        <small>Hilf uns, Photo Sphere weiter zu verbessern.</small>
+
+      </span>
+
+      <svg viewBox="0 0 24 24"
+           width="15"
+           height="15"
+           fill="none"
+           stroke="currentColor"
+           stroke-width="1.7"
+           stroke-linecap="round"
+           stroke-linejoin="round"
+           aria-hidden="true">
+
+        <path d="M13 5h6v6M19 5l-9 9"/>
+        <path d="M19 13v6H5V5h6"/>
+
+      </svg>
+
+    </a>
+
+    <!-- END PPI FEEDBACK SUPPORT V1 -->
+
+
     <button type="button" class="primary"
             id="ppi-preview-help-done">
       Hilfe schließen
@@ -9637,5 +9690,74 @@ button[aria-label="Highlight löschen"] svg {
 }
 
 /* END PPI HIGHLIGHT LAYOUT V1.3 */
+
+
+/* PPI FEEDBACK SUPPORT V1 */
+
+#ppi-preview-help-dialog .ppi-editor-help-footer {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    flex-wrap:wrap;
+    gap:12px;
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support {
+    display:flex;
+    align-items:center;
+    gap:10px;
+    min-width:0;
+    max-width:100%;
+    padding:8px;
+    border-radius:var(--border-radius,6px);
+    color:var(--color-main-text);
+    text-decoration:none;
+    transition:background-color .2s ease;
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support:hover,
+#ppi-preview-help-dialog .ppi-feedback-support:focus-visible {
+    background:var(--color-background-hover);
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support:focus-visible {
+    outline:2px solid var(--color-primary-element);
+    outline-offset:2px;
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support svg {
+    flex-shrink:0;
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support-text {
+    display:flex;
+    flex-direction:column;
+    min-width:0;
+    gap:3px;
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support-text strong {
+    font-size:13px;
+    line-height:1.4;
+}
+
+#ppi-preview-help-dialog .ppi-feedback-support-text small {
+    font-size:11px;
+    color:var(--color-text-maxcontrast);
+}
+
+@media(max-width:600px) {
+
+    #ppi-preview-help-dialog .ppi-feedback-support {
+        width:100%;
+        box-sizing:border-box;
+    }
+
+    #ppi-preview-help-dialog #ppi-preview-help-done {
+        margin-inline-start:auto;
+    }
+}
+
+/* END PPI FEEDBACK SUPPORT V1 */
 
 </style>

@@ -1,0 +1,25 @@
+name: "Feature request / Funktionswunsch"
+description: "Suggest a new feature or improvement / Eine neue Funktion oder Verbesserung vorschlagen"
+title: "[Feature]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check existing issues first. Suggestions are public. Do not include private share links or confidential data.
+        Bitte zuerst vorhandene Meldungen prüfen. Vorschläge sind öffentlich. Keine privaten Freigabelinks oder vertraulichen Daten veröffentlichen.
+  - type: textarea
+    id: request
+    attributes:
+      label: "Requested feature / Gewünschte Funktion"
+    validations:
+      required: true
+  - type: textarea
+    id: benefit
+    attributes:
+      label: "Use case and benefit / Anwendungsfall und Nutzen"
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: "Examples and design ideas / Beispiele und Designideen"

@@ -1,0 +1,47 @@
+name: "Bug report / Fehler melden"
+description: "Report a problem with Photo Sphere / Ein Problem mit Photo Sphere melden"
+title: "[Bug]: "
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please check existing issues first. Reports are public. Do not include passwords, tokens, private share links or personal data.
+        Bitte zuerst vorhandene Meldungen prüfen. Meldungen sind öffentlich. Keine Passwörter, Tokens, privaten Freigabelinks oder personenbezogenen Daten veröffentlichen.
+  - type: input
+    id: app_version
+    attributes:
+      label: "Photo Sphere version / Version"
+      placeholder: "0.4.69"
+    validations:
+      required: true
+  - type: input
+    id: nextcloud_version
+    attributes:
+      label: "Nextcloud version / Version"
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: "Browser, OS and device / Browser, Betriebssystem und Gerät"
+  - type: textarea
+    id: problem
+    attributes:
+      label: "Problem description / Fehlerbeschreibung"
+    validations:
+      required: true
+  - type: textarea
+    id: reproduce
+    attributes:
+      label: "Steps to reproduce / Schritte zum Nachstellen"
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: "Expected behavior / Erwartetes Verhalten"
+  - type: textarea
+    id: evidence
+    attributes:
+      label: "Screenshots and sanitized logs / Screenshots und bereinigte Protokolle"
+      description: "Remove confidential information before uploading / Vertrauliche Angaben vor dem Hochladen entfernen."
