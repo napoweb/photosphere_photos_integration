@@ -1833,9 +1833,45 @@
 
     headings.append(title, subtitle);
 
+    /* PPI VISITOR CLOSE SVG V1 */
+
     const close = element(
-      'button', '×', 'ppi-visitor-details-close'
+      'button', undefined, 'ppi-visitor-details-close'
     );
+
+    const closeNS = 'http://www.w3.org/2000/svg';
+
+    const closeIcon = document.createElementNS(
+      closeNS, 'svg'
+    );
+
+    for (const [name, value] of Object.entries({
+      viewBox: '0 0 24 24',
+      fill: 'none',
+      stroke: 'currentColor',
+      'stroke-width': '2',
+      'stroke-linecap': 'round',
+      'stroke-linejoin': 'round',
+      'aria-hidden': 'true',
+      focusable: 'false'
+    })) {
+      closeIcon.setAttribute(name, value);
+    }
+
+    const closePath = document.createElementNS(
+      closeNS, 'path'
+    );
+
+    closePath.setAttribute(
+      'd', 'M6 6 L18 18 M18 6 L6 18'
+    );
+
+    closeIcon.append(closePath);
+    close.append(closeIcon);
+
+    close.title = 'Statistik schließen';
+
+    /* END PPI VISITOR CLOSE SVG V1 */
 
     close.type = 'button';
     close.setAttribute('aria-label', 'Statistik schließen');

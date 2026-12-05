@@ -2839,6 +2839,113 @@ button[aria-pressed="true"] {
 
 /* END PPI VISITOR STABLE SWITCH STYLE V1 */
 
+/* PPI VISITOR ACTION BUTTONS UNIFIED V1 */
+
+#ppi-tours-app .ppi-visitor-details-header-actions {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+}
+
+#ppi-tours-app button.ppi-visitor-details-close,
+#ppi-tours-app button.ppi-visitor-details-refresh {
+    display: inline-flex !important;
+    align-items: center !important;
+    justify-content: center !important;
+
+    box-sizing: border-box !important;
+
+    flex: 0 0 38px !important;
+
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    border-radius: 50% !important;
+
+    line-height: 1 !important;
+
+    background: var(
+        --color-primary-element-light,
+        var(--color-background-hover)
+    ) !important;
+
+    color: var(
+        --color-primary-element-light-text,
+        var(--color-main-text)
+    ) !important;
+
+    border: 0 !important;
+
+    transition:
+        background-color .15s ease,
+        color .15s ease;
+}
+
+#ppi-tours-app button.ppi-visitor-details-close svg,
+#ppi-tours-app button.ppi-visitor-details-refresh svg {
+    display: block !important;
+
+    box-sizing: border-box;
+
+    width: 19px !important;
+    min-width: 19px !important;
+
+    height: 19px !important;
+    min-height: 19px !important;
+
+    flex: 0 0 19px !important;
+
+    padding: 0 !important;
+    margin: 0 !important;
+
+    pointer-events: none;
+}
+
+#ppi-tours-app button.ppi-visitor-details-close:hover,
+#ppi-tours-app button.ppi-visitor-details-refresh:hover:not(:disabled) {
+    background: var(
+        --color-primary-element-light-hover,
+        var(--color-background-hover)
+    ) !important;
+}
+
+#ppi-tours-app button.ppi-visitor-details-close:focus-visible,
+#ppi-tours-app button.ppi-visitor-details-refresh:focus-visible {
+    outline: 2px solid var(--color-primary-element);
+    outline-offset: 2px;
+}
+
+#ppi-tours-app button.ppi-visitor-details-refresh:disabled {
+    cursor: wait;
+    opacity: .65;
+}
+
+@media (max-width: 520px) {
+    #ppi-tours-app .ppi-visitor-details-header-actions {
+        gap: 5px;
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #ppi-tours-app button.ppi-visitor-details-close,
+    #ppi-tours-app button.ppi-visitor-details-refresh {
+        transition: none;
+    }
+}
+
+/* END PPI VISITOR ACTION BUTTONS UNIFIED V1 */
+
+
+
 
 
 
