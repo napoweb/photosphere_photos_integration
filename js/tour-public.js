@@ -3914,7 +3914,7 @@
   /* PPI TOWN SIGN ZOOM STEM V6.4 */
 
   const ppiTownSignZoomInStem=60;
-  const ppiTownSignZoomOutStem=20;
+  const ppiTownSignZoomOutStem=30;
 
   function ppiTownSignZoomStem(fov,limits){
 
