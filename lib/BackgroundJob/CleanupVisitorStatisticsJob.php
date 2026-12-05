@@ -169,9 +169,10 @@ final class CleanupVisitorStatisticsJob extends TimedJob {
 
         // Must match TourController exactly.
 
-        $key = 'ppi-visitor-resource-' . hash(
+        $key = hash(
             'sha256',
-            $owner . "\0" . $type . "\0" . $id
+            "photosphere-visitor-v2\0"
+            . $owner . "\0" . $type . "\0" . $id
         );
 
         $lockType =
