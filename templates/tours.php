@@ -9572,4 +9572,70 @@ button[aria-label="Highlight löschen"] svg {
 
 /* END PPI HIGHLIGHT DESCRIPTION FULL WIDTH V1.2 */
 
+
+/* PPI HIGHLIGHT LAYOUT V1.3 */
+
+/* Einheitlicher, weicher Schlagschatten. */
+
+#ppi-tours-app .ppi-highlight-panorama-card img,
+#ppi-tours-app .ppi-highlight-thumbnail {
+    box-shadow:0 2px 6px rgba(0,0,0,.16)!important;
+    filter:none!important;
+}
+
+/* Doppelte Schatten und helle Saeume vermeiden. */
+
+#ppi-tours-app .ppi-highlight-thumbnail canvas {
+    box-shadow:none!important;
+    filter:none!important;
+    background:transparent!important;
+}
+
+#ppi-tours-app .ppi-highlight-thumbnail[data-state="ready"] {
+    background:transparent!important;
+}
+
+/* Kompakter Abstand zwischen Kopfzeile und Textfeld. */
+
+#ppi-tours-app .ppi-highlight-action-row summary {
+    min-height:54px;
+    padding-block-start:0;
+    padding-block-end:0;
+    margin-bottom:0;
+}
+
+#ppi-tours-app .ppi-highlight-description-editor {
+    margin-top:4px!important;
+    padding-top:0!important;
+}
+
+#ppi-tours-app .ppi-highlight-description-editor textarea {
+    margin-top:0!important;
+}
+
+/* Bedienflaechen auf Touchgeraeten erhalten. */
+
+@media(pointer:coarse) {
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        min-height:84px;
+    }
+}
+
+/* Platz fuer Schnellaktionen auf schmalen Displays. */
+
+@media(max-width:480px) {
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        min-height:60px;
+        padding-bottom:65px;
+    }
+}
+
+@media(max-width:480px) and (pointer:coarse) {
+    #ppi-tours-app .ppi-highlight-action-row summary {
+        padding-bottom:90px;
+    }
+}
+
+/* END PPI HIGHLIGHT LAYOUT V1.3 */
+
 </style>
