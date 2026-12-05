@@ -122,6 +122,10 @@ Entdecke deine Panoramabilder aus einer neuen Perspektive und verwandle einzelne
   <dependencies>
     <nextcloud min-version="34" max-version="35" />
   </dependencies>
+    <background-jobs>
+        <job>OCA\PhotospherePhotosIntegration\BackgroundJob\CleanupVisitorStatisticsJob</job>
+    </background-jobs>
+
 <settings>
     <admin>OCA\PhotospherePhotosIntegration\Settings\Admin</admin>
     <admin-section>OCA\PhotospherePhotosIntegration\Settings\AdminSection</admin-section>

@@ -403,6 +403,123 @@ final class VisitorStatistics {
         return $rows;
     }
 
+
+
+    // PPI VISITOR RETENTION SERVICE V1
+
+    /**
+     * Return a bounded, ordered batch of owners
+     * with stored daily statistics.
+     *
+     * The cursor avoids loading all owners at once.
+     */
+    public function dailyStatisticsOwners(
+        ?string $after = null,
+        int $limit = 100
+    ): array {
+
+        $limit = max(1, min(500, $limit));
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->select('owner_uid')
+            ->distinct()
+            ->from(self::DAILY)
+            ->orderBy('owner_uid', 'ASC')
+            ->setMaxResults($limit);
+
+        if ($after !== null) {
+
+            $qb->where(
+                $qb->expr()->gt(
+                    'owner_uid',
+                    $qb->createNamedParameter($after)
+                )
+            );
+        }
+
+        $result = $qb->executeQuery();
+
+        $owners = [];
+
+        try {
+
+            while ($row = $result->fetchAssociative()) {
+
+                $owner = $row['owner_uid'] ?? null;
+
+                if (is_string($owner) && $owner !== '') {
+                    $owners[] = $owner;
+                }
+            }
+
+        } finally {
+
+            $result->closeCursor();
+        }
+
+        return $owners;
+    }
+
+    /**
+     * Keep the current UTC day and the preceding
+     * retentionDays - 1 calendar days.
+     *
+     * Lifetime totals are deliberately untouched.
+     */
+    public function pruneDailyStatistics(
+        string $owner,
+        int $retentionDays
+    ): int {
+
+        if (
+            $owner === '' ||
+            strlen($owner) > 64 ||
+            !in_array(
+                $retentionDays,
+                [30, 90, 180, 365],
+                true
+            )
+        ) {
+
+            throw new \InvalidArgumentException(
+                'Invalid statistics retention arguments.'
+            );
+        }
+
+        $today = new \DateTimeImmutable(
+            'today',
+            new \DateTimeZone('UTC')
+        );
+
+        $cutoff = (int)$today->modify(
+            '-' . ($retentionDays - 1) . ' days'
+        )->format('Ymd');
+
+        $qb = $this->db->getQueryBuilder();
+
+        $qb->delete(self::DAILY)
+            ->where(
+                $qb->expr()->eq(
+                    'owner_uid',
+                    $qb->createNamedParameter($owner)
+                )
+            )
+            ->andWhere(
+                $qb->expr()->lt(
+                    'visit_day',
+                    $qb->createNamedParameter(
+                        $cutoff,
+                        IQueryBuilder::PARAM_INT
+                    )
+                )
+            );
+
+        return $qb->executeStatement();
+    }
+
+    // END PPI VISITOR RETENTION SERVICE V1
+
     public function deleteResource(
         string $owner,
         string $type,
