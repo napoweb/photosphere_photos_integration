@@ -761,6 +761,9 @@ final class TourController extends Controller {
             }
         }
         $this->persistStartPages($uid, $remaining);
+        // PPI VISITOR RESOURCE CLEANUP HOOK V1
+        $this->cleanupDeletedVisitorResource($uid, 'startpage', $id);
+
         return new JSONResponse(['success' => true]);
     }
 
@@ -2854,6 +2857,9 @@ final class TourController extends Controller {
         $filtered = array_values(array_filter($tours, fn($t) => $t['id'] !== $id));
         if (count($filtered) === count($tours)) { return $this->error('Tour nicht gefunden', 404); }
         $this->persist($uid, $filtered);
+        // PPI VISITOR RESOURCE CLEANUP HOOK V1
+        $this->cleanupDeletedVisitorResource($uid, 'tour', $id);
+
         return new JSONResponse(['success' => true]);
     }
 
@@ -3152,6 +3158,106 @@ final class TourController extends Controller {
     }
 
     // END PPI VISITOR PUBLIC POLICY V1
+
+    // PPI VISITOR RESOURCE CLEANUP V1
+
+    /**
+     * Remove statistics and the individual visibility
+     * preference after successful resource deletion.
+     *
+     * Only the authenticated owner's deleted resource
+     * is eligible. Linked resources remain untouched.
+     */
+    private function cleanupDeletedVisitorResource(
+        string $owner,
+        string $type,
+        string $id
+    ): void {
+
+        if (
+            $owner === '' ||
+            $this->userId() !== $owner ||
+            !in_array(
+                $type,
+                ['tour', 'startpage'],
+                true
+            ) ||
+            !preg_match('/^[a-f0-9]{24}$/D', $id)
+        ) {
+            return;
+        }
+
+        try {
+
+            // Never remove statistics from a resource
+            // that still exists in the owner's records.
+
+            $records = $type === 'tour'
+                ? $this->records($owner)
+                : $this->startPageRecords($owner);
+
+            foreach ($records as $record) {
+
+                if (($record['id'] ?? null) === $id) {
+                    return;
+                }
+            }
+
+        } catch (\Throwable $e) {
+
+            $this->visitorLogger->warning(
+                'Photo Sphere could not verify deleted resource.',
+                ['app' => self::APP_ID]
+            );
+
+            return;
+        }
+
+        try {
+
+            // Existing transactional deletion of
+            // lifetime totals and daily aggregates.
+
+            $this->visitorStatistics->deleteResource(
+                $owner,
+                $type,
+                $id
+            );
+
+        } catch (\Throwable $e) {
+
+            $this->visitorLogger->warning(
+                'Photo Sphere deleted resource statistics cleanup failed.',
+                ['app' => self::APP_ID]
+            );
+        }
+
+        try {
+
+            // Remove only this resource's public
+            // statistics visibility preference.
+
+            $this->config->deleteUserValue(
+                $owner,
+                self::APP_ID,
+                $this->visitorVisibilityKey(
+                    $type,
+                    $id
+                )
+            );
+
+        } catch (\Throwable $e) {
+
+            $this->visitorLogger->warning(
+                'Photo Sphere deleted resource visibility cleanup failed.',
+                ['app' => self::APP_ID]
+            );
+        }
+    }
+
+    // END PPI VISITOR RESOURCE CLEANUP V1
+
+
 
     // PPI PUBLIC STARTPAGE VISITOR TOTALS V1
 
