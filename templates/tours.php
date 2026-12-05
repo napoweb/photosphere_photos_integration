@@ -85,6 +85,31 @@ viewBox="0 0 24 24" aria-hidden="true">
 <path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/>
 </svg>
     </a>
+
+    <!-- PPI FEEDBACK COMMUNITY V1.1 -->
+
+    <a href="https://github.com/napoweb/photosphere_photos_integration/discussions"
+       target="_blank"
+       rel="noopener noreferrer"
+       referrerpolicy="no-referrer">
+
+      <svg viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M15 3H5a3 3 0 0 0-3 3v6a3 3 0 0 0 3 3h1v4l4-4h5a3 3 0 0 0 3-3V6a3 3 0 0 0-3-3Z"/>
+        <path d="M21 8v9a3 3 0 0 1-3 3h-4"/>
+        <path d="M6 7h8M6 11h5"/>
+      </svg>
+
+      <span>Photo Sphere Community</span>
+
+      <svg class="ppi-feedback-external"
+           viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M13 5h6v6M19 5l-9 9M19 13v6H5V5h6"/>
+      </svg>
+
+    </a>
+
+    <!-- END PPI FEEDBACK COMMUNITY V1.1 -->
+
     <div class="ppi-feedback-divider"></div>
     <a href="https://github.com/napoweb/photosphere_photos_integration"
        target="_blank"
@@ -471,7 +496,7 @@ viewBox="0 0 24 24" aria-hidden="true">
   </nav>
   <section class="ppi-tour-card" id="ppi-start-pages-overview" hidden>
     <h2>Meine Startseiten</h2>
-    
+
     <div id="ppi-start-pages-list" class="ppi-tour-list"></div>
   </section>
   <section class="ppi-tour-card" id="ppi-start-page-editor" hidden>
@@ -4814,7 +4839,7 @@ label > input[type="checkbox"] {
 #ppi-tours-app .ppi-tour-graph-card.ppi-tour-start-selected,
 #ppi-tours-app .ppi-mobile-pano.ppi-tour-start-selected{
   background:#F0F0F0!important;
-  
+
   box-shadow:0 5px 16px rgba(0,0,0,.18)!important;
 
   border:none!important;
