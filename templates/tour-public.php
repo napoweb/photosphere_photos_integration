@@ -27,6 +27,8 @@
   <section id="ppi-public-landing" aria-label="360°-Tour starten" hidden>
     <img id="ppi-public-cover" alt="Startpanorama dieser 360°-Tour" />
     <div class="ppi-public-landing-shade" aria-hidden="true"></div>
+    <div id="ppi-public-landing-preview"
+         aria-hidden="true" inert></div>
     <div class="ppi-public-landing-content">
       <span class="ppi-public-landing-kicker">INTERAKTIVE 360°-TOUR</span>
       <h1 id="ppi-public-landing-title">360°-Tour</h1>
@@ -3571,5 +3573,175 @@
 }
 
 /* END PPI TOUR LANDING METADATA STYLE V1 */
+
+
+/* PPI TOUR LANDING SPATIAL PREVIEW V1 */
+
+#ppi-public-landing-preview {
+    position: absolute;
+    inset: 0;
+    z-index: 1;
+    overflow: hidden;
+    pointer-events: none;
+    user-select: none;
+}
+
+#ppi-public-landing .ppi-public-landing-content {
+    z-index: 2;
+}
+
+#ppi-public-landing-preview .ppi-preview-object {
+    position: absolute;
+    transform-origin: center bottom;
+    transform:
+        translate(-50%, -100%)
+        scale(var(--ppi-depth-scale, 1));
+    max-width: 220px;
+    pointer-events: none;
+    font-family: system-ui, sans-serif;
+    filter: drop-shadow(0 5px 5px #0005);
+}
+
+#ppi-public-landing-preview .ppi-preview-highlight {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 9px 13px;
+    border: 1px solid #ffffff80;
+    border-radius: 9px;
+    background: rgba(25,42,55,.82);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 600;
+    backdrop-filter: blur(5px);
+}
+
+#ppi-public-landing-preview .ppi-preview-highlight-text {
+    min-width: 0;
+    overflow: hidden;
+}
+
+#ppi-public-landing-preview .ppi-preview-name {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+#ppi-public-landing-preview .ppi-preview-description {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    margin-top: 3px;
+    font-size: 11px;
+    font-weight: 400;
+    line-height: 1.3;
+}
+
+#ppi-public-landing-preview .ppi-preview-symbol {
+    color: #ecc359;
+    font-size: 18px;
+}
+
+#ppi-public-landing-preview .ppi-preview-stem {
+    width: 2px;
+    height: 24px;
+    margin: auto;
+    background: #e2edf2;
+    box-shadow: 1px 1px 3px #0008;
+}
+
+#ppi-public-landing-preview .ppi-preview-ground {
+    width: 7px;
+    height: 7px;
+    margin: auto;
+    border-radius: 50%;
+    background: white;
+    box-shadow: 0 0 0 3px #ffffff30;
+}
+
+#ppi-public-landing-preview .ppi-preview-link {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 4px;
+    color: white;
+}
+
+#ppi-public-landing-preview .ppi-preview-link-pin {
+    display: grid;
+    place-items: center;
+    width: 38px;
+    height: 38px;
+    border-radius: 50%;
+    background: rgba(29,63,85,.86);
+    border: 2px solid #fff;
+    box-shadow: 0 4px 10px #0005;
+}
+
+#ppi-public-landing-preview .ppi-preview-link-name {
+    max-width: 140px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 11px;
+    text-shadow: 0 1px 4px #000;
+}
+
+#ppi-public-landing-preview
+[data-style="minimal"] .ppi-preview-highlight {
+    border: none;
+    background: transparent;
+    backdrop-filter: none;
+    text-shadow: 0 2px 6px #000;
+}
+
+#ppi-public-landing-preview
+[data-style="card"] .ppi-preview-highlight {
+    background: rgba(245,248,250,.94);
+    color: #263745;
+    border-color: #b7c3ca;
+}
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-highlight {
+    background: #eac54d;
+    border: 2px solid #263541;
+    outline: 1px solid #263541;
+    outline-offset: -6px;
+    border-radius: 4px;
+    color: #202c34;
+    padding: 12px 18px;
+    text-align: center;
+    backdrop-filter: none;
+}
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-symbol {
+    display: none;
+}
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-stem {
+    width: 7px;
+    height: 38px;
+    background:
+        linear-gradient(90deg,#35434b,#c6ccd0,#56636d);
+}
+
+@media (max-width: 650px) {
+    #ppi-public-landing-preview .ppi-preview-object {
+        max-width: 150px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-highlight {
+        padding: 7px 10px;
+        font-size: 12px;
+    }
+}
+
+/* END PPI TOUR LANDING SPATIAL PREVIEW V1 */
 
 </style>

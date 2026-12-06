@@ -5509,6 +5509,226 @@
   }
 
 
+
+  /* PPI TOUR LANDING SPATIAL PREVIEW V1 */
+
+  function renderLandingPreview(image){
+
+    const layer=byId('ppi-public-landing-preview');
+
+    if(!layer || !image)return;
+
+    layer.replaceChildren();
+
+    const content=landing.querySelector(
+      '.ppi-public-landing-content'
+    );
+
+    const mobileView=landing.clientWidth<=650;
+
+    const panoramaStyle=
+      ppiResolvePanoramaHighlightStyle(
+        image.highlightStyle,
+        display.highlightStyle
+      );
+
+    const objects=[];
+
+    const validPosition=item=>
+      Number.isFinite(item?.yaw) &&
+      Number.isFinite(item?.pitch) &&
+      Math.abs(item.yaw)<=Math.PI &&
+      Math.abs(item.pitch)<=1.54;
+
+    const highlights=Array.isArray(image.highlights)
+      ? image.highlights.slice(0,20)
+      : [];
+
+    for(const item of highlights){
+
+      if(!ppiHighlightIsVisible(item) ||
+         !validPosition(item))continue;
+
+      objects.push({
+        type:'highlight',
+        item,
+        name:item.name || 'Highlight',
+        description:typeof item.description==='string'
+          ? item.description
+          : '',
+        style:ppiResolvePanoramaHighlightStyle(
+          item.highlightStyle,
+          panoramaStyle
+        )
+      });
+    }
+
+    for(const link of tour.links || []){
+
+      if(Number(link.from)!==Number(image.id) ||
+         !validPosition(link))continue;
+
+      const target=tour.images.find(
+        item=>Number(item.id)===Number(link.to)
+      );
+
+      if(!target)continue;
+
+      objects.push({
+        type:'link',
+        item:link,
+        name:String(target.name || 'Panorama')
+          .replace(/\.(jpe?g)$/i,''),
+        style:'connection'
+      });
+    }
+
+    if(!objects.length)return;
+
+    const w=landing.clientWidth;
+    const h=landing.clientHeight;
+
+    if(w<=0 || h<=0)return;
+
+    const bounds=landing.getBoundingClientRect();
+
+    const contentTop=content
+      ? content.getBoundingClientRect().top-bounds.top
+      : h*.6;
+
+    // Illustrative perspective, not measured 3D depth.
+    const bottom=Math.max(
+      h*.25,
+      Math.min(h*.78,contentTop-12)
+    );
+
+    const top=Math.max(24,h*.09);
+
+    if(bottom-top<70)return;
+
+    const widthMin=mobileView?.20:.22;
+    const widthMax=mobileView?.80:.86;
+
+    const positions=[];
+
+    const element=(tag,cls,text='')=>{
+      const el=document.createElement(tag);
+      el.className=cls;
+      if(text)el.textContent=text;
+      return el;
+    };
+
+    for(const obj of objects){
+
+      // Preserve the relative yaw and pitch ordering.
+      const horizontal=(obj.item.yaw+Math.PI)/(2*Math.PI);
+
+      const depth=Math.max(0,Math.min(
+        1,
+        .5-obj.item.pitch/Math.PI
+      ));
+
+      const x=w*(
+        widthMin+(widthMax-widthMin)*horizontal
+      );
+
+      const y=top+(bottom-top)*depth;
+
+      const town=obj.style==='town-sign';
+
+      positions.push({
+        ...obj,
+        x,
+        y:town?Math.max(y,bottom-5):y,
+        scale:town
+          ? (mobileView?.93:1.28)
+          : (.55+depth*.65)*(mobileView?.8:1),
+        order:town?1000:Math.round(depth*100)
+      });
+    }
+
+    positions.sort((a,b)=>a.order-b.order);
+
+    for(const obj of positions){
+
+      const node=element('div','ppi-preview-object');
+
+      node.dataset.style=obj.style;
+
+      node.style.left=obj.x+'px';
+      node.style.top=obj.y+'px';
+      node.style.zIndex=String(obj.order);
+
+      node.style.setProperty(
+        '--ppi-depth-scale',
+        String(obj.scale)
+      );
+
+      if(obj.type==='link'){
+
+        const pin=element('div','ppi-preview-link');
+
+        const icon=element(
+          'div','ppi-preview-link-pin','➜'
+        );
+
+        icon.style.fontSize='23px';
+
+        pin.append(
+          icon,
+          element(
+            'span',
+            'ppi-preview-link-name',
+            obj.name
+          )
+        );
+
+        node.append(pin);
+
+      }else{
+
+        const box=element(
+          'div','ppi-preview-highlight'
+        );
+
+        const symbol=element(
+          'span','ppi-preview-symbol','★'
+        );
+
+        const text=element(
+          'div','ppi-preview-highlight-text'
+        );
+
+        text.append(
+          element('span','ppi-preview-name',obj.name)
+        );
+
+        if(obj.description){
+
+          text.append(
+            element(
+              'span',
+              'ppi-preview-description',
+              obj.description
+            )
+          );
+        }
+
+        box.append(symbol,text);
+
+        node.append(
+          box,
+          element('div','ppi-preview-stem'),
+          element('div','ppi-preview-ground')
+        );
+      }
+
+      layer.append(node);
+    }
+  }
+
+  /* END PPI TOUR LANDING SPATIAL PREVIEW V1 */
+
   async function start() {
     try {
       const response=await fetch(api,{credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json'}});
@@ -5575,6 +5795,56 @@
       cover.onerror=()=>{cover.hidden=true;};
       landing.hidden=false;
       viewer.hidden=true;
+
+      // Preview rendering must never block the tour.
+
+      const refreshLandingPreview=()=>{
+
+        if(landing.hidden)return;
+
+        try{
+          renderLandingPreview(startImage);
+        }catch(error){
+          console.warn('Photo Sphere: Landing Preview',error);
+          byId('ppi-public-landing-preview')
+            ?.replaceChildren();
+        }
+      };
+
+      requestAnimationFrame(refreshLandingPreview);
+
+      let landingPreviewFrame=0;
+
+      const landingPreviewResize=new ResizeObserver(()=>{
+
+        cancelAnimationFrame(landingPreviewFrame);
+
+        landingPreviewFrame=
+          requestAnimationFrame(refreshLandingPreview);
+      });
+
+      landingPreviewResize.observe(landing);
+
+      const landingContent=landing.querySelector(
+        '.ppi-public-landing-content'
+      );
+
+      if(landingContent){
+        landingPreviewResize.observe(landingContent);
+      }
+
+      startButton.addEventListener('click',()=>{
+
+        landingPreviewResize.disconnect();
+
+        cancelAnimationFrame(landingPreviewFrame);
+
+        byId('ppi-public-landing-preview')
+          ?.replaceChildren();
+
+      },{once:true});
+
+
       status.textContent='';
       startButton.addEventListener('click',()=>{
         if(startButton.disabled)return;
