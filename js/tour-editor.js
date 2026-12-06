@@ -1531,8 +1531,7 @@
       showLandingPreview:byId('ppi-design-landing-preview').checked,
       showLandingPinNames:byId('ppi-design-landing-names').checked,
       showHighlights:byId('ppi-design-highlights').checked,
-      showLandingHighlights:
-        !byId('ppi-design-landing-highlights-hidden').checked,
+      showLandingHighlights:byId('ppi-design-landing-highlights-hidden').checked,
       showFullscreen:true,
       watermarkEnabled:byId('ppi-design-watermark-enabled').checked,
       watermarkId:byId('ppi-design-watermark-id').value,
@@ -6249,7 +6248,7 @@
 
       active.display={
         ...currentDesign(),
-        showLandingHighlights:!event.target.checked
+        showLandingHighlights:event.target.checked
       };
 
       ppiTourAutoSchedule();
@@ -6273,7 +6272,7 @@
     byId('ppi-design-highlights').checked=d.showHighlights!==false;
 
     byId('ppi-design-landing-highlights-hidden').checked=
-      d.showLandingHighlights===false;
+      d.showLandingHighlights!==false;
 
 
     const visibilityHost=
@@ -6480,8 +6479,7 @@
       showLandingPreview:byId('ppi-design-landing-preview').checked,
       showLandingPinNames:byId('ppi-design-landing-names').checked,
       showHighlights:byId('ppi-design-highlights').checked,
-      showLandingHighlights:
-        !byId('ppi-design-landing-highlights-hidden').checked,showFullscreen:true,
+      showLandingHighlights:byId('ppi-design-landing-highlights-hidden').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
       const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
         name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links),display:JSON.stringify(display)});

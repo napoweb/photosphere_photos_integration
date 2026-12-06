@@ -996,7 +996,7 @@ viewBox="0 0 24 24" aria-hidden="true">
             <div id="ppi-landing-preview-highlights-option">
 
             <label class="ppi-design-switch-v30">
-<span class="ppi-design-switch-caption-v30">Highlights in der Tour-Vorschau ausblenden</span>
+<span class="ppi-design-switch-caption-v30">Highlights in der Tour-Vorschau anzeigen</span>
 <input type="checkbox"
                      id="ppi-design-landing-highlights-hidden"
                      aria-describedby="ppi-design-landing-highlights-hint" role="switch">
@@ -1005,8 +1005,8 @@ viewBox="0 0 24 24" aria-hidden="true">
             <small id="ppi-design-landing-highlights-hint"
                    style="display:block;opacity:.75;font-size:11px;line-height:1.4;margin-top:3px">
               Highlight-Karten und Ortsschilder auf der
-              öffentlichen Tour-Startseite ausblenden.
-              Die Highlights innerhalb der Tour bleiben erhalten.
+              öffentlichen Tour-Startseite einblenden.
+              Die Highlights innerhalb der Tour bleiben unverändert.
             </small>
 
             </div>
