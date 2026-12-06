@@ -3557,7 +3557,7 @@
 }
 
 #ppi-public-landing #ppi-public-landing-description {
-    margin-top: 24px;
+    margin-top: 12px;
 }
 
 @media (max-width: 650px) {
@@ -4965,5 +4965,15 @@
 }
 
 /* END PPI LANDING EMPTY DESCRIPTION V43 */
+
+
+
+/* PPI LANDING DESCRIPTION SPACING V44 */
+
+#ppi-public-landing #ppi-public-landing-description {
+    line-height:1.5;
+}
+
+/* END PPI LANDING DESCRIPTION SPACING V44 */
 
 </style>
