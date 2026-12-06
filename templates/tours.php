@@ -11421,7 +11421,7 @@ a svg.ppi-feedback-external {
     position:absolute;
 
     top:6px;
-    right:6px;
+    right:0;
 
     z-index:2;
 
@@ -11430,20 +11430,20 @@ a svg.ppi-feedback-external {
     justify-content:center;
 
     gap:7px;
-    padding:3px 6px;
+    padding:3px 8px;
 
     box-sizing:border-box;
 
-    color:#fff;
+    color:var(--color-text-maxcontrast);
 
-    background:rgba(35,52,63,.83);
+    background:var(--color-main-background);
 
-    border:1px solid rgba(255,255,255,.20);
-    border-radius:5px;
+    border:0;
+    border-radius:5px 0 0 5px;
 
     box-shadow:0 2px 5px rgba(0,0,0,.24);
 
-    backdrop-filter:blur(4px);
+    backdrop-filter:none;
 
     font-size:11px;
     font-weight:600;
@@ -11463,7 +11463,7 @@ a svg.ppi-feedback-external {
 
     gap:3px;
 
-    color:#fff;
+    color:var(--color-text-maxcontrast);
 
     transition:none!important;
     animation:none!important;
@@ -11480,13 +11480,13 @@ a svg.ppi-feedback-external {
 .ppi-graph-information-item[data-type="highlights"]
 .ppi-graph-information-icon {
 
-    color:#eac15a;
+    color:#c89a22;
 }
 
 #ppi-tours-app .ppi-graph-information-value {
 
     font-variant-numeric:tabular-nums;
-    color:#fff;
+    color:var(--color-text-maxcontrast);
 }
 
 /* Der vorhandene innere Schatten bleibt
