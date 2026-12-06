@@ -2,6 +2,10 @@
 
 ### Neue Funktionen
 
+- Individuelle Highlight-Designs mit Vererbung der Panorama-Einstellungen.
+- Perspektivische Highlight-Vorschaubilder im Touren-Editor.
+- Filmische Highlight-Beschreibungen mit adaptiver Lesezeit.
+- Integriertes GitHub-Feedback- und Community-Menü.
 - Integrierte Besucherstatistiken für 360°-Touren und Startseiten.
 - Besucherzähler direkt in der Verwaltungsübersicht.
 - Detaillierte Tages-, Wochen-, Monats- und Jahresstatistiken.
@@ -15,6 +19,11 @@
 
 ### Verbesserungen
 
+- Sanftere Kamerabewegungen und Geschwindigkeitsübergänge.
+- Verbesserte Darstellung von Ortsschildern und Infotafeln.
+- Optimierte Highlight-Beschreibungsfelder und Vorschaubilder.
+- Zweisprachige Community- und Sicherheitsdokumentation.
+- Vertrauliche Meldung von Sicherheitslücken über GitHub.
 - Datenschutzorientierte Besucherzählung ohne Speicherung von IP-Adressen durch die Statistikfunktion.
 - Keine externen Analysedienste und keine zusätzlichen Tracking-Cookies.
 - Sitzungsbasierter Wiederholungsschutz für Besucheraufrufe.
