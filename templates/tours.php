@@ -976,31 +976,31 @@ viewBox="0 0 24 24" aria-hidden="true">
               Sichtbare Tour-Elemente
             </strong>
 
-            <label>
-              <input type="checkbox" id="ppi-design-title" checked>
-              Tour-Titel anzeigen
-            </label>
+            <label class="ppi-design-switch-v30">
+<span class="ppi-design-switch-caption-v30">Tour-Titel anzeigen</span>
+<input type="checkbox" id="ppi-design-title" checked role="switch">
+</label>
 
-            <label>
-              <input type="checkbox" id="ppi-design-nav" checked>
-              Panorama-Navigation anzeigen
-            </label>
+            <label class="ppi-design-switch-v30">
+<span class="ppi-design-switch-caption-v30">Panorama-Navigation anzeigen</span>
+<input type="checkbox" id="ppi-design-nav" checked role="switch">
+</label>
 
-            <label>
-              <input type="checkbox" id="ppi-design-highlights"
+            <label class="ppi-design-switch-v30">
+<span class="ppi-design-switch-caption-v30">Highlights anzeigen</span>
+<input type="checkbox" id="ppi-design-highlights"
                      aria-describedby="ppi-design-highlights-hint"
-                     checked>
-              Highlights anzeigen
-            </label>
+                     checked role="switch">
+</label>
 
             <div id="ppi-landing-preview-highlights-option">
 
-            <label>
-              <input type="checkbox"
+            <label class="ppi-design-switch-v30">
+<span class="ppi-design-switch-caption-v30">Highlights in der Tour-Vorschau ausblenden</span>
+<input type="checkbox"
                      id="ppi-design-landing-highlights-hidden"
-                     aria-describedby="ppi-design-landing-highlights-hint">
-              Highlights in der Tour-Vorschau ausblenden
-            </label>
+                     aria-describedby="ppi-design-landing-highlights-hint" role="switch">
+</label>
 
             <small id="ppi-design-landing-highlights-hint"
                    style="display:block;opacity:.75;font-size:11px;line-height:1.4;margin-top:3px">
@@ -11914,5 +11914,139 @@ a svg.ppi-feedback-external {
 }
 
 /* END PPI TOUR PREVIEW MENU V29 */
+
+
+
+/* PPI TOUR DESIGN SWITCHES V30 */
+
+.ppi-design-switch-v30 {
+    display:flex!important;
+    align-items:center!important;
+    justify-content:space-between!important;
+    gap:14px!important;
+    min-height:32px!important;
+    width:100%!important;
+    box-sizing:border-box!important;
+    margin:10px 0!important;
+    cursor:pointer;
+}
+
+.ppi-design-switch-caption-v30 {
+    flex:1 1 auto;
+    min-width:0;
+    font-size:13px;
+    font-weight:600;
+    line-height:1.4;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"] {
+
+    appearance:none!important;
+    -webkit-appearance:none!important;
+
+    position:relative!important;
+    display:inline-block!important;
+
+    flex:0 0 44px!important;
+
+    width:44px!important;
+    min-width:44px!important;
+    max-width:44px!important;
+
+    height:26px!important;
+    min-height:26px!important;
+
+    padding:0!important;
+    margin:0!important;
+
+    border:0!important;
+    border-radius:20px!important;
+
+    background:#b5b5b5!important;
+    background-image:none!important;
+
+    box-shadow:none!important;
+
+    cursor:pointer!important;
+
+    transition:background-color .18s ease!important;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"]::before {
+
+    content:""!important;
+
+    position:absolute!important;
+
+    top:3px!important;
+    left:3px!important;
+
+    width:20px!important;
+    height:20px!important;
+
+    border:0!important;
+    border-radius:50%!important;
+
+    background:#fff!important;
+    box-shadow:none!important;
+
+    transform:translateX(0)!important;
+
+    transition:transform .18s ease!important;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"]::after {
+    content:none!important;
+    display:none!important;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"]:checked {
+
+    background:var(
+        --color-primary-element,
+        #0078b8
+    )!important;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"]:checked::before {
+    transform:translateX(18px)!important;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"]:focus-visible {
+
+    outline:2px solid var(
+        --color-primary-element,
+        #0078b8
+    )!important;
+
+    outline-offset:3px!important;
+}
+
+.ppi-design-switch-v30 input[type="checkbox"]:disabled {
+
+    opacity:.5!important;
+    cursor:not-allowed!important;
+}
+
+#ppi-landing-preview-highlights-option {
+    padding-top:0!important;
+    margin-top:10px!important;
+}
+
+#ppi-landing-preview-highlights-option
+.ppi-design-switch-v30 {
+    margin-top:0!important;
+    margin-bottom:4px!important;
+}
+
+@media (prefers-reduced-motion:reduce) {
+
+    .ppi-design-switch-v30 input,
+    .ppi-design-switch-v30 input::before {
+        transition:none!important;
+    }
+}
+
+/* END PPI TOUR DESIGN SWITCHES V30 */
 
 </style>
