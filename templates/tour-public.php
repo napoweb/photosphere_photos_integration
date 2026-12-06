@@ -4531,4 +4531,28 @@
 
 /* END PPI TOUR LANDING ATMOSPHERIC DEPTH V13 */
 
+
+/* PPI TOUR LANDING SIGN PERSPECTIVE V14 */
+
+/* Only the selected foreground town sign.
+   Frame, face and text share the same perspective.
+   The supporting pole remains vertical. */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="town-sign"][data-foreground="true"]
+.ppi-preview-sign-frame {
+
+    transform-origin: center center;
+
+    transform:
+        perspective(420px)
+        rotateY(-12deg);
+
+    backface-visibility: hidden;
+
+    -webkit-backface-visibility: hidden;
+}
+
+/* END PPI TOUR LANDING SIGN PERSPECTIVE V14 */
+
 </style>
