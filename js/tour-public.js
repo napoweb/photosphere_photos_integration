@@ -5837,7 +5837,7 @@
 
 
 
-    /* PPI LANDING GRAPH LAYOUT V13 */
+    /* PPI LANDING GRAPH LAYOUT V15 */
 
     const positions=[];
 
@@ -5859,6 +5859,40 @@
     // except for the actual title and description block.
 
     const margin=20;
+
+    /* PPI LANDING ADAPTIVE DEPTH V15 */
+
+    const highlightCount=objects.filter(
+      obj=>obj.type==='highlight'
+    ).length;
+
+    const panoramaCount=objects.filter(
+      obj=>obj.type==='link'
+    ).length;
+
+    // Highlights occupy less visual space than pins.
+    const elementDensity=
+      panoramaCount+highlightCount*.45;
+
+    const densityPressure=Math.max(
+      0,
+      Math.min(
+        1,
+        (elementDensity-5)/18
+      )
+    );
+
+    // Larger tours receive stronger perspective.
+    const depthRatio=
+      .65-densityPressure*.10;
+
+    // Preserve more empty space above the composition.
+    const topClearance=Math.max(
+      margin,
+      h*(mobileView ? .10 : .17)
+    );
+
+    /* END PPI LANDING ADAPTIVE DEPTH V15 */
 
     const textBounds=
       content ? content.getBoundingClientRect() : null;
@@ -5923,10 +5957,18 @@
         : 1.15
       )*density;
 
-    const backY=Math.max(
-      margin+65,
-      startY-(startY-margin)*(
-        1-Math.pow(.58,Math.max(1,maxLevel))
+    const backY=Math.min(
+      startY,
+      Math.max(
+
+        topClearance+65,
+
+        startY-(startY-topClearance)*(
+          1-Math.pow(
+            .58,
+            Math.max(1,maxLevel)
+          )
+        )
       )
     );
 
@@ -5958,8 +6000,8 @@
         ? startScale
 
         : Math.max(
-            .18,
-            startScale*Math.pow(.65,level)
+            .12,
+            startScale*Math.pow(depthRatio,level)
           );
 
       let x=startX;
@@ -6105,7 +6147,9 @@
 
         parent.scale*
 
-        (obj.style==='town-sign' ? .64 : .44)
+        (obj.style==='town-sign'
+          ? .64
+          : .44*(1-densityPressure*.15))
       );
 
       positions.push({
@@ -6136,7 +6180,7 @@
       });
     }
 
-    /* END PPI LANDING GRAPH LAYOUT V13 */
+    /* END PPI LANDING GRAPH LAYOUT V15 */
 
 
 
@@ -6628,8 +6672,8 @@
               : 0;
 
         const shiftY=
-          rect.top<bounds.top+margin
-            ? bounds.top+margin-rect.top
+          rect.top<bounds.top+topClearance
+              ? bounds.top+topClearance-rect.top
             : rect.bottom>bounds.bottom-margin
               ? bounds.bottom-margin-rect.bottom
               : 0;
@@ -6655,7 +6699,7 @@
         const outside=
           rect.left<bounds.left+margin ||
           rect.right>bounds.right-margin ||
-          rect.top<bounds.top+margin ||
+          rect.top<bounds.top+topClearance ||
           rect.bottom>bounds.bottom-margin;
 
         if(outside)continue;
@@ -6702,10 +6746,44 @@
       if(animate){
 
         const ordered=Array.from(layer.children)
-          .sort((a,b)=>
-            Number(a.style.zIndex)-
-            Number(b.style.zIndex)
-          );
+          .sort((a,b)=>{
+
+            const aFront=
+              a.dataset.foreground==='true';
+
+            const bFront=
+              b.dataset.foreground==='true';
+
+            if(aFront!==bFront){
+
+              return aFront ? -1 : 1;
+            }
+
+            const aLevel=
+              Number(a.dataset.level || 0);
+
+            const bLevel=
+              Number(b.dataset.level || 0);
+
+            if(aLevel!==bLevel){
+
+              return aLevel-bLevel;
+            }
+
+            const aPin=
+              a.dataset.style==='connection';
+
+            const bPin=
+              b.dataset.style==='connection';
+
+            if(aPin!==bPin){
+
+              return aPin ? -1 : 1;
+            }
+
+            return Number(b.style.zIndex)-
+                   Number(a.style.zIndex);
+          });
 
         const interval=ordered.length>1
           ? Math.min(170,950/(ordered.length-1))
