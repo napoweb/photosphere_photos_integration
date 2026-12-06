@@ -4652,4 +4652,90 @@
 
 /* END PPI TOUR LANDING SHARP RENDERING V17 */
 
+
+/* PPI TOUR LANDING VECTOR SIGN V19 */
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-link-name {
+
+    font-size: 6px !important;
+    line-height: 1.25 !important;
+
+    display: block;
+
+    width: max-content;
+    max-width: 110px !important;
+
+    margin: 3px auto 0 !important;
+    padding: 2px 4px !important;
+
+    white-space: nowrap !important;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    border-radius: 3px;
+
+    background: rgba(15,28,38,.26);
+    text-shadow: 0 1px 2px #0008;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-native-sign {
+
+    width: max-content !important;
+    max-width: none !important;
+
+    filter: none !important;
+    will-change: auto !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign-wrapper {
+
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+
+    width: max-content;
+    max-width: none;
+
+    opacity: 1 !important;
+    filter: none !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign {
+
+    display: block;
+
+    flex-shrink: 0;
+
+    max-width: none !important;
+
+    overflow: visible;
+
+    transform: none !important;
+    filter: none !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign-pole {
+
+    display: block;
+
+    flex-shrink: 0;
+
+    background: linear-gradient(
+        90deg,
+        #818b8e,
+        #d1d9da 45%,
+        #aab4b6 75%,
+        #818b8e
+    );
+
+    border-radius: 0 0 3px 3px;
+}
+
+/* END PPI TOUR LANDING VECTOR SIGN V19 */
+
 </style>

@@ -5972,6 +5972,172 @@
       )
     );
 
+
+    /* PPI LANDING SIGN VECTOR V19 */
+
+    function renderForegroundTownSign(obj){
+
+      const ns='http://www.w3.org/2000/svg';
+
+      // Render at the final visual size.
+      const factor=obj.scale;
+
+      const width=Math.round(108*factor);
+      const height=Math.round(72*factor);
+
+      const svg=document.createElementNS(ns,'svg');
+
+      svg.setAttribute('width',String(width));
+      svg.setAttribute('height',String(height));
+
+      svg.setAttribute(
+        'viewBox',
+        `0 0 ${width} ${height}`
+      );
+
+      svg.setAttribute('aria-hidden','true');
+
+      svg.classList.add('ppi-preview-vector-sign');
+
+      const add=(tag,attrs,text)=>{
+
+        const el=document.createElementNS(ns,tag);
+
+        for(const [key,value] of Object.entries(attrs)){
+
+          el.setAttribute(key,String(value));
+        }
+
+        if(text!==undefined){
+
+          el.textContent=text;
+        }
+
+        svg.append(el);
+
+        return el;
+      };
+
+      // Slight trapezoid: left edge farther away.
+      const outline=inset=>{
+
+        const l=inset;
+        const r=width-inset;
+        const t=inset;
+        const b=height-inset;
+
+        const depth=height*.065;
+
+        return [
+          `M ${l} ${t+depth}`,
+          `L ${r} ${t}`,
+          `L ${r} ${b}`,
+          `L ${l} ${b-depth}`,
+          'Z'
+        ].join(' ');
+      };
+
+      // Metal frame.
+      add('path',{
+        d:outline(3),
+        fill:'#929c9e',
+        stroke:'#d4dcdf',
+        'stroke-width':3,
+        'stroke-linejoin':'round'
+      });
+
+      // Yellow sign face.
+      add('path',{
+        d:outline(7),
+        fill:'#ffbf00',
+        stroke:'#202020',
+        'stroke-width':2.5,
+        'stroke-linejoin':'round'
+      });
+
+      // Inner black border.
+      add('path',{
+        d:outline(12),
+        fill:'none',
+        stroke:'#202020',
+        'stroke-width':1.5,
+        'stroke-linejoin':'round'
+      });
+
+      const fontSize=Math.max(
+        10,
+        Math.round(12*factor)
+      );
+
+      const textStyle={
+        fill:'#161616',
+        'text-anchor':'middle',
+        'font-family':'Bahnschrift, DIN, Arial, sans-serif',
+        'text-rendering':'geometricPrecision'
+      };
+
+      const title=add('text',{
+        ...textStyle,
+        x:width*.51,
+        y:height*.40,
+        'font-size':fontSize,
+        'font-weight':700
+      },String(obj.name || ''));
+
+      const description=add('text',{
+        ...textStyle,
+        x:width*.51,
+        y:height*.72,
+        'font-size':Math.max(
+          8,
+          Math.round(7*factor)
+        )
+      },String(obj.description || ''));
+
+      // Keep the text sharp and fit long names.
+      function fitText(el,maxWidth){
+
+        const value=Array.from(el.textContent);
+
+        while(
+          el.getComputedTextLength()>maxWidth &&
+          value.length>1
+        ){
+
+          value.pop();
+
+          el.textContent=value.join('')+'…';
+        }
+      }
+
+      const wrapper=element(
+        'div','ppi-preview-vector-sign-wrapper'
+      );
+
+      const pole=element(
+        'div','ppi-preview-vector-sign-pole'
+      );
+
+      pole.style.width=
+        Math.round(5*factor)+'px';
+
+      pole.style.height=
+        Math.round(27*factor)+'px';
+
+      wrapper.append(svg,pole);
+
+      return {
+        wrapper,
+        fit:()=>{
+
+          fitText(title,width-30);
+          fitText(description,width-30);
+        }
+      };
+    }
+
+    /* END PPI LANDING SIGN VECTOR V19 */
+
     const panoramaPositions=new Map();
 
     for(const obj of objects){
@@ -6431,7 +6597,24 @@
         String(obj.scale)
       );
 
-      if(obj.type==='link'){
+      let vectorSign=null;
+
+      if(obj.foreground && obj.style==='town-sign'){
+
+        vectorSign=renderForegroundTownSign(obj);
+
+        node.classList.add('ppi-preview-native-sign');
+
+        // Size is already represented in SVG geometry.
+        // Do not upscale a rasterized text layer.
+
+        node.style.setProperty(
+          '--ppi-depth-scale','1'
+        );
+
+        node.append(vectorSign.wrapper);
+
+      }else if(obj.type==='link'){
 
         const pin=element('div','ppi-preview-link');
 
@@ -6654,6 +6837,12 @@
 
       layer.append(node);
 
+      if(vectorSign){
+
+        vectorSign.fit();
+      }
+
+
       let placed=false;
 
       // Prefer complete, collision-free objects.
@@ -6689,7 +6878,9 @@
 
         node.style.setProperty(
           '--ppi-depth-scale',
-          String(obj.scale*fitScale)
+          String(
+            vectorSign ? 1 : obj.scale*fitScale
+          )
         );
 
         for(const [dx,dy] of candidates){
@@ -6734,6 +6925,7 @@
                 '.ppi-preview-target-thumb,'+
                 '.ppi-preview-highlight,'+
                 '.ppi-preview-original-sign,'+
+                 '.ppi-preview-vector-sign-wrapper,'+
                  '.ppi-preview-sign-frame,'+
                 '.ppi-preview-stem,'+
                 '.ppi-preview-ground'
