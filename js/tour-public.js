@@ -6094,119 +6094,160 @@
         )
       },String(obj.description || ''));
 
-      // Keep the text sharp and fit long names.
-      function fitText(el,maxWidth){
 
-        const value=Array.from(el.textContent);
+      /* PPI LANDING SIGN TYPOGRAPHY V26 */
 
-        while(
-          el.getComputedTextLength()>maxWidth &&
-          value.length>1
-        ){
+      function renderPerspectiveText(
+        el,value,minSize,maxSize,tilt
+      ){
 
-          value.pop();
+        const chars=Array.from(value);
+        const baseSize=Number(el.getAttribute('font-size'));
+        const baseline=Number(el.getAttribute('y'));
+        const availableWidth=Math.max(1,width-36);
 
-          el.textContent=value.join('')+'…';
+        el.removeAttribute('transform');
+        el.setAttribute('x','0');
+        el.setAttribute('y','0');
+
+        el.style.setProperty(
+          'text-anchor','start','important'
+        );
+
+        el.setAttributeNS(
+          'http://www.w3.org/XML/1998/namespace',
+          'xml:space','preserve'
+        );
+
+        el.replaceChildren();
+
+        if(!chars.length)return;
+
+        const canvas=document.createElement('canvas');
+        const ctx=canvas.getContext('2d');
+
+        if(!ctx){
+
+          el.textContent=value;
+          el.setAttribute('x',String(width/2));
+          el.setAttribute('y',String(baseline));
+
+          el.style.setProperty(
+            'text-anchor','middle','important'
+          );
+
+          return;
+        }
+
+        const computed=getComputedStyle(el);
+
+        const family=computed.fontFamily;
+        const weight=computed.fontWeight;
+
+        const glyphs=chars.map((char,index)=>{
+
+          const progress=chars.length===1
+            ? .5
+            : index/(chars.length-1);
+
+          const size=baseSize*(
+            minSize+(maxSize-minSize)*progress
+          );
+
+          ctx.font=weight+' '+size+'px '+family;
+
+          return {
+
+            char,
+            progress,
+            size,
+            advance:ctx.measureText(char).width
+          };
+        });
+
+        const total=glyphs.reduce(
+          (sum,glyph)=>sum+glyph.advance,0
+        );
+
+        let fit=Math.min(
+          1,
+          availableWidth/Math.max(1,total)
+        );
+
+        function draw(){
+
+          el.replaceChildren();
+
+          let x=(width-total*fit)/2;
+
+          for(const glyph of glyphs){
+
+            const span=document.createElementNS(
+              ns,'tspan'
+            );
+
+            span.textContent=glyph.char;
+
+            span.setAttribute('x',x.toFixed(3));
+
+            span.setAttribute(
+              'y',
+              (
+                baseline+
+                height*tilt*(glyph.progress-.5)
+              ).toFixed(3)
+            );
+
+            span.style.setProperty(
+              'font-size',
+              (glyph.size*fit).toFixed(3)+'px',
+              'important'
+            );
+
+            span.style.setProperty(
+              'text-anchor','start','important'
+            );
+
+            el.append(span);
+
+            x+=glyph.advance*fit;
+          }
+        }
+
+        draw();
+
+        let box=el.getBBox();
+
+        if(box.width>availableWidth){
+
+          fit*=availableWidth/box.width;
+
+          draw();
+
+          box=el.getBBox();
+        }
+
+        // Center the actual rendered glyph bounds.
+
+        if(box.width>0){
+
+          const shift=
+            width/2-(box.x+box.width/2);
+
+          for(const span of el.children){
+
+            span.setAttribute(
+              'x',
+              (
+                Number(span.getAttribute('x'))+
+                shift
+              ).toFixed(3)
+            );
+          }
         }
       }
 
-      /* PPI LANDING SIGN TEXT PERSPECTIVE V23 */
-
-      function styleTownSignTitle(){
-
-        title.removeAttribute('transform');
-        description.removeAttribute('transform');
-
-        const rawTitle=String(obj.name || '');
-        const chars=Array.from(rawTitle);
-
-        title.textContent='';
-
-        chars.forEach((char,index)=>{
-
-          const progress=index/
-            Math.max(1,chars.length-1);
-
-          const span=document.createElementNS(
-            svg.namespaceURI,'tspan'
-          );
-
-          span.textContent=char;
-
-          span.setAttribute(
-            'font-size',
-            (fontSize*(.75+progress*.50)).toFixed(2)
-          );
-
-          const baseline=Number(
-            title.getAttribute('y')
-          );
-
-          span.setAttribute(
-            'y',
-            (
-              baseline-
-              height*.018*(progress-.5)
-            ).toFixed(2)
-          );
-
-          title.append(span);
-        });
-      }
-
-      styleTownSignTitle();
-
-      /* PPI LANDING SIGN DESCRIPTION V23 */
-
-      function styleTownSignDescription(){
-
-        const chars=Array.from(
-          String(obj.description || '')
-        );
-
-        const baseSize=Number(
-          description.getAttribute('font-size')
-        );
-
-        description.textContent='';
-
-        chars.forEach((char,index)=>{
-
-          const progress=index/
-            Math.max(1,chars.length-1);
-
-          const span=document.createElementNS(
-            svg.namespaceURI,'tspan'
-          );
-
-          span.textContent=char;
-
-          span.setAttribute(
-            'font-size',
-            (baseSize*(.75+progress*.50)).toFixed(2)
-          );
-
-          const baseline=Number(
-            description.getAttribute('y')
-          );
-
-          span.setAttribute(
-            'y',
-            (
-              baseline+
-              height*.028*(progress-.5)
-            ).toFixed(2)
-          );
-
-          description.append(span);
-        });
-      }
-
-      styleTownSignDescription();
-
-      /* END PPI LANDING SIGN DESCRIPTION V23 */
-
-/* END PPI LANDING SIGN TEXT PERSPECTIVE V23 */
+      /* END PPI LANDING SIGN TYPOGRAPHY V26 */
 
       const wrapper=element(
         'div','ppi-preview-vector-sign-wrapper'
@@ -6228,8 +6269,21 @@
         wrapper,
         fit:()=>{
 
-          fitText(title,width-30);
-          fitText(description,width-30);
+          renderPerspectiveText(
+            title,
+            String(obj.name || ''),
+            .75,
+            1.25,
+            -.018
+          );
+
+          renderPerspectiveText(
+            description,
+            String(obj.description || ''),
+            .60,
+            1.40,
+            .045
+          );
         }
       };
     }
