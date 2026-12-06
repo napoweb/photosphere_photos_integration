@@ -4934,4 +4934,36 @@
 
 
 
+
+
+/* PPI LANDING EMPTY DESCRIPTION V43 */
+
+.ppi-public-landing-content
+.ppi-public-landing-meta:has(
+    + button
+) {
+
+    margin-bottom:24px!important;
+}
+
+/* Also handle an existing but hidden description. */
+
+.ppi-public-landing-content
+.ppi-public-landing-meta:has(
+    + [hidden] + button
+) {
+
+    margin-bottom:24px!important;
+}
+
+.ppi-public-landing-content
+.ppi-public-landing-meta:has(
+    + :empty + button
+) {
+
+    margin-bottom:24px!important;
+}
+
+/* END PPI LANDING EMPTY DESCRIPTION V43 */
+
 </style>
