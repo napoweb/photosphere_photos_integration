@@ -6152,6 +6152,40 @@
 
   function ppiSyncLandingPinNames(){
 
+    /* PPI TOUR PREVIEW MENU V29 */
+
+    const highlightOption=byId(
+      'ppi-landing-preview-highlights-option'
+    );
+
+    const namesOption=byId(
+      'ppi-landing-preview-names-option'
+    );
+
+    const highlightField=byId(
+      'ppi-design-landing-highlights-hidden'
+    );
+
+    const previewEnabled=byId(
+      'ppi-design-landing-preview'
+    ).checked;
+
+    if(highlightOption && namesOption && highlightField){
+
+      if(namesOption.nextElementSibling!==highlightOption){
+        namesOption.after(highlightOption);
+      }
+
+      highlightField.disabled=!previewEnabled;
+
+      highlightOption.style.opacity=
+        previewEnabled ? '1' : '.45';
+    }
+
+    /* END PPI TOUR PREVIEW MENU V29 */
+
+
+
     const enabled=
       byId('ppi-design-landing-preview').checked;
 

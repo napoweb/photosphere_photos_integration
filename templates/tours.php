@@ -993,7 +993,7 @@ viewBox="0 0 24 24" aria-hidden="true">
               Highlights anzeigen
             </label>
 
-            <!-- PPI LANDING HIGHLIGHT VISIBILITY V28 -->
+            <div id="ppi-landing-preview-highlights-option">
 
             <label>
               <input type="checkbox"
@@ -1009,7 +1009,7 @@ viewBox="0 0 24 24" aria-hidden="true">
               Die Highlights innerhalb der Tour bleiben erhalten.
             </small>
 
-            <!-- END PPI LANDING HIGHLIGHT VISIBILITY V28 -->
+            </div>
 
 
             <small id="ppi-design-highlights-hint"
@@ -11891,5 +11891,28 @@ a svg.ppi-feedback-external {
 }
 
 
+
+
+/* PPI TOUR PREVIEW MENU V29 */
+
+#ppi-landing-preview-highlights-option {
+    margin-top: 10px;
+    padding-top: 10px;
+    padding-left: 12px;
+}
+
+#ppi-landing-preview-highlights-option small {
+    display: block;
+    margin-top: 4px;
+    opacity: .75;
+    font-size: 11px;
+    line-height: 1.4;
+}
+
+#ppi-landing-preview-highlights-option input:disabled {
+    cursor: not-allowed;
+}
+
+/* END PPI TOUR PREVIEW MENU V29 */
 
 </style>
