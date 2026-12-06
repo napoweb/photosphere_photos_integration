@@ -7094,7 +7094,8 @@ label > input[type="checkbox"] {
   :is(.ppi-hotspot-map-pin,.ppi-hotspot-chat-pin,.ppi-hotspot-label-pin,
       .ppi-hotspot-gps-pin,.ppi-hotspot-you-pin,.ppi-hotspot-outline-pin)
   > .ppi-hotspot-pin-figure {
-  z-index:2!important;
+  /* PPI SVG PIN LAYER FIX V42 */
+  z-index:3!important;
   filter:none!important;
 }
 /* End PPI PREVIEW SVG SHADOW AND INNER FRAME V25 */
