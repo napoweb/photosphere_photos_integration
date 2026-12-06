@@ -5917,6 +5917,7 @@ label > input[type="checkbox"] {
     row-gap: 8px !important;
     align-items: center;
     width: 100%;
+    max-width: 265px;
     margin-top: 4px !important;
     margin-bottom: 4px !important;
     line-height: 1.25;
