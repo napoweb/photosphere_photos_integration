@@ -1,3 +1,45 @@
+## 0.4.71
+
+### Neue Funktionen
+
+- Neue räumliche Tour-Vorschau auf öffentlichen Tour-Startseiten mit Panoramavorschaubildern, Verbindungspins, Highlights und Ortsschildern.
+- Automatische räumliche Anordnung anhand tatsächlich verbundener Panoramen und ihrer Entfernung zum Startpanorama.
+- Dynamische Größenanpassung und Tiefenstaffelung abhängig von der Anzahl der dargestellten Elemente.
+- Animierte Einblendung der räumlichen Vorschau, beginnend mit den Vordergrundelementen.
+- Individuell aktivierbare räumliche Tour-Vorschau für jede Tour.
+- Separat konfigurierbare Anzeige von Hotspot-Namen und Highlights innerhalb der räumlichen Vorschau.
+- Individuelle öffentliche Sichtbarkeit der Besucherzahlen mit der Möglichkeit, die globale Anzeigevorgabe pro Tour zu übernehmen oder zu überschreiben.
+- Integrierte Besucherzahlen auf der öffentlichen Tour-Startseite.
+
+### Verbesserungen
+
+- Optimierte räumliche Verteilung mit automatischer Kollisionsvermeidung zwischen Panoramapins, Highlights und Tour-Informationen.
+- Verwendung der originalen SVG-Pin-Designs einschließlich individueller Farben und Panoramavorschaubilder.
+- Gestochen scharfe SVG-Ortsschilder mit perspektivischer Schildform und dynamischer Schriftgestaltung.
+- Verbesserte Darstellung der Highlight-Verbindungsstäbe und ihrer Endpunkte auch bei kleinen Darstellungsgrößen.
+- Optimierte räumliche Vorschau für Smartphones mit angepasster Tiefenstaffelung, Größenverteilung und Ausrichtung oberhalb des Tourtitels.
+- Vermeidung unnötiger Neuberechnungen der räumlichen Vorschau.
+- Berücksichtigung der Systemeinstellung für reduzierte Animationen.
+- Einheitliche Schiebeschalter und übersichtlich gruppierte Sichtbarkeitseinstellungen im Tour-Editor.
+- Aktualisierte Design-Vorschauen für Infotafeln und Ortsschilder.
+- Infotafel als Standard-Highlight-Design für neu erstellte Touren.
+- Weiße SVG-Pins als Standard für neu erstellte Touren.
+- Verbesserte Abstände und Lesbarkeit der Tour-Beschreibungen.
+- Globale Besucherzählung bleibt Voraussetzung für die öffentliche Anzeige von Besucherzahlen.
+
+### Fehlerbehebungen
+
+- Korrigierte Anzeige von Highlight-Beschreibungen bei Highlights, die von der automatischen Kameraführung ausgeschlossen sind.
+- Korrigierte Ebenenreihenfolge zwischen SVG-Pins und Panoramavorschaubildern im Panorama-Editor.
+- Verbesserte Schärfe perspektivisch verkleinerter Vorschau-Elemente.
+- Korrigierte Ausrichtung und Größenanpassung der Ortsschild-Beschriftungen.
+- Beseitigung sichtbarer Lücken zwischen Ortsschildern und Schildmasten.
+- Korrigierte Darstellung sehr kleiner Highlight-Verbindungsstäbe.
+- Entfernung veralteter Verbindungslinien aus den Design-Vorschauen.
+- Korrigierte Zuordnung der Infotafel-Design-Vorschau.
+- Einheitliche Schalterrichtung für die Sichtbarkeit von Vorschau-Elementen.
+- Korrigierte Abstände zwischen Tour-Metadaten und Startschaltfläche bei fehlender Tour-Beschreibung.
+
 ## 0.4.70
 
 ### Neue Funktionen
