@@ -5545,7 +5545,6 @@
       );
 
     const objects=[];
-    const originalPinAssets={"map-pin": "img/hotspot-map-pin.svg", "outline-pin": "img/hotspot-outline-pin.svg", "gps-pin": "img/hotspot-gps-pin.svg", "label-pin": "img/hotspot-label-pin.svg", "you-pin": "img/hotspot-you-pin.svg"};
 
     const validPosition=item=>
       Number.isFinite(item?.yaw) &&
@@ -5778,6 +5777,7 @@
           'div','ppi-preview-link-pin'
         );
 
+
         const style=surface.dataset.hotspotStyle || 'classic';
 
         icon.dataset.pinStyle=style;
@@ -5786,169 +5786,24 @@
           display.svgPinColor || ''
         ) ? display.svgPinColor : '#1687bc';
 
-        icon.style.setProperty('--ppi-preview-pin-color',color);
-
-        const ns='http://www.w3.org/2000/svg';
-
-        const svg=document.createElementNS(ns,'svg');
-
-        svg.setAttribute('viewBox','0 0 64 84');
-        svg.setAttribute('aria-hidden','true');
-
-        const add=(name,attrs)=>{
-          const el=document.createElementNS(ns,name);
-
-          for(const [key,value] of Object.entries(attrs)){
-            el.setAttribute(key,String(value));
-          }
-
-          svg.append(el);
-          return el;
+        const files={
+          'map-pin':'hotspot-map-pin.svg',
+          'label-pin':'hotspot-label-pin.svg',
+          'outline-pin':'hotspot-outline-pin.svg',
+          'gps-pin':'hotspot-gps-pin.svg',
+          'you-pin':'hotspot-you-pin.svg'
         };
 
-        if(style==='classic' || style==='blue'){
+        // Same asset resolver as tour-sphere.js.
 
-          const fill=style==='blue'
-            ? '#1687bc'
-            : '#f5f7f8';
-
-          add('circle',{
-            cx:32,cy:11,r:8,fill
-          });
-
-          add('path',{
-            d:'M32 23L32 49 M14 13L32 30L50 13 M32 48L19 79 M32 48L45 79',
-            stroke:fill,
-            'stroke-width':9,
-            'stroke-linecap':'round',
-            'stroke-linejoin':'round',
-            fill:'none'
-          });
-
-        }else{
-
-          const outline=style==='outline-pin';
-
-          add('path',{
-            d:'M32 79C25 65 5 43 5 29C5 13 17 4 32 4C47 4 59 13 59 29C59 43 39 65 32 79Z M15 29a17 17 0 1 0 34 0a17 17 0 1 0-34 0Z',
-            fill:outline?'none':color,
-            'fill-rule':'evenodd',
-            stroke:color,
-            'stroke-width':outline?6:1
-          });
-
-          if(style==='gps-pin'){
-
-            add('circle',{
-              cx:32,cy:29,r:14,
-              fill:'none',
-              stroke:'#fff',
-              'stroke-width':3
-            });
-
-            add('path',{
-              d:'M32 10V20 M32 38V48 M13 29H23 M41 29H51',
-              stroke:'#fff',
-              'stroke-width':3
-            });
-
-          }else if(style==='you-pin'){
-
-            add('circle',{
-              cx:32,cy:23,r:8,fill:'#fff'
-            });
-
-            add('path',{
-              d:'M18 45Q18 32 32 32Q46 32 46 45Z',
-              fill:'#fff'
-            });
-
-          }else{
-
-            add('circle',{
-              cx:32,cy:29,r:14,
-              fill:outline?color:'#fff'
-            });
-
-            if(style==='label-pin'){
-
-              add('path',{
-                d:'M23 25H41M23 33H41',
-                stroke:color,
-                'stroke-width':3,
-                'stroke-linecap':'round'
-              });
-
-            }else{
-
-              add('path',{
-                d:'M25 29H39M33 23L39 29L33 35',
-                fill:'none',
-                stroke:outline?'#fff':color,
-                'stroke-width':3,
-                'stroke-linecap':'round',
-                'stroke-linejoin':'round'
-              });
-            }
-          }
-        }
-
-        const pinColor=color.toLowerCase();
-
-        const contrastColor=
-          ['#ffffff','#fffefe','#fefefe'].includes(pinColor)
-            ? '#263541'
-            : '#ffffff';
-
-        for(const shape of svg.querySelectorAll(
-          '[fill="#fff"],[stroke="#fff"]'
-        )){
-
-          if(shape.getAttribute('fill')==='#fff'){
-            shape.setAttribute('fill',contrastColor);
-          }
-
-          if(shape.getAttribute('stroke')==='#fff'){
-            shape.setAttribute('stroke',contrastColor);
-          }
-        }
-
-        const asset=originalPinAssets[style];
-
-        if(asset){
-
-          const original=document.createElement('img');
-
-          const manifest=new URL(
-            root.dataset.manifestUrl,
-            window.location.href
-          );
-
-          const base=manifest.pathname.match(
-            /^(.*?)\/(?:index\.php\/)?apps\//
-          );
-
-          if(base){
-
-            original.src=
-              base[1]+
-              '/apps/photosphere_photos_integration/'+
-              asset;
-
-            original.className='ppi-preview-original-pin';
-            original.alt='';
-
-            original.addEventListener('error',()=>{
-              original.remove();
-              svg.hidden=false;
-            },{once:true});
-
-            svg.hidden=true;
-            icon.append(original);
-          }
-        }
-
-        icon.append(svg);
+        const assetUrl=file=>
+          window.OC?.filePath
+            ? window.OC.filePath(
+                'photosphere_photos_integration',
+                'img',
+                file
+              )
+            : '/custom_apps/photosphere_photos_integration/img/'+file;
 
         const thumb=document.createElement('img');
 
@@ -5961,7 +5816,75 @@
           thumb.hidden=true;
         },{once:true});
 
+        // The panorama thumbnail is behind the pin.
+
         icon.append(thumb);
+
+        if(files[style]){
+
+          const figure=element(
+            'span','ppi-preview-original-mask'
+          );
+
+          const mask='url("'+assetUrl(files[style])+'")';
+
+          figure.style.maskImage=mask;
+          figure.style.webkitMaskImage=mask;
+
+          figure.style.backgroundColor=color;
+
+          icon.append(figure);
+
+        }else if(style==='blue'){
+
+          const guide=document.createElement('img');
+
+          guide.className='ppi-preview-original-guide';
+          guide.src=assetUrl('hotspot-guide-blue.png');
+          guide.alt='';
+
+          icon.append(guide);
+
+        }else{
+
+          // Exact classic guide geometry from tour-sphere.js.
+
+          const ns='http://www.w3.org/2000/svg';
+
+          const svg=document.createElementNS(ns,'svg');
+
+          svg.setAttribute('viewBox','0 0 90 66');
+          svg.setAttribute('aria-hidden','true');
+
+          const body=document.createElementNS(ns,'path');
+
+          body.setAttribute(
+            'd',
+            'M 13 8 Q 20 28 33 31 L 40 39 M 77 8 Q 68 27 56 31 L 50 39 M 40 39 Q 32 49 31 66 M 50 39 Q 59 49 60 66'
+          );
+
+          body.setAttribute('fill','none');
+          body.setAttribute('stroke','currentColor');
+          body.setAttribute('stroke-width','4');
+          body.setAttribute('stroke-linecap','round');
+          body.setAttribute('stroke-dasharray','6 4');
+
+          const head=document.createElementNS(ns,'ellipse');
+
+          head.setAttribute('cx','45');
+          head.setAttribute('cy','24');
+          head.setAttribute('rx','10');
+          head.setAttribute('ry','13');
+          head.setAttribute('fill','none');
+          head.setAttribute('stroke','currentColor');
+          head.setAttribute('stroke-width','4');
+          head.setAttribute('stroke-dasharray','6 3');
+
+          svg.append(body,head);
+
+          icon.append(svg);
+        }
+
 
         pin.append(
           icon,

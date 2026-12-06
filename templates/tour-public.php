@@ -4211,75 +4211,168 @@
 /* END PPI TOUR LANDING SPATIAL PREVIEW V6 */
 
 
-/* PPI TOUR LANDING PIN LAYER V7 */
+
+
+
+/* PPI TOUR LANDING ORIGINAL PINS V8 */
 
 #ppi-public-landing-preview .ppi-preview-link-pin {
+
     position: relative;
     isolation: isolate;
+    aspect-ratio: 76 / 100;
+    height: auto;
+    color: #fff;
 }
 
-/* Preview image behind the actual marker. */
+/* Original SVG silhouette, above the panorama image. */
 
-#ppi-public-landing-preview .ppi-preview-target-thumb {
+#ppi-public-landing-preview .ppi-preview-original-mask {
+
     position: absolute;
-    z-index: 1;
-    top: 10%;
-    left: 50%;
-    width: 70%;
-    height: 45%;
-    transform: translateX(-50%);
-    object-fit: cover;
-    border: 0;
-    border-radius: 0;
-    box-shadow: none;
+    inset: 0;
+    display: block;
+
+    width: 100%;
+    height: 100%;
+
+    z-index: 3;
+
+    mask-repeat: no-repeat !important;
+    -webkit-mask-repeat: no-repeat !important;
+
+    mask-position: center !important;
+    -webkit-mask-position: center !important;
+
+    mask-size: 100% 100% !important;
+    -webkit-mask-size: 100% 100% !important;
+
+    pointer-events: none;
 }
 
-/* Original pin graphics in the foreground. */
+/* Exact inset geometry from the original viewer. */
 
 #ppi-public-landing-preview
-.ppi-preview-link-pin > svg,
+.ppi-preview-link-pin .ppi-preview-target-thumb {
 
-#ppi-public-landing-preview
-.ppi-preview-link-pin > .ppi-preview-original-pin {
-    position: relative;
+    position: absolute;
     z-index: 2;
-    pointer-events: none;
-}
 
-/* Keep the fallback pin opening transparent. */
+    transform: none;
+
+    border: 0;
+    box-shadow: none;
+
+    object-fit: cover;
+    object-position: center;
+
+    max-width: none;
+    max-height: none;
+}
 
 #ppi-public-landing-preview
-.ppi-preview-link-pin:not([data-pin-style="classic"])
-:not([data-pin-style="blue"]) {
-    pointer-events: none;
+[data-pin-style="map-pin"] .ppi-preview-target-thumb {
+
+    left: 29%;
+    top: 18%;
+    width: 42%;
+    height: 34%;
+
+    border-radius: 50%;
 }
 
 #ppi-public-landing-preview
-.ppi-preview-link-pin:is(
-    [data-pin-style="map-pin"],
-    [data-pin-style="label-pin"],
-    [data-pin-style="outline-pin"],
-    [data-pin-style="gps-pin"],
-    [data-pin-style="you-pin"]
-) > svg > :not(:first-child) {
-    display: none;
+[data-pin-style="label-pin"] .ppi-preview-target-thumb {
+
+    left: 23%;
+    top: 15%;
+    width: 54%;
+    height: 42%;
+
+    border-radius: 6px;
 }
 
-/* Preserve the separate preview position for figure pins. */
+#ppi-public-landing-preview
+[data-pin-style="outline-pin"] .ppi-preview-target-thumb {
+
+    left: 26%;
+    top: 15%;
+    width: 48%;
+    height: 37%;
+
+    border-radius: 50%;
+}
+
+#ppi-public-landing-preview
+[data-pin-style="gps-pin"] .ppi-preview-target-thumb {
+
+    left: 23%;
+    top: 18%;
+    width: 54%;
+    height: 42%;
+
+    border-radius: 50%;
+    clip-path: circle(49% at 50% 50%);
+}
+
+#ppi-public-landing-preview
+[data-pin-style="you-pin"] .ppi-preview-target-thumb {
+
+    left: 29%;
+    top: 17%;
+    width: 42%;
+    height: 32%;
+
+    border-radius: 50%;
+    clip-path: circle(49% at 50% 50%);
+}
+
+/* Preserve the original blue guide image. */
+
+#ppi-public-landing-preview .ppi-preview-original-guide {
+
+    position: absolute;
+    inset: 0;
+
+    width: 100%;
+    height: 100%;
+
+    object-fit: contain;
+    z-index: 3;
+}
 
 #ppi-public-landing-preview
 [data-pin-style="classic"] .ppi-preview-target-thumb,
 
 #ppi-public-landing-preview
 [data-pin-style="blue"] .ppi-preview-target-thumb {
+
+    left: 80%;
     top: 0;
-    left: 100%;
-    width: 97.5%;
-    height: 49%;
-    border-radius: 4px;
+
+    width: 95%;
+    height: 48%;
+
     border: 1px solid #fff;
+    border-radius: 5px;
 }
 
-/* END PPI TOUR LANDING PIN LAYER V7 */
+#ppi-public-landing-preview
+[data-pin-style="classic"] > svg {
+
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 3;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-target-thumb[hidden] {
+
+    display: none !important;
+}
+
+/* END PPI TOUR LANDING ORIGINAL PINS V8 */
 
 </style>
