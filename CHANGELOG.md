@@ -1,3 +1,49 @@
+## 0.4.70
+
+### Neue Funktionen
+
+- Integrierte Besucherstatistiken für 360°-Touren und Startseiten.
+- Besucherzähler direkt in der Verwaltungsübersicht.
+- Detaillierte Tages-, Wochen-, Monats- und Jahresstatistiken.
+- Grafische Auswertung der Besucherzahlen.
+- Individuell aktivierbare öffentliche Besucherzähler.
+- Optionales Erfassen eigener Aufrufe.
+- Konfigurierbare Aufbewahrungsdauer der Tagesstatistiken.
+- Individuelles Zurücksetzen der Besucherstatistiken.
+- Separate Highlight-Zähler in den Panoramavorschaubildern.
+- Getrennte Anzeige eingehender und ausgehender Panorama-Verbindungen.
+
+### Verbesserungen
+
+- Datenschutzorientierte Besucherzählung ohne Speicherung von IP-Adressen durch die Statistikfunktion.
+- Keine externen Analysedienste und keine zusätzlichen Tracking-Cookies.
+- Sitzungsbasierter Wiederholungsschutz für Besucheraufrufe.
+- Automatische Bereinigung historischer Tagesstatistiken.
+- Automatische Bereinigung der Statistikdaten gelöschter Ressourcen und Benutzerkonten.
+- Verbesserte Synchronisierung gleichzeitiger Schreiboperationen.
+- Zusätzlicher Sperrmechanismus für MariaDB und MySQL bei deaktivierter Nextcloud-Dateisperre.
+- Kompakte zweizeilige Touren-Metadaten mit individuellen Symbolen.
+- Verbesserte Darstellung der Metadaten im adaptiven Kachelmodus.
+- In den Panoramavorschaubildern integrierte Informationsleisten.
+- Automatische Aktualisierung der Highlight- und Verbindungszähler.
+- Verbesserte Bedienung der Highlight-Schublade.
+- Verbesserte Statusmeldungen beim automatischen Speichern.
+
+### Fehlerbehebungen
+
+- Verbesserte Behandlung veralteter serverseitiger Konfigurations-Caches.
+- Verbesserte Behandlung nicht bestätigter Speichervorgänge.
+- Verbesserte Absicherung der Statistikabfragen.
+- Stabilere Darstellung beim Wechsel zwischen Statistikzeiträumen.
+- Korrekturen an der automatischen Aktualisierung der Panorama-Zähler.
+- Die Highlight-Schublade wird bei der Positionsauswahl nicht mehr automatisch geöffnet.
+
+### Kompatibilität
+
+- Nextcloud 34 und 35 laut App-Metadaten.
+- Automatische Migration der Statistik-Datenbanktabellen.
+- Automatische Registrierung der Statistik-Hintergrundjobs.
+
 ## 0.4.69
 
 ### Neue Funktionen
