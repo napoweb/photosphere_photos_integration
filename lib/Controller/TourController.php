@@ -1585,7 +1585,10 @@ final class TourController extends Controller {
 
                 $tour['display'] = array_merge(
                     $tour['display'] ?? [],
-                    ['highlightStyle' => 'anchored']
+                    [
+                        'highlightStyle' => 'anchored',
+                        'svgPinColor' => '#FFFFFF',
+                    ]
                 );
 
                 // END PPI DEFAULT HIGHLIGHT DESIGN V40
