@@ -4181,4 +4181,33 @@
 
 /* END PPI TOUR LANDING SPATIAL PREVIEW V5 */
 
+
+/* PPI TOUR LANDING SPATIAL PREVIEW V6 */
+
+#ppi-public-landing-preview .ppi-preview-link-name {
+    background: rgba(15,28,38,.26);
+    box-shadow: none;
+    text-shadow: 0 1px 4px #000b;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-style="town-sign"]) {
+
+    filter: drop-shadow(
+        0
+        var(--ppi-preview-shadow-offset,3px)
+        var(--ppi-preview-shadow-blur,4px)
+        rgba(0,0,0,var(--ppi-preview-shadow-opacity,.25))
+    );
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-link-pin svg,
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-original-pin {
+    filter: none;
+}
+
+/* END PPI TOUR LANDING SPATIAL PREVIEW V6 */
+
 </style>

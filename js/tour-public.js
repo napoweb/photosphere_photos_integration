@@ -5522,6 +5522,10 @@
 
     layer.replaceChildren();
 
+    // The preview must be explicitly enabled per tour.
+    if(display.showLandingPreview!==true)return;
+
+
     const animate=
       !ppiLandingPreviewAnimated &&
       !window.matchMedia(
@@ -5549,7 +5553,8 @@
       Math.abs(item.yaw)<=Math.PI &&
       Math.abs(item.pitch)<=1.54;
 
-    const highlights=Array.isArray(image.highlights)
+    const highlights=display.showHighlights!==false &&
+      Array.isArray(image.highlights)
       ? image.highlights.slice(0,20)
       : [];
 
@@ -5677,7 +5682,9 @@
           ? Math.min(h*.78,Math.max(y,h*.65))
           : town
             ? Math.max(y,bottom-5)
-            : y+pinOffset,
+            : obj.type==='highlight'
+              ? Math.min(h*.60,y+h*.12)
+              : y+pinOffset,
         scale:town
           ? (mobileView ? 1.35 : 2.15)
           : (.48+Math.pow(depth,.8)*1.12)*
@@ -5685,6 +5692,7 @@
             (obj.type==='link'
               ? .66+pinDepth*.34
               : 1),
+        depth,
         order:town?1000:Math.round(depth*100)
       });
     }
@@ -5736,6 +5744,22 @@
       const node=element('div','ppi-preview-object');
 
       node.dataset.style=obj.style;
+
+      node.style.setProperty(
+        '--ppi-preview-shadow-opacity',
+        String(.13+obj.depth*.25)
+      );
+
+      node.style.setProperty(
+        '--ppi-preview-shadow-blur',
+        (2+obj.depth*4).toFixed(1)+'px'
+      );
+
+      node.style.setProperty(
+        '--ppi-preview-shadow-offset',
+        (1+obj.depth*4).toFixed(1)+'px'
+      );
+
 
       node.style.left=obj.x+'px';
       node.style.top=obj.y+'px';
@@ -6043,7 +6067,20 @@
 
       const gap=mobileView ? 8 : 20;
 
-      for(const [dx,dy] of offsets){
+      const candidates=obj.type==='highlight' &&
+        obj.style!=='town-sign'
+          ? [...offsets].sort((a,b)=>{
+
+              const cost=p=>
+                Math.abs(p[0])+
+                Math.abs(p[1])*1.5+
+                (p[1]<0 ? Math.abs(p[1])*2 : 0);
+
+              return cost(a)-cost(b);
+            })
+          : offsets;
+
+      for(const [dx,dy] of candidates){
 
         node.style.left=Math.max(
           12,Math.min(w-12,obj.x+dx)

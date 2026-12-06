@@ -997,6 +997,34 @@ viewBox="0 0 24 24" aria-hidden="true">
               Die automatische Kameraführung zu den Highlights
               bleibt auch bei deaktivierter Anzeige aktiv.
             </small>
+
+            <!-- PPI LANDING PREVIEW SETTING V1 -->
+
+            <div class="ppi-landing-preview-option">
+
+              <label class="ppi-landing-preview-setting">
+
+                <span>
+                  <strong>Räumliche Tour-Vorschau</strong>
+
+                  <small id="ppi-design-landing-preview-hint">
+                    Highlights und Panorama-Verbindungen
+                    auf der öffentlichen Tour-Startseite
+                    anzeigen.
+                  </small>
+                </span>
+
+                <input type="checkbox"
+                       role="switch"
+                       id="ppi-design-landing-preview"
+                       aria-describedby="ppi-design-landing-preview-hint">
+
+              </label>
+
+            </div>
+
+            <!-- END PPI LANDING PREVIEW SETTING V1 -->
+
           </div>
         </div>
         <div class="ppi-design-group" aria-label="Öffentliche Präsentation">
@@ -11609,5 +11637,95 @@ a svg.ppi-feedback-external {
 }
 
 /* END PPI GRAPH PANORAMA INFORMATION V2 */
+
+
+/* PPI LANDING PREVIEW SETTING STYLE V1 */
+
+#ppi-tours-app .ppi-landing-preview-option {
+    margin-top: 15px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+}
+
+#ppi-tours-app .ppi-landing-preview-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    cursor: pointer;
+}
+
+#ppi-tours-app .ppi-landing-preview-setting > span {
+    flex: 1;
+    min-width: 0;
+}
+
+#ppi-tours-app .ppi-landing-preview-setting strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#ppi-tours-app .ppi-landing-preview-setting small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--color-text-maxcontrast);
+}
+
+#ppi-tours-app #ppi-design-landing-preview {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    position: relative;
+    display: inline-block;
+    width: 44px !important;
+    height: 26px !important;
+    min-width: 44px !important;
+    min-height: 26px !important;
+    flex: 0 0 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 15px;
+    background: var(--color-border-dark);
+    cursor: pointer;
+    transition: background .16s ease;
+}
+
+#ppi-tours-app #ppi-design-landing-preview::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px #0003;
+    transition: transform .16s ease;
+}
+
+#ppi-tours-app #ppi-design-landing-preview:checked {
+    background: var(--color-primary-element);
+}
+
+#ppi-tours-app #ppi-design-landing-preview:checked::before {
+    transform: translateX(18px);
+}
+
+#ppi-tours-app #ppi-design-landing-preview:focus-visible {
+    outline: 2px solid var(--color-primary-element);
+    outline-offset: 3px;
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-tours-app #ppi-design-landing-preview,
+    #ppi-tours-app #ppi-design-landing-preview::before {
+        transition: none;
+    }
+}
+
+/* END PPI LANDING PREVIEW SETTING STYLE V1 */
 
 </style>
