@@ -4375,4 +4375,76 @@
 
 /* END PPI TOUR LANDING ORIGINAL PINS V8 */
 
+
+/* PPI TOUR LANDING GRAPH PREVIEW V10 */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level] {
+
+    transform-origin: center bottom;
+}
+
+/* The spatial impression takes priority over readability. */
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-foreground="true"])
+.ppi-preview-description {
+
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+
+    overflow: hidden;
+
+    max-width: 180px;
+    font-size: 11px;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-foreground="true"])
+.ppi-preview-name {
+
+    font-size: 14px;
+    font-weight: 600;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-foreground="false"]
+.ppi-preview-highlight {
+
+    padding: 6px 10px;
+    max-width: 210px;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-foreground="false"]
+.ppi-preview-stem {
+
+    height: 17px;
+}
+
+/* Reduce background visual weight. */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="2"],
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="3"] {
+
+    opacity: .90;
+}
+
+@media(max-width:650px) {
+
+    #ppi-public-landing-preview
+    .ppi-preview-object:not([data-foreground="true"])
+    .ppi-preview-highlight {
+
+        max-width: 140px;
+        padding: 5px 8px;
+    }
+}
+
+/* END PPI TOUR LANDING GRAPH PREVIEW V10 */
+
 </style>

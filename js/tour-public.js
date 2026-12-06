@@ -5514,6 +5514,12 @@
 
   let ppiLandingPreviewAnimated=false;
 
+  let ppiLandingTownSelection={
+    key:null,
+    index:0
+  };
+
+
   function renderLandingPreview(image){
 
     const layer=byId('ppi-public-landing-preview');
@@ -5544,58 +5550,189 @@
         display.highlightStyle
       );
 
+
+    /* PPI LANDING GRAPH DEPTH V10 */
+
     const objects=[];
 
-    const validPosition=item=>
-      Number.isFinite(item?.yaw) &&
-      Number.isFinite(item?.pitch) &&
-      Math.abs(item.yaw)<=Math.PI &&
-      Math.abs(item.pitch)<=1.54;
+    const images=new Map(
+      tour.images.map(img=>[String(img.id),img])
+    );
 
-    const highlights=display.showHighlights!==false &&
-      Array.isArray(image.highlights)
-      ? image.highlights.slice(0,20)
-      : [];
+    const startId=String(image.id);
 
-    for(const item of highlights){
+    const levels=new Map([[startId,0]]);
 
-      if(!ppiHighlightIsVisible(item) ||
-         !validPosition(item))continue;
+    const queue=[startId];
 
-      objects.push({
-        type:'highlight',
-        item,
-        name:item.name || 'Highlight',
-        description:typeof item.description==='string'
-          ? item.description
-          : '',
-        style:ppiResolvePanoramaHighlightStyle(
-          item.highlightStyle,
-          panoramaStyle
-        )
-      });
-    }
+    const adjacency=new Map();
 
     for(const link of tour.links || []){
 
-      if(Number(link.from)!==Number(image.id) ||
-         !validPosition(link))continue;
+      const from=String(link.from);
+      const to=String(link.to);
 
-      const target=tour.images.find(
-        item=>Number(item.id)===Number(link.to)
-      );
+      if(from===to ||
+         !images.has(from) ||
+         !images.has(to))continue;
 
-      if(!target)continue;
+      if(!adjacency.has(from)){
+        adjacency.set(from,[]);
+      }
 
-      objects.push({
-        type:'link',
-        targetId:target.id,
-        item:link,
-        name:String(target.name || 'Panorama')
-          .replace(/\.(jpe?g)$/i,''),
-        style:'connection'
+      adjacency.get(from).push(to);
+    }
+
+    // Breadth-first traversal.
+    // Every reachable panorama is visited exactly once.
+
+    for(let i=0;i<queue.length;i++){
+
+      const id=queue[i];
+
+      const nextLevel=levels.get(id)+1;
+
+      for(const target of adjacency.get(id) || []){
+
+        if(levels.has(target))continue;
+
+        levels.set(target,nextLevel);
+        queue.push(target);
+      }
+    }
+
+    const levelGroups=new Map();
+
+    for(const id of queue){
+
+      const level=levels.get(id);
+
+      if(!levelGroups.has(level)){
+        levelGroups.set(level,[]);
+      }
+
+      levelGroups.get(level).push(id);
+    }
+
+    const maxLevel=Math.max(
+      0,...levels.values()
+    );
+
+    const townSigns=[];
+
+    for(const [level,ids] of levelGroups){
+
+      ids.forEach((id,index)=>{
+
+        const pano=images.get(id);
+
+        const panoStyle=
+          ppiResolvePanoramaHighlightStyle(
+            pano.highlightStyle,
+            display.highlightStyle
+          );
+
+        // Every panorama receives its own original pin.
+
+        objects.push({
+
+          type:'link',
+
+          item:{
+            yaw:0,
+            pitch:0
+          },
+
+          targetId:pano.id,
+
+          panoramaId:id,
+
+          level,
+          groupIndex:index,
+          groupCount:ids.length,
+
+          name:String(
+            pano.name || 'Panorama'
+          ).replace(/\.(jpe?g|png|webp)$/i,''),
+
+          style:'connection'
+        });
+
+        const highlights=
+          display.showHighlights!==false &&
+          Array.isArray(pano.highlights)
+            ? pano.highlights.slice(0,20)
+            : [];
+
+        highlights.forEach((item,highlightIndex)=>{
+
+          if(!ppiHighlightIsVisible(item))return;
+
+          const style=
+            ppiResolvePanoramaHighlightStyle(
+              item.highlightStyle,
+              panoStyle
+            );
+
+          const obj={
+
+            type:'highlight',
+            item,
+
+            panoramaId:id,
+
+            level,
+            groupIndex:index,
+            groupCount:ids.length,
+            highlightIndex,
+
+            name:item.name || 'Highlight',
+
+            description:
+              typeof item.description==='string'
+                ? item.description
+                : '',
+
+            style,
+
+            foreground:false
+          };
+
+          objects.push(obj);
+
+          if(style==='town-sign' && level===0){
+
+            townSigns.push(obj);
+          }
+        });
       });
     }
+
+    // Select one start-panorama town sign.
+    // Keep the selection stable during window resizing.
+
+    if(townSigns.length){
+
+      const key=String(image.id);
+
+      if(ppiLandingTownSelection.key!==key){
+
+        ppiLandingTownSelection={
+          key,
+          index:Math.floor(
+            Math.random()*townSigns.length
+          )
+        };
+      }
+
+      const index=
+        ppiLandingTownSelection.index %
+        townSigns.length;
+
+      townSigns[index].foreground=true;
+    }
+
+    /* END PPI LANDING GRAPH DEPTH V10 */
 
     if(!objects.length)return;
 
@@ -5620,81 +5757,181 @@
 
     if(bottom-top<70)return;
 
-    const widthMin=mobileView ? .15 : .08;
-    const widthMax=mobileView ? .85 : .94;
+
+    /* PPI LANDING GRAPH LAYOUT V10 */
 
     const positions=[];
 
-    const sortedLinks=objects
-      .filter(obj=>obj.type==='link')
-      .sort((a,b)=>b.item.pitch-a.item.pitch);
-
-    const linkDepth=new Map(
-      sortedLinks.map((obj,index)=>[
-        obj,
-        sortedLinks.length>1
-          ? index/(sortedLinks.length-1)
-          : .5
-      ])
-    );
-
     const element=(tag,cls,text='')=>{
+
       const el=document.createElement(tag);
+
       el.className=cls;
+
       if(text)el.textContent=text;
+
       return el;
     };
 
+    const clamp=(v,min,max)=>
+      Math.max(min,Math.min(max,v));
+
+    const frontY=Math.min(
+      h*.66,
+      Math.max(h*.34,contentTop-24)
+    );
+
+    const backY=h*.18;
+
+    const panoramaPositions=new Map();
+
     for(const obj of objects){
 
-      // Preserve the relative yaw and pitch ordering.
-      const horizontal=(obj.item.yaw+Math.PI)/(2*Math.PI);
+      if(obj.type!=='link')continue;
 
-      const depth=Math.max(0,Math.min(
-        1,
-        .5-obj.item.pitch/Math.PI
-      ));
+      const level=obj.level;
 
-      const x=w*(
-        widthMin+(widthMax-widthMin)*horizontal
-      );
-
-      const y=top+(bottom-top)*(
-        .35+Math.pow(depth,.75)*.65
-      );
-
-      const town=obj.style==='town-sign';
-
-      const pinDepth=linkDepth.get(obj) ?? .5;
-
-      const pinOffset=obj.type==='link'
-        ? (pinDepth-.5)*Math.min(70,h*.09)
+      const distance=maxLevel>0
+        ? level/maxLevel
         : 0;
 
-      positions.push({
-        ...obj,
-        x:town && !mobileView
-          ? Math.max(x,w*.82)
-          : x,
+      const rowWidth=
+        (mobileView ? .78 : .84)*
+        (1-distance*.12);
 
-        y:town && !mobileView
-          ? Math.min(h*.78,Math.max(y,h*.65))
-          : town
-            ? Math.max(y,bottom-5)
-            : obj.type==='highlight'
-              ? Math.min(h*.60,y+h*.12)
-              : y+pinOffset,
-        scale:town
-          ? (mobileView ? 1.35 : 2.15)
-          : (.48+Math.pow(depth,.8)*1.12)*
-            (mobileView ? .75 : 1)*
-            (obj.type==='link'
-              ? .66+pinDepth*.34
-              : 1),
-        depth,
-        order:town?1000:Math.round(depth*100)
+      const horizontal=
+        (obj.groupIndex+1)/
+        (obj.groupCount+1);
+
+      let x=w*(
+        (1-rowWidth)/2+
+        horizontal*rowWidth
+      );
+
+      // Keep the start panorama prominent.
+
+      if(level===0){
+        x=w*(mobileView ? .5 : .53);
+      }
+
+      const y=
+        frontY-(frontY-backY)*
+        Math.pow(distance,.82);
+
+      const scale=
+        Math.max(.15,Math.pow(.65,level))*
+        (mobileView ? .77 : 1.25);
+
+      panoramaPositions.set(
+        obj.panoramaId,
+        {x,y,scale,level}
+      );
+
+      positions.push({
+
+        ...obj,
+
+        x,
+        y,
+        scale,
+
+        depth:1-distance,
+
+        order:Math.max(
+          10,800-level*20
+        )
       });
     }
+
+    for(const obj of objects){
+
+      if(obj.type!=='highlight')continue;
+
+      const parent=panoramaPositions.get(
+        obj.panoramaId
+      );
+
+      if(!parent)continue;
+
+      const index=obj.highlightIndex;
+
+      // One selected town sign occupies the foreground.
+
+      if(obj.foreground){
+
+        positions.push({
+
+          ...obj,
+
+          x:w*(mobileView ? .70 : .84),
+
+          y:mobileView
+            ? frontY
+            : h*.73,
+
+          scale:mobileView ? 1.18 : 2.15,
+
+          depth:1,
+
+          order:2000
+        });
+
+        continue;
+      }
+
+      // Other highlights remain close to their panorama.
+
+      const side=index%2===0 ? -1 : 1;
+
+      const ring=Math.floor(index/2)+1;
+
+      const offsetX=
+        side*ring*
+        Math.max(
+          28,
+          95*parent.scale
+        );
+
+      const offsetY=
+        Math.min(
+          65,
+          25*parent.scale*ring
+        );
+
+      const scale=
+        Math.max(
+          .12,
+          parent.scale*
+          (obj.style==='town-sign' ? .85 : .68)
+        );
+
+      positions.push({
+
+        ...obj,
+
+        x:clamp(
+          parent.x+offsetX,
+          20,w-20
+        ),
+
+        y:clamp(
+          parent.y-offsetY,
+          30,h-30
+        ),
+
+        scale,
+
+        depth:Math.max(
+          0,1-obj.level/(maxLevel||1)
+        ),
+
+        order:Math.max(
+          11,801-obj.level*20
+        )
+      });
+    }
+
+    /* END PPI LANDING GRAPH LAYOUT V10 */
 
     positions.sort((a,b)=>b.order-a.order);
 
@@ -5743,6 +5980,15 @@
       const node=element('div','ppi-preview-object');
 
       node.dataset.style=obj.style;
+
+      node.dataset.level=String(obj.level);
+
+      node.dataset.panoramaId=
+        String(obj.panoramaId);
+
+      node.dataset.foreground=
+        String(Boolean(obj.foreground));
+
 
       node.style.setProperty(
         '--ppi-preview-shadow-opacity',
@@ -6013,6 +6259,23 @@
           : offsets;
 
       for(const [dx,dy] of candidates){
+
+        if(!obj.foreground){
+
+          const maxShiftY=
+            obj.type==='highlight'
+              ? Math.max(20,h*.055)
+              : Math.max(25,h*.075);
+
+          const maxShiftX=
+            obj.type==='highlight'
+              ? Math.max(35,w*.075)
+              : Math.max(65,w*.24);
+
+          if(Math.abs(dy)>maxShiftY ||
+             Math.abs(dx)>maxShiftX)continue;
+        }
+
 
         node.style.left=Math.max(
           12,Math.min(w-12,obj.x+dx)
