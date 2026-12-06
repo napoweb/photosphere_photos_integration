@@ -5913,8 +5913,8 @@ label > input[type="checkbox"] {
     display: grid !important;
     grid-template-columns:
         minmax(0, 1.2fr) minmax(0, 1fr);
-    column-gap: 6px !important;
-    row-gap: 5px !important;
+    column-gap: 12px !important;
+    row-gap: 8px !important;
     align-items: center;
     width: 100%;
     margin-top: 4px !important;
@@ -5926,7 +5926,7 @@ label > input[type="checkbox"] {
 #ppi-tour-list .ppi-tour-meta-item {
     display: inline-flex;
     align-items: center;
-    gap: 4px;
+    gap: 5px;
     min-width: 0;
     white-space: nowrap;
 }
@@ -5958,7 +5958,7 @@ label > input[type="checkbox"] {
 .ppi-overview-visitor-count {
     display: inline-flex !important;
     align-items: center;
-    gap: 4px !important;
+    gap: 5px !important;
     min-height: 0 !important;
     min-width: 0 !important;
     margin: 0 !important;
