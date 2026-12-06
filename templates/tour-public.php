@@ -4834,4 +4834,52 @@
 
 /* END PPI LANDING STEM VISIBILITY V32 */
 
+
+
+/* PPI LANDING STEM VISIBILITY V33 */
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-style="town-sign"])
+> .ppi-preview-stem {
+
+    position:relative!important;
+
+    display:block!important;
+
+    flex-shrink:0!important;
+
+    margin:0 auto!important;
+
+    background:#ffffff!important;
+
+    opacity:1!important;
+
+    visibility:visible!important;
+
+    overflow:visible!important;
+
+    transform:none!important;
+
+    filter:none!important;
+
+    box-shadow:none!important;
+
+    z-index:2!important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-style="town-sign"])
+> .ppi-preview-ground {
+
+    position:relative!important;
+
+    flex-shrink:0!important;
+
+    margin:0 auto!important;
+
+    z-index:3!important;
+}
+
+/* END PPI LANDING STEM VISIBILITY V33 */
+
 </style>

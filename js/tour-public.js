@@ -7018,7 +7018,7 @@
         }
       }
 
-      /* PPI LANDING STEM VISIBILITY V32 */
+      /* PPI LANDING STEM VISIBILITY V33 */
 
       const stem=node.querySelector(
         '.ppi-preview-stem'
@@ -7030,20 +7030,22 @@
 
         const townSign=obj.style==='town-sign';
 
+        // Preserve the existing town-sign poles.
+
         const originalWidth=townSign ? 5 : 2;
         const originalHeight=17;
 
-        // Preserve the perspective while preventing
-        // subpixel stems from becoming invisible.
+        const minWidth=townSign ? 1 : 1.5;
+        const minHeight=townSign ? 4 : 7;
 
         const stemWidth=Math.max(
           originalWidth,
-          1/scale
+          minWidth/scale
         );
 
         const stemHeight=Math.max(
           originalHeight,
-          4/scale
+          minHeight/scale
         );
 
         stem.style.setProperty(
@@ -7053,13 +7055,25 @@
         );
 
         stem.style.setProperty(
+          'min-width',
+          stemWidth.toFixed(3)+'px',
+          'important'
+        );
+
+        stem.style.setProperty(
           'height',
+          stemHeight.toFixed(3)+'px',
+          'important'
+        );
+
+        stem.style.setProperty(
+          'min-height',
           stemHeight.toFixed(3)+'px',
           'important'
         );
       }
 
-      /* END PPI LANDING STEM VISIBILITY V32 */
+      /* END PPI LANDING STEM VISIBILITY V33 */
 
       layer.append(node);
 
