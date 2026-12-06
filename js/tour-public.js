@@ -5558,6 +5558,11 @@
 
     const mobileView=landing.clientWidth<=650;
 
+    layer.classList.toggle(
+      'ppi-preview-mobile-v34',
+      mobileView
+    );
+
     /* PPI LANDING GEOMETRY GUARD V13 */
 
     const geometryBounds=
@@ -5898,13 +5903,19 @@
     );
 
     // Larger tours receive stronger perspective.
+    /* PPI LANDING MOBILE LAYOUT V34 */
+
     const depthRatio=
-      .65-densityPressure*.10;
+      mobileView
+        ? .59-densityPressure*.12
+        : .65-densityPressure*.10;
+
+    /* END PPI LANDING MOBILE LAYOUT V34 */
 
     // Preserve more empty space above the composition.
     const topClearance=Math.max(
       margin,
-      h*(mobileView ? .10 : .23)
+      h*(mobileView ? .15 : .23)
     );
 
     /* END PPI LANDING ADAPTIVE DEPTH V15 */
@@ -5961,7 +5972,7 @@
       ? h*(hasTown ? .70 : .84)
 
       : clamp(
-          textTop-margin,
+          textTop-margin-(mobileView ? 12 : 0),
           margin*3,
           h-margin
         );
@@ -5969,7 +5980,9 @@
     const startScale=
       (sideLayout
         ? (hasTown ? 2.15 : 2.365)
-        : 1.15
+        : mobileView
+          ? 1.30
+          : 1.15
       )*density;
 
     const backY=Math.min(
@@ -6375,14 +6388,18 @@
       if(level>0){
 
         const rowCenter=
-          startX+(w*.28-startX)*
+          startX+(
+            w*(mobileView ? .43 : .28)-startX
+          )*
           Math.pow(perspective,.68);
 
         const rowWidth=Math.min(
 
           w-margin*2,
 
-          w*(.44+.56*perspective)
+          mobileView
+            ? w*(.62+.38*perspective)
+            : w*(.44+.56*perspective)
         );
 
         const rowLeft=clamp(
@@ -6522,7 +6539,11 @@
             ? h-margin-25
             : Math.max(margin*3,startY-45),
 
-          scale:sideLayout ? 2.15 : 1.12,
+          scale:sideLayout
+            ? 2.15
+            : mobileView
+              ? .95
+              : 1.12,
 
           depth:1,
 
@@ -6626,14 +6647,31 @@
       a.top<b.bottom+pad &&
       a.bottom>b.top-pad;
 
-    const contentRect=content
+    const rawContentRect=content
       ? content.getBoundingClientRect()
       : null;
 
+    const contentRect=
+      mobileView && rawContentRect
+        ? {
+            left:rawContentRect.left,
+            right:rawContentRect.right,
+            top:rawContentRect.top-12,
+            bottom:rawContentRect.bottom,
+            width:rawContentRect.width,
+            height:rawContentRect.height+12
+          }
+        : rawContentRect;
+
     const offsets=[[0,0]];
 
-    const stepX=Math.max(18,w*.035);
-    const stepY=Math.max(18,h*.035);
+    const stepX=mobileView
+      ? Math.max(10,w*(.032-densityPressure*.008))
+      : Math.max(18,w*.035);
+
+    const stepY=mobileView
+      ? Math.max(12,h*(.028-densityPressure*.006))
+      : Math.max(18,h*.035);
 
     for(let ring=1;ring<=18;ring++){
 

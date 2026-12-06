@@ -4882,4 +4882,52 @@
 
 /* END PPI LANDING STEM VISIBILITY V33 */
 
+
+
+/* PPI LANDING MOBILE LAYOUT V34 */
+
+#ppi-public-landing-preview.ppi-preview-mobile-v34
+.ppi-preview-highlight {
+
+    width:max-content!important;
+
+    max-width:190px!important;
+}
+
+#ppi-public-landing-preview.ppi-preview-mobile-v34
+.ppi-preview-highlight-text {
+
+    min-width:0!important;
+}
+
+#ppi-public-landing-preview.ppi-preview-mobile-v34
+.ppi-preview-highlight .ppi-preview-name {
+
+    display:block!important;
+
+    white-space:nowrap!important;
+
+    overflow:hidden!important;
+
+    text-overflow:ellipsis!important;
+
+    word-break:normal!important;
+
+    overflow-wrap:normal!important;
+
+    max-width:155px!important;
+}
+
+#ppi-public-landing-preview.ppi-preview-mobile-v34
+.ppi-preview-description {
+
+    word-break:normal!important;
+
+    overflow-wrap:normal!important;
+
+    max-width:155px!important;
+}
+
+/* END PPI LANDING MOBILE LAYOUT V34 */
+
 </style>
