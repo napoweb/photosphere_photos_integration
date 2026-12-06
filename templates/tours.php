@@ -12049,4 +12049,58 @@ a svg.ppi-feedback-external {
 
 /* END PPI TOUR DESIGN SWITCHES V30 */
 
+
+
+/* PPI HIGHLIGHT DESIGN PREVIEW V38 */
+
+#ppi-highlight-design-preview {
+    position:relative;
+}
+
+#ppi-highlight-design-preview
+.ppi-highlight-preview-v38 {
+
+    position:absolute;
+
+    inset:0;
+
+    display:flex;
+
+    align-items:center;
+
+    justify-content:center;
+
+    pointer-events:none;
+
+    overflow:hidden;
+}
+
+#ppi-highlight-design-preview
+.ppi-highlight-preview-v38 > svg {
+
+    display:block;
+
+    width:94%;
+
+    height:94%;
+
+    max-width:220px;
+
+    max-height:140px;
+
+    overflow:visible;
+
+    filter:drop-shadow(
+        0 3px 4px rgba(0,0,0,.24)
+    );
+}
+
+#ppi-highlight-design-preview
+.ppi-highlight-preview-v38 text {
+
+    text-rendering:geometricPrecision;
+}
+
+/* END PPI HIGHLIGHT DESIGN PREVIEW V38 */
+
 </style>

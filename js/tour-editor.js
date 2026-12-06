@@ -3965,9 +3965,302 @@
   function ppiNormalizeHighlightStyle(value){
     return ['glass','minimal','card','anchored','town-sign'].includes(value)?value:'glass';
   }
+
+  /* PPI HIGHLIGHT DESIGN PREVIEW V38 */
+
+  function ppiRenderUpdatedHighlightDesign(){
+
+    const preview=byId('ppi-highlight-design-preview');
+
+    if(!preview)return;
+
+    const style=preview.dataset.highlightStyle;
+
+    let layer=preview.querySelector(
+      '.ppi-highlight-preview-v38'
+    );
+
+    if(layer)layer.remove();
+
+    const original=preview.querySelector(
+      '.ppi-highlight-design-sample'
+    );
+
+    if(original){
+      original.hidden=false;
+      original.style.removeProperty('display');
+    }
+
+    if(!['card','town-sign'].includes(style))return;
+
+    if(original){
+      original.style.setProperty(
+        'display','none','important'
+      );
+    }
+
+    layer=document.createElement('div');
+
+    layer.className='ppi-highlight-preview-v38';
+
+    layer.dataset.style=style;
+
+    const ns='http://www.w3.org/2000/svg';
+
+    const svg=document.createElementNS(ns,'svg');
+
+    svg.setAttribute('viewBox','0 0 220 140');
+
+    svg.setAttribute('aria-hidden','true');
+
+    const add=(tag,attrs,text)=>{
+
+      const element=document.createElementNS(ns,tag);
+
+      for(const [key,value] of Object.entries(attrs)){
+        element.setAttribute(key,String(value));
+      }
+
+      if(text!==undefined){
+        element.textContent=text;
+      }
+
+      svg.append(element);
+
+      return element;
+    };
+
+    if(style==='town-sign'){
+
+      const outline=inset=>{
+
+        const left=34+inset;
+        const right=186-inset;
+
+        const top=12+inset;
+        const bottom=105-inset;
+
+        return [
+          'M '+left+' '+(top+6),
+          'L '+right+' '+top,
+          'L '+right+' '+bottom,
+          'L '+left+' '+(bottom-6),
+          'Z'
+        ].join(' ');
+      };
+
+      // Metallic pole behind the sign.
+
+      add('rect',{
+        x:107,
+        y:94,
+        width:7,
+        height:40,
+        rx:1,
+        fill:'#929c9e',
+        stroke:'#d4dcdf',
+        'stroke-width':.8
+      });
+
+      // Outer metal frame.
+
+      add('path',{
+        d:outline(0),
+        fill:'#929c9e',
+        stroke:'#d4dcdf',
+        'stroke-width':2.5,
+        'stroke-linejoin':'round'
+      });
+
+      // Yellow sign face.
+
+      add('path',{
+        d:outline(5),
+        fill:'#ffbf00',
+        stroke:'#202020',
+        'stroke-width':2,
+        'stroke-linejoin':'round'
+      });
+
+      add('path',{
+        d:outline(9),
+        fill:'none',
+        stroke:'#202020',
+        'stroke-width':1.4
+      });
+
+      // Perspective typography matching the
+      // current foreground sign proportions.
+
+      function perspectiveText(
+        value,baseSize,baseline,min,max,tilt,weight
+      ){
+
+        const chars=Array.from(value);
+
+        const canvas=document.createElement('canvas');
+        const ctx=canvas.getContext('2d');
+
+        const glyphs=chars.map((char,index)=>{
+
+          const progress=index/
+            Math.max(1,chars.length-1);
+
+          const size=baseSize*(
+            min+(max-min)*progress
+          );
+
+          if(ctx){
+            ctx.font=weight+' '+size+'px Arial';
+          }
+
+          return {
+            char,
+            progress,
+            size,
+            width:ctx
+              ? ctx.measureText(char).width
+              : size*.55
+          };
+        });
+
+        const total=glyphs.reduce(
+          (sum,glyph)=>sum+glyph.width,0
+        );
+
+        const fit=Math.min(
+          1,124/Math.max(1,total)
+        );
+
+        let x=110-total*fit/2;
+
+        const text=add('text',{
+          fill:'#161616',
+          'font-family':'Arial, sans-serif',
+          'font-weight':weight,
+          'text-anchor':'start'
+        });
+
+        for(const glyph of glyphs){
+
+          const span=document.createElementNS(
+            ns,'tspan'
+          );
+
+          span.textContent=glyph.char;
+
+          span.setAttribute('x',x.toFixed(2));
+
+          span.setAttribute(
+            'y',
+            (
+              baseline+
+              tilt*(glyph.progress-.5)
+            ).toFixed(2)
+          );
+
+          span.style.setProperty(
+            'font-size',
+            (glyph.size*fit).toFixed(2)+'px',
+            'important'
+          );
+
+          text.append(span);
+
+          x+=glyph.width*fit;
+        }
+      }
+
+      perspectiveText(
+        'Ortsname',21,49,.75,1.25,-2,700
+      );
+
+      perspectiveText(
+        'Beschreibung',13,78,.60,1.40,4,400
+      );
+
+    }else{
+
+      // Information board with connector and endpoint.
+
+      add('line',{
+        x1:110,
+        y1:91,
+        x2:110,
+        y2:126,
+        stroke:'#ffffff',
+        'stroke-width':2.5
+      });
+
+      add('circle',{
+        cx:110,
+        cy:126,
+        r:4,
+        fill:'#ffffff'
+      });
+
+      add('rect',{
+        x:16,
+        y:25,
+        width:188,
+        height:67,
+        rx:7,
+        fill:'#20262c',
+        'fill-opacity':.88,
+        stroke:'#d8e1e6',
+        'stroke-opacity':.8,
+        'stroke-width':1.2
+      });
+
+      add('circle',{
+        cx:37,
+        cy:47,
+        r:11,
+        fill:'#ffffff',
+        'fill-opacity':.13,
+        stroke:'#ffffff',
+        'stroke-opacity':.8
+      });
+
+      add('text',{
+        x:37,
+        y:52,
+        fill:'#ffffff',
+        'font-size':15,
+        'font-weight':700,
+        'text-anchor':'middle'
+      },'i');
+
+      add('text',{
+        x:55,
+        y:48,
+        fill:'#ffffff',
+        'font-family':'Arial, sans-serif',
+        'font-size':14,
+        'font-weight':700
+      },'Infotafel');
+
+      add('text',{
+        x:55,
+        y:67,
+        fill:'#e6edf2',
+        'font-family':'Arial, sans-serif',
+        'font-size':10
+      },'Beschreibung');
+
+    }
+
+    layer.append(svg);
+
+    preview.append(layer);
+  }
+
+  /* END PPI HIGHLIGHT DESIGN PREVIEW V38 */
+
   function ppiRefreshHighlightStyle(){
     byId('ppi-highlight-design-preview').dataset.highlightStyle=
       ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value);
+    ppiRenderUpdatedHighlightDesign();
   }
   function refreshDesignPreviews(){
     if(!active)return;
