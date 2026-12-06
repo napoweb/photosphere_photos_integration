@@ -6374,7 +6374,7 @@
 
         '--ppi-atmospheric-blur',
 
-        (atmosphericDepth*.55).toFixed(2)+'px'
+        '0px'
       );
 
       /* END PPI LANDING ATMOSPHERIC DEPTH V13 */
@@ -6726,24 +6726,6 @@
           };
         };
 
-        const turn=Math.max(
-          -12,
-          Math.min(
-            12,
-            (0.5-parseFloat(node.style.left)/w)*24
-          )
-        );
-
-        node.style.setProperty(
-          '--ppi-v16-pin-turn',
-          turn.toFixed(2)+'deg'
-        );
-
-        node.style.setProperty(
-          '--ppi-v16-highlight-turn',
-          (turn*.65).toFixed(2)+'deg'
-        );
-
         let rect=visualRect();
 
         // Keep the entire object within the hero image.
@@ -6762,13 +6744,9 @@
               ? bounds.bottom-margin-rect.bottom
               : 0;
 
-        node.style.left=(
-          parseFloat(node.style.left)+shiftX
-        )+'px';
+        node.style.left=Math.round(parseFloat(node.style.left)+shiftX)+'px';
 
-        node.style.top=(
-          parseFloat(node.style.top)+shiftY
-        )+'px';
+        node.style.top=Math.round(parseFloat(node.style.top)+shiftY)+'px';
 
         rect=visualRect();
 

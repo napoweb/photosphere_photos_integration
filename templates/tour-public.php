@@ -4532,28 +4532,7 @@
 /* END PPI TOUR LANDING ATMOSPHERIC DEPTH V13 */
 
 
-/* PPI TOUR LANDING SIGN PERSPECTIVE V14 */
 
-/* Only the selected foreground town sign.
-   Frame, face and text share the same perspective.
-   The supporting pole remains vertical. */
-
-#ppi-public-landing-preview
-.ppi-preview-object[data-style="town-sign"][data-foreground="true"]
-.ppi-preview-sign-frame {
-
-    transform-origin: center center;
-
-    transform:
-        perspective(420px)
-        rotateY(-12deg);
-
-    backface-visibility: hidden;
-
-    -webkit-backface-visibility: hidden;
-}
-
-/* END PPI TOUR LANDING SIGN PERSPECTIVE V14 */
 
 
 /* PPI TOUR LANDING OPTICAL FINISH V16 */
@@ -4597,5 +4576,80 @@
 }
 
 /* END PPI TOUR LANDING OPTICAL FINISH V16 */
+
+
+/* PPI TOUR LANDING SHARP RENDERING V17 */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"]
+.ppi-preview-link-pin,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="town-sign"]
+.ppi-preview-sign-frame,
+
+#ppi-public-landing-preview
+.ppi-preview-object
+.ppi-preview-highlight {
+
+    transform: none !important;
+    backface-visibility: visible;
+    -webkit-backface-visibility: visible;
+}
+
+/* Disable blur and additional compositing on foreground objects. */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="0"],
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-foreground="true"] {
+
+    filter: none !important;
+    will-change: auto !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="0"] > *,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-foreground="true"] > * {
+
+    opacity: 1 !important;
+    filter: none !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="0"]
+.ppi-preview-link-pin,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="0"]
+.ppi-preview-original-mask,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="0"]
+.ppi-preview-target-thumb,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-foreground="true"]
+.ppi-preview-original-sign {
+
+    filter: none !important;
+    will-change: auto !important;
+}
+
+/* Keep distant objects sharp as well.
+   Depth is represented by scale, brightness and opacity. */
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-level="0"]):not([data-foreground="true"]) {
+
+    filter: brightness(
+        var(--ppi-atmospheric-brightness,1)
+    ) !important;
+}
+
+/* END PPI TOUR LANDING SHARP RENDERING V17 */
 
 </style>
