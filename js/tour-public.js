@@ -5514,6 +5514,13 @@
 
   let ppiLandingPreviewAnimated=false;
 
+  /* PPI LANDING GEOMETRY CACHE V13 */
+
+  let ppiLandingGeometryKey=null;
+  let ppiLandingGeometryLayer=null;
+
+  /* END PPI LANDING GEOMETRY CACHE V13 */
+
   let ppiLandingTownSelection={
     key:null,
     index:0
@@ -5526,10 +5533,17 @@
 
     if(!layer || !image)return;
 
-    layer.replaceChildren();
+    if(display.showLandingPreview!==true){
 
-    // The preview must be explicitly enabled per tour.
-    if(display.showLandingPreview!==true)return;
+      if(layer.children.length){
+        layer.replaceChildren();
+      }
+
+      ppiLandingGeometryKey=null;
+      ppiLandingGeometryLayer=null;
+
+      return;
+    }
 
 
     const animate=
@@ -5543,6 +5557,70 @@
     );
 
     const mobileView=landing.clientWidth<=650;
+
+    /* PPI LANDING GEOMETRY GUARD V13 */
+
+    const geometryBounds=
+      landing.getBoundingClientRect();
+
+    const geometryContent=
+      content ? content.getBoundingClientRect() : null;
+
+    // Ignore insignificant subpixel changes.
+
+    const quantize=value=>
+      Math.round(value/4)*4;
+
+    const geometryKey=JSON.stringify([
+
+      String(image.id),
+
+      landing.clientWidth,
+      landing.clientHeight,
+
+      geometryContent
+        ? quantize(
+            geometryContent.left-geometryBounds.left
+          )
+        : 0,
+
+      geometryContent
+        ? quantize(
+            geometryContent.top-geometryBounds.top
+          )
+        : 0,
+
+      geometryContent
+        ? quantize(geometryContent.width)
+        : 0,
+
+      geometryContent
+        ? quantize(geometryContent.height)
+        : 0,
+
+      display.showLandingPinNames!==false,
+      display.showHighlights!==false,
+
+      surface.dataset.hotspotStyle || 'classic',
+
+      display.svgPinColor || '',
+
+      mobileView
+    ]);
+
+    if(
+      ppiLandingGeometryLayer===layer &&
+      ppiLandingGeometryKey===geometryKey
+    ){
+      return;
+    }
+
+    ppiLandingGeometryLayer=layer;
+    ppiLandingGeometryKey=geometryKey;
+
+    layer.replaceChildren();
+
+    /* END PPI LANDING GEOMETRY GUARD V13 */
 
     const panoramaStyle=
       ppiResolvePanoramaHighlightStyle(
@@ -5759,7 +5837,7 @@
 
 
 
-    /* PPI LANDING GRAPH LAYOUT V12 */
+    /* PPI LANDING GRAPH LAYOUT V13 */
 
     const positions=[];
 
@@ -5891,14 +5969,14 @@
 
         const rowCenter=
 
-          startX+(w*.48-startX)*
-          Math.pow(perspective,1.15);
+          startX+(w*.34-startX)*
+          Math.pow(perspective,.82);
 
         const rowWidth=Math.min(
 
           w-margin*2,
 
-          w*(.18+.82*perspective)
+          w*(.27+.73*perspective)
         );
 
         const rowLeft=clamp(
@@ -5910,8 +5988,15 @@
           Math.max(margin,w-margin-rowWidth)
         );
 
+        const irregularity=
+          Math.sin(
+            (obj.groupIndex+1)*1.618033988+
+            level*2.39996323
+          )*.18;
+
         const fraction=
-          (obj.groupIndex+.5)/obj.groupCount;
+          (obj.groupIndex+.5+irregularity)/
+          obj.groupCount;
 
         x=rowLeft+fraction*rowWidth;
 
@@ -6020,7 +6105,7 @@
 
         parent.scale*
 
-        (obj.style==='town-sign' ? .64 : .55)
+        (obj.style==='town-sign' ? .64 : .44)
       );
 
       positions.push({
@@ -6051,7 +6136,7 @@
       });
     }
 
-    /* END PPI LANDING GRAPH LAYOUT V12 */
+    /* END PPI LANDING GRAPH LAYOUT V13 */
 
 
 
@@ -6156,6 +6241,34 @@
 
       node.dataset.foreground=
         String(Boolean(obj.foreground));
+
+      /* PPI LANDING ATMOSPHERIC DEPTH V13 */
+
+      const atmosphericDepth=
+        obj.foreground || obj.level===0
+
+          ? 0
+
+          : Math.min(
+              1,
+              obj.level/4
+            );
+
+      node.style.setProperty(
+
+        '--ppi-atmospheric-brightness',
+
+        String(1-atmosphericDepth*.13)
+      );
+
+      node.style.setProperty(
+
+        '--ppi-atmospheric-blur',
+
+        (atmosphericDepth*.55).toFixed(2)+'px'
+      );
+
+      /* END PPI LANDING ATMOSPHERIC DEPTH V13 */
 
 
       node.style.setProperty(
@@ -6582,38 +6695,7 @@
     }
 
 
-    /* PPI LANDING DIAGNOSTICS V12 */
 
-    const visiblePanoramaIds=new Set(
-
-      Array.from(
-        layer.querySelectorAll(
-          '.ppi-preview-object[data-style="connection"]'
-        )
-      ).map(node=>node.dataset.panoramaId)
-    );
-
-    const unreachable=Array.from(images.keys())
-      .filter(id=>!levels.has(id));
-
-    const omitted=queue.filter(
-      id=>!visiblePanoramaIds.has(id)
-    );
-
-    console.debug(
-      '[PhotoSphere] Tour-Vorschau V12',
-      {
-        total:images.size,
-        reachable:queue.length,
-        visible:visiblePanoramaIds.size,
-        unreachable,
-        omitted,
-        depthLevels:maxLevel+1,
-        foregroundTownSign:hasTown
-      }
-    );
-
-    /* END PPI LANDING DIAGNOSTICS V12 */
 
     if(layer.children.length){
 

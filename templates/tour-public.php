@@ -4502,4 +4502,33 @@
 
 /* END PPI TOUR LANDING FREE AREA V11 */
 
+
+/* PPI TOUR LANDING ATMOSPHERIC DEPTH V13 */
+
+/* Preserve foreground objects and original pin artwork.
+   Apply atmospheric depth to distant objects only. */
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-level="0"]):not([data-foreground="true"]) {
+
+    filter:
+        drop-shadow(
+            0
+            var(--ppi-preview-shadow-offset,3px)
+            var(--ppi-preview-shadow-blur,4px)
+            rgba(
+                0,0,0,
+                var(--ppi-preview-shadow-opacity,.25)
+            )
+        )
+        brightness(
+            var(--ppi-atmospheric-brightness,1)
+        )
+        blur(
+            var(--ppi-atmospheric-blur,0px)
+        );
+}
+
+/* END PPI TOUR LANDING ATMOSPHERIC DEPTH V13 */
+
 </style>
