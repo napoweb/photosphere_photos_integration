@@ -4739,7 +4739,7 @@
 /* END PPI TOUR LANDING VECTOR SIGN V19 */
 
 
-/* PPI TOUR LANDING LABEL SPACING V21 */
+/* PPI TOUR LANDING LABEL SPACING V22 */
 
 #ppi-public-landing-preview
 .ppi-preview-object .ppi-preview-link {
@@ -4753,13 +4753,13 @@
 
 #ppi-public-landing-preview
 .ppi-preview-object .ppi-preview-link-name {
-    margin: -19px auto 0 !important;
+    margin: -12px auto 0 !important;
     padding: 1px 3px !important;
     font-size: 6px !important;
     line-height: 1.15 !important;
     align-self: center;
 }
 
-/* END PPI TOUR LANDING LABEL SPACING V21 */
+/* END PPI TOUR LANDING LABEL SPACING V22 */
 
 </style>

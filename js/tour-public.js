@@ -6144,6 +6144,44 @@
 
       styleTownSignTitle();
 
+      /* PPI LANDING SIGN DESCRIPTION V22 */
+
+      function styleTownSignDescription(){
+
+        const chars=Array.from(
+          String(obj.description || '')
+        );
+
+        const baseSize=Number(
+          description.getAttribute('font-size')
+        );
+
+        description.textContent='';
+
+        chars.forEach((char,index)=>{
+
+          const progress=index/
+            Math.max(1,chars.length-1);
+
+          const span=document.createElementNS(
+            svg.namespaceURI,'tspan'
+          );
+
+          span.textContent=char;
+
+          span.setAttribute(
+            'font-size',
+            (baseSize*(.86+progress*.28)).toFixed(2)
+          );
+
+          description.append(span);
+        });
+      }
+
+      styleTownSignDescription();
+
+      /* END PPI LANDING SIGN DESCRIPTION V22 */
+
 /* END PPI LANDING SIGN TEXT PERSPECTIVE V21 */
 
       const wrapper=element(
@@ -6980,7 +7018,7 @@
           };
         };
 
-        /* PPI LANDING LABEL SPACING V21 */
+        /* PPI LANDING LABEL SPACING V22 */
 
         if(obj.type==='link'){
 
@@ -6989,11 +7027,11 @@
           );
 
           if(label){
-            label.style.marginTop='-19px';
+            label.style.marginTop='-12px';
           }
         }
 
-/* END PPI LANDING LABEL SPACING V21 */
+/* END PPI LANDING LABEL SPACING V22 */
 
         let rect=visualRect();
 
