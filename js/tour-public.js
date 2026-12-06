@@ -7317,6 +7317,63 @@
 
 
 
+    /* PPI LANDING MOBILE ALIGNMENT V37 */
+
+    if(mobileView && layer.children.length && content){
+
+      const title=content.querySelector('h1');
+
+      const titleTop=title
+        ? title.getBoundingClientRect().top
+        : content.getBoundingClientRect().top;
+
+      const visualBottom=Math.max(
+
+        ...Array.from(layer.children).flatMap(node=>{
+
+          const elements=[
+            node,
+            ...node.querySelectorAll(
+              '.ppi-preview-link-pin,'+
+              '.ppi-preview-link-name,'+
+              '.ppi-preview-highlight,'+
+              '.ppi-preview-vector-sign-wrapper,'+
+              '.ppi-preview-original-sign,'+
+              '.ppi-preview-stem,'+
+              '.ppi-preview-ground'
+            )
+          ];
+
+          return elements
+            .filter(el=>!el.hidden)
+            .map(el=>el.getBoundingClientRect())
+            .filter(rect=>rect.width>0 && rect.height>0)
+            .map(rect=>rect.bottom);
+        })
+      );
+
+      // Final visible gap above the tour title.
+      const mobileBottomGap=2;
+
+      const targetBottom=titleTop-mobileBottomGap;
+
+      const shiftDown=Math.floor(
+        targetBottom-visualBottom
+      );
+
+      if(Number.isFinite(shiftDown) && shiftDown>0){
+
+        for(const node of layer.children){
+
+          node.style.top=(
+            parseFloat(node.style.top)+shiftDown
+          )+'px';
+        }
+      }
+    }
+
+    /* END PPI LANDING MOBILE ALIGNMENT V37 */
+
     if(layer.children.length){
 
       if(animate){
