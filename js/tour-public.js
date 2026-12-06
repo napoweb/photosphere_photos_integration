@@ -3405,234 +3405,7 @@
   const thumbnailUrl = id => thumbBase.replace(/\/0(?=\?|$)/, `/${encodeURIComponent(id)}`);
   let tour = null;
 
-  /* PPI PUBLIC VISITOR BADGE V1 */
 
-  let publicVisitorBadge = null;
-  let publicVisitorLabel = null;
-
-  let publicVisitorStarted = false;
-  let publicVisitorRequest = null;
-  let publicVisitorSequence = 0;
-  let publicVisitorClosed = false;
-
-  function hidePublicVisitorBadge() {
-
-    if (publicVisitorBadge) {
-      publicVisitorBadge.hidden = true;
-    }
-
-    if (publicVisitorLabel) {
-      publicVisitorLabel.textContent = '';
-    }
-  }
-
-  function updatePublicVisitorBadge(total) {
-
-    if (
-      publicVisitorClosed ||
-      !Number.isSafeInteger(total) ||
-      total < 0
-    ) {
-
-      hidePublicVisitorBadge();
-      return;
-    }
-
-    if (!publicVisitorBadge) {
-
-      const titleBox = root.querySelector(
-        '.ppi-public-tourname'
-      );
-
-      if (!titleBox) return;
-
-      publicVisitorBadge = document.createElement('span');
-
-      publicVisitorBadge.className =
-        'ppi-public-visitor-badge';
-
-      const ns = 'http://www.w3.org/2000/svg';
-
-      const eye = document.createElementNS(ns, 'svg');
-
-      for (const [key, value] of Object.entries({
-        viewBox: '0 0 24 24',
-        fill: 'none',
-        stroke: 'currentColor',
-        'stroke-width': '1.8',
-        'stroke-linecap': 'round',
-        'stroke-linejoin': 'round',
-        'aria-hidden': 'true',
-        focusable: 'false'
-      })) {
-
-        eye.setAttribute(key, value);
-      }
-
-      const outline = document.createElementNS(
-        ns, 'path'
-      );
-
-      outline.setAttribute(
-        'd',
-        'M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z'
-      );
-
-      const pupil = document.createElementNS(
-        ns, 'circle'
-      );
-
-      pupil.setAttribute('cx', '12');
-      pupil.setAttribute('cy', '12');
-      pupil.setAttribute('r', '3');
-
-      eye.append(outline, pupil);
-
-      publicVisitorLabel = document.createElement('span');
-
-      publicVisitorBadge.append(
-        eye,
-        publicVisitorLabel
-      );
-
-      titleBox.append(publicVisitorBadge);
-    }
-
-    publicVisitorLabel.textContent =
-      new Intl.NumberFormat().format(total) +
-      (total === 1 ? ' Aufruf' : ' Aufrufe');
-
-    publicVisitorBadge.hidden = false;
-  }
-
-  async function refreshPublicVisitorBadge() {
-
-    if (!publicVisitorStarted || publicVisitorClosed) {
-      return;
-    }
-
-    const currentSequence = ++publicVisitorSequence;
-
-    publicVisitorRequest?.abort();
-
-    const request = new AbortController();
-
-    publicVisitorRequest = request;
-
-    try {
-
-      const url = new URL(
-        root.dataset.manifestUrl,
-        window.location.href
-      );
-
-      if (
-        url.origin !== window.location.origin ||
-        url.username ||
-        url.password
-      ) {
-
-        hidePublicVisitorBadge();
-        return;
-      }
-
-      const response = await fetch(url.href, {
-
-        method: 'GET',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        redirect: 'error',
-        referrerPolicy: 'no-referrer',
-        signal: request.signal,
-
-        headers: {
-          'Accept': 'application/json'
-        }
-      });
-
-      if (!response.ok) {
-        throw new Error('Manifest unavailable');
-      }
-
-      const data = await response.json();
-
-      if (
-        publicVisitorClosed ||
-        currentSequence !== publicVisitorSequence
-      ) {
-
-        return;
-      }
-
-      if (data?.success !== true) {
-
-        hidePublicVisitorBadge();
-        return;
-      }
-
-      // Never derive, guess or increment the displayed
-      // value locally. The authorized server manifest
-      // is the only source of the public total.
-
-      updatePublicVisitorBadge(
-        data.tour?.visitorTotal
-      );
-
-    } catch (error) {
-
-      if (
-        currentSequence === publicVisitorSequence &&
-        !publicVisitorClosed
-      ) {
-
-        hidePublicVisitorBadge();
-      }
-
-    } finally {
-
-      if (publicVisitorRequest === request) {
-        publicVisitorRequest = null;
-      }
-    }
-  }
-
-  function initializePublicVisitorBadge() {
-
-    if (publicVisitorStarted || publicVisitorClosed) {
-      return;
-    }
-
-    publicVisitorStarted = true;
-
-    root.addEventListener(
-      'ppi:visitor-record-complete',
-      refreshPublicVisitorBadge,
-      {once: true}
-    );
-
-    // Initial value after the first panorama is ready.
-    // Also works when the owner is excluded from counting.
-
-    void refreshPublicVisitorBadge();
-  }
-
-  window.addEventListener('pagehide', () => {
-
-    publicVisitorClosed = true;
-    publicVisitorSequence++;
-
-    publicVisitorRequest?.abort();
-
-    root.removeEventListener(
-      'ppi:visitor-record-complete',
-      refreshPublicVisitorBadge
-    );
-
-    hidePublicVisitorBadge();
-
-  }, {once: true});
-
-  /* END PPI PUBLIC VISITOR BADGE V1 */
 
 
   let display = {};
@@ -5671,7 +5444,7 @@
 
             // PPI VISITOR COUNT VIEWER V1
 
-            initializePublicVisitorBadge();
+
 
             if (window.PPIVisitorStatistics) {
               window.PPIVisitorStatistics.record(root);
@@ -5774,7 +5547,27 @@
       // The cover image uses the same token-scoped endpoint as tour playback.
       const startImage=tour.images.find(img=>Number(img.id)===Number(startId))||tour.images[0];
       byId('ppi-public-landing-title').textContent=tour.name;
-      byId('ppi-public-landing-info').textContent=`${tour.images.length} ${tour.images.length===1?'Panorama':'Panoramen'} entdecken`;
+      byId('ppi-public-landing-panorama-count').textContent=`${tour.images.length} ${tour.images.length===1?'Panorama':'Panoramen'} entdecken`;
+
+      /* PPI TOUR LANDING VISITOR TOTAL V1 */
+
+      const visitorRow=byId('ppi-public-landing-visitors');
+      const visitorLabel=byId('ppi-public-landing-visitor-count');
+
+      const total=tour.visitorTotal;
+
+      const visibleTotal=
+        Number.isSafeInteger(total) && total>=0;
+
+      visitorLabel.textContent=visibleTotal
+        ? new Intl.NumberFormat().format(total) +
+          (total===1?' Tour-Aufruf':' Tour-Aufrufe')
+        : '';
+
+      visitorRow.hidden=!visibleTotal;
+
+      /* END PPI TOUR LANDING VISITOR TOTAL V1 */
+
       const intro=byId('ppi-public-landing-description');
       renderLandingDescription(intro,String(display.introText||'').trim());
       // The landing cover must not download a full-size 360 JPEG in parallel.

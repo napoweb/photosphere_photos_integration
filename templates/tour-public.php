@@ -30,7 +30,37 @@
     <div class="ppi-public-landing-content">
       <span class="ppi-public-landing-kicker">INTERAKTIVE 360°-TOUR</span>
       <h1 id="ppi-public-landing-title">360°-Tour</h1>
-      <p id="ppi-public-landing-info">Entdecke die Panoramen dieser Tour.</p>
+      <!-- PPI TOUR LANDING METADATA V1 -->
+      <div class="ppi-public-landing-meta">
+
+        <p id="ppi-public-landing-info">
+          <svg viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <rect x="3" y="6" width="15" height="14" rx="2"/>
+            <path d="M7 3h12a2 2 0 0 1 2 2v12"/>
+            <circle cx="7.5" cy="10" r="1.5"/>
+            <path d="m3 17 5-5 4 4 2-2 4 4"/>
+          </svg>
+          <span id="ppi-public-landing-panorama-count">
+            Entdecke die Panoramen dieser Tour.
+          </span>
+        </p>
+
+        <p id="ppi-public-landing-visitors" hidden>
+          <svg viewBox="0 0 24 24" fill="none"
+               stroke="currentColor" stroke-width="1.7"
+               stroke-linecap="round" stroke-linejoin="round"
+               aria-hidden="true" focusable="false">
+            <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/>
+            <circle cx="12" cy="12" r="3"/>
+          </svg>
+          <span id="ppi-public-landing-visitor-count"></span>
+        </p>
+
+      </div>
+      <!-- END PPI TOUR LANDING METADATA V1 -->
       <div id="ppi-public-landing-description" hidden></div>
       <button id="ppi-public-start" type="button">Tour starten <span aria-hidden="true">→</span></button>
     </div>
@@ -3464,95 +3494,11 @@
 
 
 
-/* PPI PUBLIC VISITOR BADGE STYLE V1 */
 
-#ppi-public-tour .ppi-public-tourname {
-    position: relative;
-}
-
-#ppi-public-tour .ppi-public-tourname
-.ppi-public-visitor-badge {
-
-    position: absolute;
-
-    top: calc(100% + 6px);
-    left: 0;
-
-    display: inline-flex;
-
-    align-items: center;
-    justify-content: flex-start;
-
-    gap: 6px;
-
-    padding: 6px 12px;
-
-
-
-
-
-    font-family: inherit;
-    font-size: 12px;
-    font-weight: 500;
-    line-height: 1.4;
-
-    white-space: nowrap;
-    font-variant-numeric: tabular-nums;
-
-    pointer-events: none;
-    user-select: none;
-}
-
-#ppi-public-tour .ppi-public-visitor-badge svg {
-
-    display: block;
-
-    width: 16px;
-    height: 16px;
-
-    flex: 0 0 16px;
-}
-
-#ppi-public-tour
-.ppi-public-visitor-badge span {
-
-    overflow: visible;
-    white-space: nowrap;
-}
-
-#ppi-public-tour
-.ppi-public-visitor-badge[hidden] {
-
-    display: none !important;
-}
-
-@media (max-width: 650px) {
-
-    #ppi-public-tour .ppi-public-tourname
-    .ppi-public-visitor-badge {
-
-        top: calc(100% + 4px);
-
-        padding: 4px 8px;
-        font-size: 11px;
-        gap: 5px;
-    }
-
-    #ppi-public-tour .ppi-public-visitor-badge svg {
-
-        width: 14px;
-        height: 14px;
-        flex-basis: 14px;
-    }
-}
-
-/* END PPI PUBLIC VISITOR BADGE STYLE V1 */
 
 /* PPI PUBLIC VISITOR DESIGN UNIFIED V1 */
 
-#ppi-public-tour .ppi-public-tourname,
-#ppi-public-tour .ppi-public-tourname
-.ppi-public-visitor-badge {
+#ppi-public-tour .ppi-public-tourname {
     background: rgba(7,20,31,.47);
     border: 1px solid rgba(255,255,255,.23);
     border-radius: 13px;
@@ -3566,5 +3512,64 @@
 
 
 
+
+
+/* PPI TOUR LANDING METADATA STYLE V1 */
+
+#ppi-public-landing .ppi-public-landing-meta {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 7px;
+    margin: 0;
+    padding: 0;
+}
+
+#ppi-public-landing #ppi-public-landing-info,
+#ppi-public-landing #ppi-public-landing-visitors {
+    display: flex;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 9px;
+    margin: 0;
+    padding: 0;
+    color: #fff;
+    font-size: inherit;
+    font-weight: 400;
+    line-height: 1.4;
+}
+
+#ppi-public-landing .ppi-public-landing-meta svg {
+    display: block;
+    width: 20px;
+    height: 20px;
+    flex: 0 0 20px;
+}
+
+#ppi-public-landing #ppi-public-landing-visitors {
+    font-variant-numeric: tabular-nums;
+}
+
+#ppi-public-landing #ppi-public-landing-visitors[hidden] {
+    display: none !important;
+}
+
+#ppi-public-landing #ppi-public-landing-description {
+    margin-top: 24px;
+}
+
+@media (max-width: 650px) {
+    #ppi-public-landing .ppi-public-landing-meta {
+        gap: 6px;
+    }
+
+    #ppi-public-landing .ppi-public-landing-meta svg {
+        width: 18px;
+        height: 18px;
+        flex-basis: 18px;
+    }
+}
+
+/* END PPI TOUR LANDING METADATA STYLE V1 */
 
 </style>
