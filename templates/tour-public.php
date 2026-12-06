@@ -4210,4 +4210,76 @@
 
 /* END PPI TOUR LANDING SPATIAL PREVIEW V6 */
 
+
+/* PPI TOUR LANDING PIN LAYER V7 */
+
+#ppi-public-landing-preview .ppi-preview-link-pin {
+    position: relative;
+    isolation: isolate;
+}
+
+/* Preview image behind the actual marker. */
+
+#ppi-public-landing-preview .ppi-preview-target-thumb {
+    position: absolute;
+    z-index: 1;
+    top: 10%;
+    left: 50%;
+    width: 70%;
+    height: 45%;
+    transform: translateX(-50%);
+    object-fit: cover;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
+}
+
+/* Original pin graphics in the foreground. */
+
+#ppi-public-landing-preview
+.ppi-preview-link-pin > svg,
+
+#ppi-public-landing-preview
+.ppi-preview-link-pin > .ppi-preview-original-pin {
+    position: relative;
+    z-index: 2;
+    pointer-events: none;
+}
+
+/* Keep the fallback pin opening transparent. */
+
+#ppi-public-landing-preview
+.ppi-preview-link-pin:not([data-pin-style="classic"])
+:not([data-pin-style="blue"]) {
+    pointer-events: none;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-link-pin:is(
+    [data-pin-style="map-pin"],
+    [data-pin-style="label-pin"],
+    [data-pin-style="outline-pin"],
+    [data-pin-style="gps-pin"],
+    [data-pin-style="you-pin"]
+) > svg > :not(:first-child) {
+    display: none;
+}
+
+/* Preserve the separate preview position for figure pins. */
+
+#ppi-public-landing-preview
+[data-pin-style="classic"] .ppi-preview-target-thumb,
+
+#ppi-public-landing-preview
+[data-pin-style="blue"] .ppi-preview-target-thumb {
+    top: 0;
+    left: 100%;
+    width: 97.5%;
+    height: 49%;
+    border-radius: 4px;
+    border: 1px solid #fff;
+}
+
+/* END PPI TOUR LANDING PIN LAYER V7 */
+
 </style>

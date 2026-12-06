@@ -5830,8 +5830,9 @@
           const outline=style==='outline-pin';
 
           add('path',{
-            d:'M32 79C25 65 5 43 5 29C5 13 17 4 32 4C47 4 59 13 59 29C59 43 39 65 32 79Z',
+            d:'M32 79C25 65 5 43 5 29C5 13 17 4 32 4C47 4 59 13 59 29C59 43 39 65 32 79Z M15 29a17 17 0 1 0 34 0a17 17 0 1 0-34 0Z',
             fill:outline?'none':color,
+            'fill-rule':'evenodd',
             stroke:color,
             'stroke-width':outline?6:1
           });
