@@ -11405,4 +11405,99 @@ a svg.ppi-feedback-external {
 }
 
 /* END PPI VISITOR STATISTICS UI V1 */
+
+
+/* PPI GRAPH PANORAMA INFORMATION V1 */
+
+#ppi-tours-app .ppi-tour-graph-thumb,
+#ppi-tours-app .ppi-mobile-pano-photo {
+
+    position:relative;
+    isolation:isolate;
+}
+
+#ppi-tours-app .ppi-graph-information {
+
+    position:absolute;
+
+    top:6px;
+    right:6px;
+
+    z-index:2;
+
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    gap:7px;
+    padding:3px 6px;
+
+    box-sizing:border-box;
+
+    color:#fff;
+
+    background:rgba(35,52,63,.83);
+
+    border:1px solid rgba(255,255,255,.20);
+    border-radius:5px;
+
+    box-shadow:0 2px 5px rgba(0,0,0,.24);
+
+    backdrop-filter:blur(4px);
+
+    font-size:11px;
+    font-weight:600;
+    line-height:1.2;
+
+    white-space:nowrap;
+
+    transition:none!important;
+    animation:none!important;
+}
+
+#ppi-tours-app .ppi-graph-information-item {
+
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    gap:3px;
+
+    color:#fff;
+
+    transition:none!important;
+    animation:none!important;
+}
+
+#ppi-tours-app .ppi-graph-information-icon {
+
+    font-size:13px;
+    font-weight:600;
+    line-height:1;
+}
+
+#ppi-tours-app
+.ppi-graph-information-item[data-type="highlights"]
+.ppi-graph-information-icon {
+
+    color:#eac15a;
+}
+
+#ppi-tours-app .ppi-graph-information-value {
+
+    font-variant-numeric:tabular-nums;
+    color:#fff;
+}
+
+/* Der vorhandene innere Schatten bleibt
+   oberhalb der Informationsleiste. */
+
+#ppi-tours-app .ppi-tour-graph-thumb::after {
+
+    z-index:3!important;
+    pointer-events:none!important;
+}
+
+/* END PPI GRAPH PANORAMA INFORMATION V1 */
+
 </style>

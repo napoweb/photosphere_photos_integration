@@ -6298,7 +6298,11 @@
       const photo=node('button',undefined,'ppi-mobile-pano-photo');photo.type='button';photo.title=ppiStartPickMode
         ? `Als Startpanorama festlegen: ${img.name}`
         : `Panorama öffnen: ${img.name}`;
-      photo.append(imageThumb(img.id,420,240,'lazy'));photo.addEventListener('click',()=>
+      photo.append(
+        imageThumb(img.id,420,240,'lazy'),
+        ppiGraphPanoramaInformation(img)
+      );
+      photo.addEventListener('click',()=>
         ppiHandleStartPanoramaClick(img));
       const title=node('div',img.name,'ppi-mobile-pano-title');
       const linksBox=node('div',undefined,'ppi-mobile-pano-links');
@@ -6332,6 +6336,81 @@
     container.append(list);
   }
   // 0.4.44: Tour overview consists of interactive preview cards and editable arrows.
+
+  /* PPI GRAPH PANORAMA INFORMATION V1 */
+
+  function ppiGraphPanoramaInformation(img) {
+
+    const id = String(img.id);
+
+    const validIds = new Set(
+      active.images.map(item => String(item.id))
+    );
+
+    let outgoing = 0;
+    let incoming = 0;
+
+    for (const link of active.links || []) {
+
+      const from = String(link.from);
+      const to = String(link.to);
+
+      if (from === to ||
+          !validIds.has(from) ||
+          !validIds.has(to)) continue;
+
+      if (from === id) outgoing++;
+      if (to === id) incoming++;
+    }
+
+    const highlights = Array.isArray(img.highlights)
+      ? img.highlights.length : 0;
+
+    const bar = node(
+      'span', undefined, 'ppi-graph-information'
+    );
+
+    const values = [
+      ['↑', outgoing, 'Ausgehende Verbindungen', 'out'],
+      ['↓', incoming, 'Eingehende Verbindungen', 'in'],
+      ['★', highlights, 'Highlights', 'highlights']
+    ];
+
+    for (const [symbol, count, label, type] of values) {
+
+      const item = node(
+        'span', undefined,
+        'ppi-graph-information-item'
+      );
+
+      item.dataset.type = type;
+      item.title = label + ': ' + count;
+
+      item.setAttribute(
+        'aria-label', label + ': ' + count
+      );
+
+      const icon = node(
+        'span', symbol,
+        'ppi-graph-information-icon'
+      );
+
+      icon.setAttribute('aria-hidden', 'true');
+
+      const value = node(
+        'span', String(count),
+        'ppi-graph-information-value'
+      );
+
+      item.append(icon, value);
+      bar.append(item);
+    }
+
+    return bar;
+  }
+
+  /* END PPI GRAPH PANORAMA INFORMATION V1 */
+
   function renderGraph() {
     const container=byId('ppi-tour-graph'); container.replaceChildren();
     if(window.matchMedia('(max-width:700px)').matches){renderMobileGraph(container);return;}
@@ -6730,6 +6809,7 @@
         : `Panorama öffnen: ${img.name}`;
       picture.setAttribute('aria-label',picture.title);
       picture.append(imageThumb(img.id,420,240,'lazy'),node('span','🌐','ppi-thumb-fallback'));
+      picture.append(ppiGraphPanoramaInformation(img));
       picture.addEventListener('click',()=>
         ppiHandleStartPanoramaClick(img));
       const name=node('div',img.name,'ppi-tour-graph-name');name.title=img.path||img.name;
