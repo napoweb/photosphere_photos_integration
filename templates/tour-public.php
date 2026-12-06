@@ -4007,4 +4007,85 @@
 
 /* END PPI TOUR LANDING SPATIAL PREVIEW V3 */
 
+
+/* PPI TOUR LANDING SPATIAL PREVIEW V4 */
+
+#ppi-public-landing-preview .ppi-preview-object {
+    width: max-content;
+    max-width: 290px;
+}
+
+#ppi-public-landing-preview .ppi-preview-highlight {
+    max-width: 275px;
+    box-sizing: border-box;
+    align-items: flex-start;
+}
+
+#ppi-public-landing-preview .ppi-preview-highlight-text {
+    min-width: 0;
+    max-width: 235px;
+    overflow: visible;
+}
+
+#ppi-public-landing-preview .ppi-preview-name {
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-overflow: clip;
+    line-height: 1.3;
+}
+
+#ppi-public-landing-preview .ppi-preview-description {
+    display: block;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    -webkit-line-clamp: unset;
+    -webkit-box-orient: initial;
+    font-size: 13px;
+    line-height: 1.4;
+    margin-top: 5px;
+}
+
+#ppi-public-landing-preview .ppi-preview-symbol {
+    flex-shrink: 0;
+}
+
+#ppi-public-landing-preview .ppi-preview-link-name {
+    max-width: 180px;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    text-align: center;
+    font-size: 12px;
+}
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-original-sign {
+    margin: 0 auto;
+}
+
+@media(max-width:650px) {
+
+    #ppi-public-landing-preview .ppi-preview-object {
+        max-width: 180px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-highlight {
+        max-width: 170px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-description {
+        display: -webkit-box;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 4;
+        overflow: hidden;
+        font-size: 11px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-link-name {
+        max-width: 110px;
+    }
+}
+
+/* END PPI TOUR LANDING SPATIAL PREVIEW V4 */
+
 </style>

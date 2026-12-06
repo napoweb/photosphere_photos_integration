@@ -5608,8 +5608,8 @@
 
     if(bottom-top<70)return;
 
-    const widthMin=mobileView ? .16 : .10;
-    const widthMax=mobileView ? .84 : .92;
+    const widthMin=mobileView ? .15 : .08;
+    const widthMax=mobileView ? .85 : .94;
 
     const positions=[];
 
@@ -5642,12 +5642,20 @@
 
       positions.push({
         ...obj,
-        x,
-        y:town?Math.max(y,bottom-5):y,
+        x:town && !mobileView
+          ? Math.max(x,w*.82)
+          : x,
+
+        y:town && !mobileView
+          ? Math.min(h*.78,Math.max(y,h*.65))
+          : town
+            ? Math.max(y,bottom-5)
+            : y,
         scale:town
           ? (mobileView ? 1.35 : 2.15)
           : (.48+Math.pow(depth,.8)*1.12)*
-            (mobileView ? .75 : 1),
+            (mobileView ? .75 : 1)*
+            (obj.type==='link' ? .78 : 1),
         order:town?1000:Math.round(depth*100)
       });
     }
@@ -5666,16 +5674,33 @@
       ? content.getBoundingClientRect()
       : null;
 
-    const offsets=[
-      [0,0],
-      [65,0],[-65,0],
-      [125,0],[-125,0],
-      [0,-65],[0,65],
-      [85,-60],[-85,-60],
-      [160,0],[-160,0],
-      [130,-100],[-130,-100],
-      [0,-130]
-    ];
+    const offsets=[[0,0]];
+
+    const stepX=Math.max(32,w*.055);
+    const stepY=Math.max(30,h*.065);
+
+    for(let ring=1;ring<=8;ring++){
+
+      for(let dx=-ring;dx<=ring;dx++){
+
+        for(let dy=-ring;dy<=ring;dy++){
+
+          if(Math.max(
+            Math.abs(dx),Math.abs(dy)
+          )!==ring)continue;
+
+          offsets.push([
+            dx*stepX,
+            dy*stepY
+          ]);
+        }
+      }
+    }
+
+    offsets.sort((a,b)=>
+      Math.hypot(a[0],a[1])-
+      Math.hypot(b[0],b[1])
+    );
 
     for(const obj of positions){
 
@@ -5983,8 +6008,10 @@
 
       let placed=false;
 
-      let fallback=null;
-      let fallbackScore=Infinity;
+      // Prefer complete, collision-free objects.
+      // Do not conceal a panorama pin behind a town sign.
+
+      const gap=mobileView ? 8 : 20;
 
       for(const [dx,dy] of offsets){
 
@@ -5996,7 +6023,35 @@
           12,Math.min(h-12,obj.y+dy)
         )+'px';
 
-        let rect=node.getBoundingClientRect();
+        const visualRect=()=>{
+
+          const rects=[
+            node.getBoundingClientRect(),
+            ...Array.from(
+              node.querySelectorAll(
+                '.ppi-preview-link-pin,'+
+                '.ppi-preview-link-name,'+
+                '.ppi-preview-target-thumb,'+
+                '.ppi-preview-highlight,'+
+                '.ppi-preview-original-sign,'+
+                '.ppi-preview-stem,'+
+                '.ppi-preview-ground'
+              )
+            )
+            .filter(el=>!el.hidden)
+            .map(el=>el.getBoundingClientRect())
+            .filter(r=>r.width>0 && r.height>0)
+          ];
+
+          return {
+            left:Math.min(...rects.map(r=>r.left)),
+            right:Math.max(...rects.map(r=>r.right)),
+            top:Math.min(...rects.map(r=>r.top)),
+            bottom:Math.max(...rects.map(r=>r.bottom))
+          };
+        };
+
+        let rect=visualRect();
 
         // Keep the entire object within the hero image.
 
@@ -6022,31 +6077,23 @@
           parseFloat(node.style.top)+shiftY
         )+'px';
 
-        rect=node.getBoundingClientRect();
+        rect=visualRect();
 
         const contentOverlap=
-          contentRect && overlap(rect,contentRect,8);
+          contentRect &&
+          overlap(rect,contentRect,16);
 
         const collisions=occupied.filter(
-          other=>overlap(rect,other)
+          other=>overlap(rect,other,gap)
         ).length;
 
-        const score=
-          collisions*100+
-          (contentOverlap?1000:0)+
-          Math.abs(dx)*.01+
-          Math.abs(dy)*.01;
+        const outside=
+          rect.left<bounds.left+8 ||
+          rect.right>bounds.right-8 ||
+          rect.top<bounds.top+8 ||
+          rect.bottom>bounds.bottom-8;
 
-        if(score<fallbackScore){
-
-          fallbackScore=score;
-
-          fallback={
-            left:node.style.left,
-            top:node.style.top,
-            contentOverlap
-          };
-        }
+        if(outside)continue;
 
         if(!contentOverlap && collisions===0){
 
@@ -6056,17 +6103,11 @@
         }
       }
 
-      if(!placed && fallback && !fallback.contentOverlap){
+      if(!placed){
 
-        node.style.left=fallback.left;
-        node.style.top=fallback.top;
+        // Do not display overlapping preview objects
+        // when there is insufficient available space.
 
-        occupied.push(node.getBoundingClientRect());
-
-      }else if(!placed){
-
-        // Preserve the readable tour introduction on
-        // small screens when there is insufficient space.
         node.remove();
       }
     }
