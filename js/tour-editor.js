@@ -989,6 +989,7 @@
       }
 
       current.highlights=next;
+      ppiRefreshGraphInformation();
 
       if(samePreview()){
         ppiHighlightDraft=null;
@@ -1140,6 +1141,7 @@
     ppiHighlightRender();
   }
   function closePreview() {
+    ppiRefreshGraphInformation();
     ppiPreviewHelpClose();
     ppiHighlightDrawerReset();
     ++ppiPreviewLoadSerial;
@@ -3634,6 +3636,7 @@
     });
   }
   function setSetupStep(step) {
+    ppiRefreshGraphInformation();
     const share=step==='share',
           design=step==='design',
           highlights=step==='highlights';
@@ -4019,6 +4022,7 @@
       }
 
       image.highlights=next;
+      ppiRefreshGraphInformation();
 
       const signature=
         ppiTourAutoSignature(ppiTourAutoValues());
@@ -4046,6 +4050,7 @@
          image.highlights===next){
 
         image.highlights=previous;
+        ppiRefreshGraphInformation();
       }
 
       throw error;
@@ -6339,6 +6344,66 @@
 
   /* PPI GRAPH PANORAMA INFORMATION V1 */
 
+
+  /* PPI GRAPH INFORMATION LIVE UPDATE V1 */
+
+  function ppiRefreshGraphInformation() {
+
+    if (!active || !Array.isArray(active.images)) return;
+
+    const graph = byId('ppi-tour-graph');
+    if (!graph) return;
+
+    const images = new Map(
+      active.images.map(img => [String(img.id), img])
+    );
+
+    for (const bar of graph.querySelectorAll(
+      '.ppi-graph-information-stack[data-panorama-id]'
+    )) {
+
+      const img = images.get(bar.dataset.panoramaId);
+      if (!img) continue;
+
+      const updated = ppiGraphPanoramaInformation(img);
+
+      for (const item of updated.querySelectorAll(
+        '.ppi-graph-information-item'
+      )) {
+
+        const current = bar.querySelector(
+          '.ppi-graph-information-item[data-type="' +
+          item.dataset.type + '"]'
+        );
+
+        if (!current) continue;
+
+        const value = current.querySelector(
+          '.ppi-graph-information-value'
+        );
+
+        const nextValue = item.querySelector(
+          '.ppi-graph-information-value'
+        );
+
+        if (value && nextValue &&
+            value.textContent !== nextValue.textContent) {
+
+          value.textContent = nextValue.textContent;
+        }
+
+        current.title = item.title;
+
+        current.setAttribute(
+          'aria-label',
+          item.getAttribute('aria-label')
+        );
+      }
+    }
+  }
+
+  /* END PPI GRAPH INFORMATION LIVE UPDATE V1 */
+
   function ppiGraphPanoramaInformation(img) {
 
     const id = String(img.id);
@@ -6369,6 +6434,8 @@
     const bar = node(
       'span', undefined, 'ppi-graph-information-stack'
     );
+
+    bar.dataset.panoramaId = String(img.id);
 
     const connectionsBar = node(
       'span', undefined,
@@ -6859,6 +6926,7 @@
     if(links.length)requestAnimationFrame(()=>requestAnimationFrame(drawConnectionBatch));
   }
   function render(drawGraph=true) {
+    ppiRefreshGraphInformation();
     if(!active)return;
     ppiStartReconcileRemoved();
     // Keep the open panorama's available destinations synchronized after add/delete.
