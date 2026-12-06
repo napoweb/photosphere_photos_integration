@@ -3976,6 +3976,11 @@
 
     const style=preview.dataset.highlightStyle;
 
+    preview.classList.toggle(
+      'ppi-highlight-custom-preview-v39',
+      ['anchored','town-sign'].includes(style)
+    );
+
     let layer=preview.querySelector(
       '.ppi-highlight-preview-v38'
     );
@@ -3991,7 +3996,7 @@
       original.style.removeProperty('display');
     }
 
-    if(!['card','town-sign'].includes(style))return;
+    if(!['anchored','town-sign'].includes(style))return;
 
     if(original){
       original.style.setProperty(
