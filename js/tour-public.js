@@ -890,8 +890,22 @@
 
       const point=ppiAnchorProject(item,view);
 
-      if(!point ||
-         point.score>15*Math.PI/180)continue;
+      if(!point)continue;
+
+      /* PPI CINEMATIC INFO VERTICAL VISIBILITY V1 */
+
+      // Highlights excluded from automatic camera guidance
+      // may still display their descriptions when visible.
+      // Ignore vertical distance for these highlights.
+
+      const activationDistance=
+        item.cameraEnabled===false
+          ? point.distance
+          : point.score;
+
+      if(activationDistance>15*Math.PI/180)continue;
+
+      /* END PPI CINEMATIC INFO VERTICAL VISIBILITY V1 */
 
       if(!best || point.score<best.score){
 
