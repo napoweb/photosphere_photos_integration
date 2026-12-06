@@ -1568,6 +1568,19 @@ final class TourController extends Controller {
                 if (count($tours) >= self::MAX_TOURS) { return $this->error('Maximal 30 Touren pro Benutzer'); }
                 $tour = ['id' => bin2hex(random_bytes(12)), 'name' => $name, 'images' => [], 'links' => [],
                     'created' => gmdate('c'), 'modified' => gmdate('c')];
+                // New tours inherit the global display default.
+                // Existing private tours remain private.
+
+                $visibilityKey = $this->visitorVisibilityKey(
+                    'tour', $tour['id']
+                );
+
+                $this->persistAccountValue(
+                    $uid,
+                    $visibilityKey,
+                    'inherit'
+                );
+
                 $tours[] = $tour;
                 $this->persist($uid, $tours);
                 return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
@@ -3262,6 +3275,61 @@ final class TourController extends Controller {
         );
     }
 
+
+    // PPI TOUR VISITOR OVERRIDE V27
+
+    private function tourVisitorVisibilityMode(
+        string $owner,
+        string $id
+    ): string {
+
+        $value = $this->freshConfiguration->getString(
+            $owner,
+            $this->visitorVisibilityKey('tour', $id)
+        );
+
+        return match ($value) {
+            '1' => 'on',
+            'inherit' => 'inherit',
+            default => 'off',
+        };
+    }
+
+    private function effectiveVisitorVisibility(
+        string $owner,
+        string $type,
+        string $id,
+        array $options
+    ): bool {
+
+        if ($type === 'tour') {
+
+            if ($options['visitorTours'] !== true) {
+                return false;
+            }
+
+            return match (
+                $this->tourVisitorVisibilityMode($owner, $id)
+            ) {
+                'on' => true,
+                'inherit' => $options['visitorPublic'] === true,
+                default => false,
+            };
+        }
+
+        if ($type !== 'startpage') {
+            return false;
+        }
+
+        return $options['visitorStartPages'] === true &&
+            $options['visitorPublic'] === true &&
+            $this->visitorVisibilityEnabled(
+                $owner, $type, $id
+            );
+    }
+
+    // END PPI TOUR VISITOR OVERRIDE V27
+
     private function visitorVisibilityEnabled(
         string $owner,
         string $type,
@@ -3341,11 +3409,11 @@ final class TourController extends Controller {
 
             if (
                 $enabled !== true ||
-                $options['visitorPublic'] !== true ||
-                !$this->visitorVisibilityEnabled(
+                !$this->effectiveVisitorVisibility(
                     $owner,
                     $type,
-                    $id
+                    $id,
+                    $options
                 )
             ) {
                 return null;
@@ -3412,9 +3480,21 @@ final class TourController extends Controller {
                 ? $options['visitorTours']
                 : $options['visitorStartPages'];
 
-            $individual = $this->visitorVisibilityEnabled(
-                $uid, $type, $id
-            );
+            $mode = $type === 'tour'
+                ? $this->tourVisitorVisibilityMode($uid, $id)
+                : null;
+
+            $individual = $type === 'tour'
+                ? (
+                    $mode === 'on' ||
+                    (
+                        $mode === 'inherit' &&
+                        $options['visitorPublic']
+                    )
+                )
+                : $this->visitorVisibilityEnabled(
+                    $uid, $type, $id
+                );
 
             return $this->visitorVisibilityResponse([
                 'success' => true,
@@ -3422,10 +3502,11 @@ final class TourController extends Controller {
                 'globalEnabled' =>
                     $options['visitorPublic'],
                 'countingEnabled' => $enabled,
+                'mode' => $mode,
                 'effective' =>
-                    $enabled &&
-                    $options['visitorPublic'] &&
-                    $individual,
+                    $this->effectiveVisitorVisibility(
+                        $uid, $type, $id, $options
+                    ),
             ]);
 
         } catch (\Throwable $e) {
@@ -3473,9 +3554,13 @@ final class TourController extends Controller {
                     null
                 );
 
+                $allowed = $type === 'tour'
+                    ? ['0', '1', 'inherit']
+                    : ['0', '1'];
+
                 if (
                     !is_string($enabled) ||
-                    !in_array($enabled, ['0', '1'], true)
+                    !in_array($enabled, $allowed, true)
                 ) {
 
                     return $this->visitorVisibilityResponse([
@@ -3495,7 +3580,10 @@ final class TourController extends Controller {
                     $enabled === '1' &&
                     (
                         !$countingEnabled ||
-                        !$options['visitorPublic']
+                        (
+                            $type !== 'tour' &&
+                            !$options['visitorPublic']
+                        )
                     )
                 ) {
 
@@ -3509,12 +3597,18 @@ final class TourController extends Controller {
                     $id
                 );
 
-                if ($enabled === '1') {
+                if (
+                    $enabled === '1' ||
+                    (
+                        $type === 'tour' &&
+                        $enabled === 'inherit'
+                    )
+                ) {
 
                     $this->persistAccountValue(
                         $uid,
                         $key,
-                        '1'
+                        $enabled
                     );
 
                 } else {
@@ -3759,7 +3853,6 @@ final class TourController extends Controller {
             $options = $this->globalOptions($owner);
 
             if (
-                !$options['visitorPublic'] ||
                 !$options['visitorTours']
             ) {
                 return $result;

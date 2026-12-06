@@ -1851,7 +1851,283 @@
 
   /* PPI VISITOR VISIBILITY UI V1 */
 
+
+  /* PPI TOUR VISITOR DESIGN V27 */
+
+  function mountTourVisitorMode(host,resource,isCurrent){
+
+    if(!host || typeof resource?.id!=='string')return;
+
+    host.replaceChildren();
+
+    const label=document.createElement('label');
+    label.textContent='Besucherzahlen öffentlich anzeigen';
+
+    const select=document.createElement('select');
+
+    select.setAttribute(
+      'aria-label',
+      'Öffentliche Besucherzahlen dieser Tour'
+    );
+
+    select.append(
+      new Option('Globale Vorgabe übernehmen','inherit'),
+      new Option('Öffentlich anzeigen','on'),
+      new Option('Nicht öffentlich anzeigen','off')
+    );
+
+    select.disabled=true;
+
+    const status=document.createElement('small');
+
+    status.style.display='block';
+    status.style.marginTop='5px';
+    status.style.opacity='.75';
+
+    status.setAttribute('role','status');
+
+    status.textContent='Einstellung wird geladen …';
+
+    const retry=document.createElement('button');
+    retry.type='button';
+    retry.textContent='Erneut prüfen';
+    retry.hidden=true;
+
+    label.append(select);
+    host.append(label,status,retry);
+
+    const endpoint=OC.generateUrl(
+      '/apps/photosphere_photos_integration/' +
+      'visitor-visibility/tour/' +
+      encodeURIComponent(resource.id)
+    );
+
+    let state=null;
+    let busy=false;
+
+    const current=()=>
+      host.isConnected &&
+      host.contains(select) &&
+      isCurrent();
+
+    async function send(method,mode){
+
+      const token=
+        window.OC?.requestToken ||
+        document.querySelector('head')
+          ?.getAttribute('data-requesttoken');
+
+      if(!token)throw new Error('Request token missing');
+
+      const options={
+        method,
+        credentials:'same-origin',
+        cache:'no-store',
+        redirect:'error',
+        headers:{
+          Accept:'application/json',
+          requesttoken:token
+        }
+      };
+
+      if(method==='POST'){
+
+        options.headers['Content-Type']=
+          'application/x-www-form-urlencoded';
+
+        options.body=new URLSearchParams({
+          enabled:{
+            inherit:'inherit',
+            on:'1',
+            off:'0'
+          }[mode]
+        }).toString();
+      }
+
+      const response=await fetch(endpoint,options);
+
+      if(!response.ok){
+        throw new Error('HTTP '+response.status);
+      }
+
+      const data=await response.json();
+
+      if(
+        data?.success!==true ||
+        !['inherit','on','off'].includes(data.mode) ||
+        typeof data.countingEnabled!=='boolean' ||
+        typeof data.globalEnabled!=='boolean' ||
+        typeof data.effective!=='boolean'
+      ){
+        throw new Error('Invalid visibility response');
+      }
+
+      const expected=
+        data.countingEnabled &&
+        (
+          data.mode==='on' ||
+          (
+            data.mode==='inherit' &&
+            data.globalEnabled
+          )
+        );
+
+      if(data.effective!==expected){
+        throw new Error('Invalid effective visibility');
+      }
+
+      return data;
+    }
+
+    function update(){
+
+      if(!current())return;
+
+      select.disabled=busy || !state;
+
+      if(!state)return;
+
+      select.value=state.mode;
+
+      // Allow turning visibility off even when
+      // global counting has been disabled.
+
+      select.querySelector(
+        'option[value="on"]'
+      ).disabled=
+        !state.countingEnabled &&
+        state.mode!=='on';
+
+      if(busy){
+
+        status.textContent='Einstellung wird gespeichert …';
+
+      }else if(!state.countingEnabled){
+
+        status.textContent=
+          'Die globale Besucherzählung ist deaktiviert.';
+
+      }else if(state.effective){
+
+        status.textContent=
+          'Die Gesamtzahl wird öffentlich angezeigt.';
+
+      }else{
+
+        status.textContent=
+          'Die Besucherzahl bleibt privat.';
+      }
+    }
+
+    async function load(){
+
+      if(!current() || busy)return;
+
+      busy=true;
+      retry.hidden=true;
+      select.disabled=true;
+
+      try{
+
+        state=await send('GET');
+
+      }catch(error){
+
+        state=null;
+
+      }finally{
+
+        busy=false;
+
+        if(current()){
+
+          update();
+
+          if(!state){
+
+            status.textContent=
+              'Einstellung konnte nicht geladen werden.';
+
+            retry.hidden=false;
+          }
+        }
+      }
+    }
+
+    select.addEventListener('change',async()=>{
+
+      if(!current() || busy || !state)return;
+
+      const desired=select.value;
+
+      busy=true;
+      retry.hidden=true;
+
+      update();
+
+      let failed=false;
+
+      try{
+
+        state=await send('POST',desired);
+
+        if(state.mode!==desired){
+
+          throw new Error('Unexpected visibility mode');
+        }
+
+      }catch(error){
+
+        failed=true;
+        state=null;
+
+        try{
+          state=await send('GET');
+        }catch(readError){}
+      }finally{
+
+        busy=false;
+
+        if(current()){
+
+          update();
+
+          if(failed){
+
+            status.textContent=
+              'Speicherung nicht bestätigt. Bitte erneut prüfen.';
+
+            retry.hidden=false;
+          }
+        }
+      }
+    });
+
+    retry.addEventListener('click',()=>void load());
+
+    void load();
+  }
+
+  /* END PPI TOUR VISITOR DESIGN V27 */
+
   function mountVisitorVisibility(dialog, resource, type) {
+
+    if(type==='tour'){
+
+      const section=document.createElement('section');
+
+      section.className='ppi-visitor-visibility';
+
+      dialog.append(section);
+
+      mountTourVisitorMode(
+        section,
+        resource,
+        ()=>dialog.open
+      );
+
+      return;
+    }
 
     if (
       !dialog.open ||
@@ -5941,6 +6217,21 @@
     byId('ppi-design-nav').checked=Boolean(d.showNavigation);
     byId('ppi-design-highlight-style').value=ppiNormalizeHighlightStyle(d.highlightStyle);
     byId('ppi-design-highlights').checked=d.showHighlights!==false;
+
+    const visibilityHost=
+      byId('ppi-design-visitor-visibility');
+
+    if(visibilityHost && active?.id){
+
+      const tourId=active.id;
+
+      mountTourVisitorMode(
+        visibilityHost,
+        active,
+        ()=>active?.id===tourId
+      );
+    }
+
     byId('ppi-design-landing-preview').checked=
       d.showLandingPreview===true;
 

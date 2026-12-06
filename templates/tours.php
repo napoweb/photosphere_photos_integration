@@ -505,7 +505,8 @@ viewBox="0 0 24 24" aria-hidden="true">
         <div class="ppi-visitor-options">
           <label>
             <input type="checkbox" id="ppi-visitor-public" disabled>
-            <span>Besucherzahlen öffentlich anzeigen</span>
+            <span>Besucherzahlen öffentlich anzeigen
+              (globale Vorgabe)</span>
           </label>
 
           <label>
@@ -997,6 +998,15 @@ viewBox="0 0 24 24" aria-hidden="true">
               Die automatische Kameraführung zu den Highlights
               bleibt auch bei deaktivierter Anzeige aktiv.
             </small>
+
+            <!-- PPI TOUR VISITOR DESIGN V27 -->
+
+            <div id="ppi-design-visitor-visibility"
+                 style="margin-top:12px">
+            </div>
+
+            <!-- END PPI TOUR VISITOR DESIGN V27 -->
+
 
             <!-- PPI LANDING PREVIEW SETTING V1 -->
 
