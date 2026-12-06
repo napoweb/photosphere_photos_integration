@@ -3427,9 +3427,65 @@
         overviewTitle.title = overviewTitle.textContent || '';
         body.append(overviewTitle);
       }
-      const visitorStatus = node('div',`${(tour.publicToken||tour.shareLinks?.length)?'🌐 Öffentlich':'🔒 Privat'} · ${tour.images?.length||0} Panoramen · ${tour.links?.length||0} Verbindungen`,'ppi-overview-status');
-      compactOverviewMetadata(visitorStatus);
-      appendVisitorCounter(visitorStatus, tour, 'tour');
+      /* PPI COMPACT TOUR METADATA V2 */
+      const visitorStatus = node(
+        'div',undefined,
+        'ppi-overview-status ppi-tour-meta-compact'
+      );
+
+      const isPublic = !!(
+        tour.publicToken || tour.shareLinks?.length
+      );
+
+      const metaIcons = {
+        globe:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+        lock:'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/>',
+        image:'<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8" cy="9" r="1.5"/><path d="m3 17 6-5 4 4 3-3 5 5"/>',
+        link:'<path d="M10 13a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-2 2M14 11a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7l2-2"/>'
+      };
+
+      function tourMetaItem(icon,text) {
+        const item=node(
+          'span',undefined,'ppi-tour-meta-item'
+        );
+
+        const svg=document.createElementNS(
+          'http://www.w3.org/2000/svg','svg'
+        );
+
+        svg.setAttribute('viewBox','0 0 24 24');
+        svg.setAttribute('fill','none');
+        svg.setAttribute('stroke','currentColor');
+        svg.setAttribute('stroke-width','1.8');
+        svg.setAttribute('stroke-linecap','round');
+        svg.setAttribute('stroke-linejoin','round');
+        svg.setAttribute('aria-hidden','true');
+        svg.setAttribute('focusable','false');
+
+        svg.innerHTML=metaIcons[icon];
+
+        item.append(svg,node('span',text));
+        item.title=text;
+
+        return item;
+      }
+
+      visitorStatus.append(
+        tourMetaItem(
+          isPublic?'globe':'lock',
+          isPublic?'Öffentlich':'Privat'
+        ),
+        tourMetaItem(
+          'image',
+          (tour.images?.length||0)+' Panoramen'
+        ),
+        tourMetaItem(
+          'link',
+          (tour.links?.length||0)+' Verbindungen'
+        )
+      );
+
+      appendVisitorCounter(visitorStatus,tour,'tour');
       body.append(visitorStatus);
       const actions=node('div',undefined,'ppi-overview-actions');
       actions.append(tourAction('Bearbeiten',()=>openTour(tour,'edit'),true));

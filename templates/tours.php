@@ -5907,6 +5907,77 @@ label > input[type="checkbox"] {
 </style>
 
 <style>
+/* PPI COMPACT TOUR METADATA V2 */
+
+#ppi-tour-list .ppi-tour-meta-compact {
+    display: grid !important;
+    grid-template-columns:
+        minmax(0, 1.2fr) minmax(0, 1fr);
+    column-gap: 6px !important;
+    row-gap: 5px !important;
+    align-items: center;
+    width: 100%;
+    margin-top: 4px !important;
+    margin-bottom: 4px !important;
+    line-height: 1.25;
+    font-size: 11px;
+}
+
+#ppi-tour-list .ppi-tour-meta-item {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    min-width: 0;
+    white-space: nowrap;
+}
+
+#ppi-tour-list .ppi-tour-meta-item svg,
+#ppi-tour-list .ppi-tour-meta-compact
+.ppi-overview-visitor-count svg {
+    width: 14px !important;
+    height: 14px !important;
+    flex: 0 0 14px;
+}
+
+#ppi-tour-list .ppi-tour-meta-item span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+#ppi-tour-list .ppi-tour-meta-compact
+.ppi-overview-visitor-row {
+    display: flex !important;
+    align-items: center;
+    min-height: 0 !important;
+    min-width: 0;
+    margin: 0 !important;
+    padding: 0 !important;
+}
+
+#ppi-tour-list .ppi-tour-meta-compact
+.ppi-overview-visitor-count {
+    display: inline-flex !important;
+    align-items: center;
+    gap: 4px !important;
+    min-height: 0 !important;
+    min-width: 0 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: inherit !important;
+    white-space: nowrap;
+}
+
+#ppi-tour-list .ppi-tour-meta-compact
+.ppi-overview-visitor-count span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+/* END PPI COMPACT TOUR METADATA V2 */
+</style>
+
+
+<style>
 /* 0.4.62.136: template manager is a dedicated full-width editor tab. */
 #ppi-tours-app .ppi-startpage-presets-panel{min-width:0;padding:12px 0 18px}
 #ppi-tours-app .ppi-startpage-presets-panel[hidden],#ppi-tours-app .ppi-startpage-workspace[hidden]{display:none!important}
