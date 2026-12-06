@@ -594,12 +594,27 @@
     d.panel.hidden=false;
     d.panel.style.display='block';
 
-    // When adding or editing a highlight, expose
-    // the existing instructions and cancel action.
+    // Keep the drawer state unchanged when placing
+    // a highlight and replay the existing hint.
 
-    if(draft && !d.hadDraft){
-      ppiHighlightDrawerSetOpen(true);
+    /* PPI HIGHLIGHT DRAWER REPLAY HINT V1 */
+
+    if(draft && !d.hadDraft && !d.open){
+
+      if(!window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches){
+
+        d.host.classList.remove('ppi-drawer-hint');
+
+        // Restart the existing drawer hint animation.
+        void d.host.offsetWidth;
+
+        d.host.classList.add('ppi-drawer-hint');
+      }
     }
+
+    /* END PPI HIGHLIGHT DRAWER REPLAY HINT V1 */
 
     d.hadDraft=Boolean(draft);
   }
