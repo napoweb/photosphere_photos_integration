@@ -6110,6 +6110,39 @@
         }
       }
 
+      /* PPI LANDING SIGN TEXT PERSPECTIVE V20 */
+
+      function applyTextPerspective(el){
+
+        const x=Number(el.getAttribute('x'));
+        const y=Number(el.getAttribute('y'));
+
+        const centerY=height*.5;
+
+        // Follow the existing trapezoidal sign geometry.
+        // Left side farther away, right side nearer.
+
+        const slope=
+          (y-centerY)*.13/width;
+
+        el.setAttribute(
+          'transform',
+          `matrix(1 ${slope} 0 .98 0 ${
+            y*.02-slope*x
+          })`
+        );
+
+        el.setAttribute(
+          'text-rendering',
+          'geometricPrecision'
+        );
+      }
+
+      applyTextPerspective(title);
+      applyTextPerspective(description);
+
+      /* END PPI LANDING SIGN TEXT PERSPECTIVE V20 */
+
       const wrapper=element(
         'div','ppi-preview-vector-sign-wrapper'
       );
@@ -6943,6 +6976,50 @@
             bottom:Math.max(...rects.map(r=>r.bottom))
           };
         };
+
+        /* PPI LANDING LABEL SPACING V20 */
+
+        if(obj.type==='link'){
+
+          const icon=node.querySelector(
+            '.ppi-preview-link-pin'
+          );
+
+          const label=node.querySelector(
+            '.ppi-preview-link-name'
+          );
+
+          if(icon && label){
+
+            label.style.marginTop='0px';
+
+            const iconRect=
+              icon.getBoundingClientRect();
+
+            const labelRect=
+              label.getBoundingClientRect();
+
+            const actualScale=
+              node.offsetWidth>0
+                ? node.getBoundingClientRect().width/
+                  node.offsetWidth
+                : 1;
+
+            if(actualScale>0){
+
+              const currentGap=
+                labelRect.top-iconRect.bottom;
+
+              const correction=
+                (3-currentGap)/actualScale;
+
+              label.style.marginTop=
+                correction.toFixed(2)+'px';
+            }
+          }
+        }
+
+        /* END PPI LANDING LABEL SPACING V20 */
 
         let rect=visualRect();
 

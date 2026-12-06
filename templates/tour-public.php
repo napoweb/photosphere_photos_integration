@@ -4666,7 +4666,7 @@
     width: max-content;
     max-width: 110px !important;
 
-    margin: 3px auto 0 !important;
+    margin: 0 auto;
     padding: 2px 4px !important;
 
     white-space: nowrap !important;
@@ -4737,5 +4737,36 @@
 }
 
 /* END PPI TOUR LANDING VECTOR SIGN V19 */
+
+
+/* PPI TOUR LANDING LABEL SPACING V20 */
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-link {
+
+    gap: 0 !important;
+    row-gap: 0 !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-link-pin {
+
+    margin-bottom: 0 !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-link-name {
+
+    margin-left: auto !important;
+    margin-right: auto !important;
+    margin-bottom: 0 !important;
+
+    align-self: center;
+
+    padding: 1px 3px !important;
+    line-height: 1.2 !important;
+}
+
+/* END PPI TOUR LANDING LABEL SPACING V20 */
 
 </style>
