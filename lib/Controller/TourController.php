@@ -1581,6 +1581,15 @@ final class TourController extends Controller {
                     'inherit'
                 );
 
+                // PPI DEFAULT HIGHLIGHT DESIGN V40
+
+                $tour['display'] = array_merge(
+                    $tour['display'] ?? [],
+                    ['highlightStyle' => 'anchored']
+                );
+
+                // END PPI DEFAULT HIGHLIGHT DESIGN V40
+
                 $tours[] = $tour;
                 $this->persist($uid, $tours);
                 return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);
