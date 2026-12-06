@@ -1531,6 +1531,8 @@
       showLandingPreview:byId('ppi-design-landing-preview').checked,
       showLandingPinNames:byId('ppi-design-landing-names').checked,
       showHighlights:byId('ppi-design-highlights').checked,
+      showLandingHighlights:
+        !byId('ppi-design-landing-highlights-hidden').checked,
       showFullscreen:true,
       watermarkEnabled:byId('ppi-design-watermark-enabled').checked,
       watermarkId:byId('ppi-design-watermark-id').value,
@@ -6203,6 +6205,24 @@
     ppiRefreshHighlightStyle();
     ppiTourAutoSchedule();
   });
+
+  /* PPI LANDING HIGHLIGHT VISIBILITY V28 */
+
+  byId('ppi-design-landing-highlights-hidden')
+    .addEventListener('change',event=>{
+
+      if(!active)return;
+
+      active.display={
+        ...currentDesign(),
+        showLandingHighlights:!event.target.checked
+      };
+
+      ppiTourAutoSchedule();
+    });
+
+  /* END PPI LANDING HIGHLIGHT VISIBILITY V28 */
+
   function renderDesign(){
     const d=currentDesign();const select=byId('ppi-design-start');select.replaceChildren();
     for(const img of active.images){const opt=node('option',img.name);opt.value=String(img.id);select.append(opt);}
@@ -6217,6 +6237,10 @@
     byId('ppi-design-nav').checked=Boolean(d.showNavigation);
     byId('ppi-design-highlight-style').value=ppiNormalizeHighlightStyle(d.highlightStyle);
     byId('ppi-design-highlights').checked=d.showHighlights!==false;
+
+    byId('ppi-design-landing-highlights-hidden').checked=
+      d.showLandingHighlights===false;
+
 
     const visibilityHost=
       byId('ppi-design-visitor-visibility');
@@ -6421,7 +6445,9 @@
       highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showLandingPreview:byId('ppi-design-landing-preview').checked,
       showLandingPinNames:byId('ppi-design-landing-names').checked,
-      showHighlights:byId('ppi-design-highlights').checked,showFullscreen:true,
+      showHighlights:byId('ppi-design-highlights').checked,
+      showLandingHighlights:
+        !byId('ppi-design-landing-highlights-hidden').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
       const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
         name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links),display:JSON.stringify(display)});

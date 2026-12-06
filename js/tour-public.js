@@ -5599,6 +5599,7 @@
         : 0,
 
       display.showLandingPinNames!==false,
+      display.showLandingHighlights!==false,
       display.showHighlights!==false,
 
       surface.dataset.hotspotStyle || 'classic',
@@ -5857,6 +5858,20 @@
 
     // The preview may use the complete landing area,
     // except for the actual title and description block.
+
+    /* PPI LANDING HIGHLIGHT VISIBILITY V28 */
+
+    if(display.showLandingHighlights===false){
+
+      for(let i=objects.length-1;i>=0;i--){
+
+        if(objects[i].type==='highlight'){
+          objects.splice(i,1);
+        }
+      }
+    }
+
+    /* END PPI LANDING HIGHLIGHT VISIBILITY V28 */
 
     const margin=20;
 

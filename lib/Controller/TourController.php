@@ -3199,6 +3199,12 @@ final class TourController extends Controller {
                             ),
 
                             // PPI HIGHLIGHT VISIBILITY V1
+                            // PPI LANDING HIGHLIGHT VISIBILITY V28
+                            'showLandingHighlights' => filter_var(
+                                $input['showLandingHighlights'] ??
+                                ($tour['display']['showLandingHighlights'] ?? true),
+                                FILTER_VALIDATE_BOOLEAN
+                            ),
                             'showHighlights' => filter_var(
                                 $input['showHighlights'] ??
                                 ($tour['display']['showHighlights'] ?? true),

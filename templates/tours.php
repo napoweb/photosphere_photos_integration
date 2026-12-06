@@ -993,6 +993,25 @@ viewBox="0 0 24 24" aria-hidden="true">
               Highlights anzeigen
             </label>
 
+            <!-- PPI LANDING HIGHLIGHT VISIBILITY V28 -->
+
+            <label>
+              <input type="checkbox"
+                     id="ppi-design-landing-highlights-hidden"
+                     aria-describedby="ppi-design-landing-highlights-hint">
+              Highlights in der Tour-Vorschau ausblenden
+            </label>
+
+            <small id="ppi-design-landing-highlights-hint"
+                   style="display:block;opacity:.75;font-size:11px;line-height:1.4;margin-top:3px">
+              Highlight-Karten und Ortsschilder auf der
+              öffentlichen Tour-Startseite ausblenden.
+              Die Highlights innerhalb der Tour bleiben erhalten.
+            </small>
+
+            <!-- END PPI LANDING HIGHLIGHT VISIBILITY V28 -->
+
+
             <small id="ppi-design-highlights-hint"
                    style="display:block;opacity:.75;font-size:11px;line-height:1.4;margin-top:3px">
               Die automatische Kameraführung zu den Highlights
