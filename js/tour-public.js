@@ -6110,38 +6110,41 @@
         }
       }
 
-      /* PPI LANDING SIGN TEXT PERSPECTIVE V20 */
+      /* PPI LANDING SIGN TEXT PERSPECTIVE V21 */
 
-      function applyTextPerspective(el){
+      function styleTownSignTitle(){
 
-        const x=Number(el.getAttribute('x'));
-        const y=Number(el.getAttribute('y'));
+        title.removeAttribute('transform');
+        description.removeAttribute('transform');
 
-        const centerY=height*.5;
+        const rawTitle=String(obj.name || '');
+        const chars=Array.from(rawTitle);
 
-        // Follow the existing trapezoidal sign geometry.
-        // Left side farther away, right side nearer.
+        title.textContent='';
 
-        const slope=
-          (y-centerY)*.13/width;
+        chars.forEach((char,index)=>{
 
-        el.setAttribute(
-          'transform',
-          `matrix(1 ${slope} 0 .98 0 ${
-            y*.02-slope*x
-          })`
-        );
+          const progress=index/
+            Math.max(1,chars.length-1);
 
-        el.setAttribute(
-          'text-rendering',
-          'geometricPrecision'
-        );
+          const span=document.createElementNS(
+            svg.namespaceURI,'tspan'
+          );
+
+          span.textContent=char;
+
+          span.setAttribute(
+            'font-size',
+            (fontSize*(.86+progress*.28)).toFixed(2)
+          );
+
+          title.append(span);
+        });
       }
 
-      applyTextPerspective(title);
-      applyTextPerspective(description);
+      styleTownSignTitle();
 
-      /* END PPI LANDING SIGN TEXT PERSPECTIVE V20 */
+/* END PPI LANDING SIGN TEXT PERSPECTIVE V21 */
 
       const wrapper=element(
         'div','ppi-preview-vector-sign-wrapper'
@@ -6977,49 +6980,20 @@
           };
         };
 
-        /* PPI LANDING LABEL SPACING V20 */
+        /* PPI LANDING LABEL SPACING V21 */
 
         if(obj.type==='link'){
-
-          const icon=node.querySelector(
-            '.ppi-preview-link-pin'
-          );
 
           const label=node.querySelector(
             '.ppi-preview-link-name'
           );
 
-          if(icon && label){
-
-            label.style.marginTop='0px';
-
-            const iconRect=
-              icon.getBoundingClientRect();
-
-            const labelRect=
-              label.getBoundingClientRect();
-
-            const actualScale=
-              node.offsetWidth>0
-                ? node.getBoundingClientRect().width/
-                  node.offsetWidth
-                : 1;
-
-            if(actualScale>0){
-
-              const currentGap=
-                labelRect.top-iconRect.bottom;
-
-              const correction=
-                (3-currentGap)/actualScale;
-
-              label.style.marginTop=
-                correction.toFixed(2)+'px';
-            }
+          if(label){
+            label.style.marginTop='-19px';
           }
         }
 
-        /* END PPI LANDING LABEL SPACING V20 */
+/* END PPI LANDING LABEL SPACING V21 */
 
         let rect=visualRect();
 

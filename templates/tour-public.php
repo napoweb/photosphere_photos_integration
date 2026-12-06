@@ -4739,34 +4739,27 @@
 /* END PPI TOUR LANDING VECTOR SIGN V19 */
 
 
-/* PPI TOUR LANDING LABEL SPACING V20 */
+/* PPI TOUR LANDING LABEL SPACING V21 */
 
 #ppi-public-landing-preview
 .ppi-preview-object .ppi-preview-link {
-
     gap: 0 !important;
-    row-gap: 0 !important;
 }
 
 #ppi-public-landing-preview
 .ppi-preview-object .ppi-preview-link-pin {
-
     margin-bottom: 0 !important;
 }
 
 #ppi-public-landing-preview
 .ppi-preview-object .ppi-preview-link-name {
-
-    margin-left: auto !important;
-    margin-right: auto !important;
-    margin-bottom: 0 !important;
-
-    align-self: center;
-
+    margin: -19px auto 0 !important;
     padding: 1px 3px !important;
-    line-height: 1.2 !important;
+    font-size: 6px !important;
+    line-height: 1.15 !important;
+    align-self: center;
 }
 
-/* END PPI TOUR LANDING LABEL SPACING V20 */
+/* END PPI TOUR LANDING LABEL SPACING V21 */
 
 </style>
