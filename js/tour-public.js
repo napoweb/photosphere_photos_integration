@@ -5972,7 +5972,8 @@
       ? h*(hasTown ? .70 : .84)
 
       : clamp(
-          textTop-margin-(mobileView ? 12 : 0),
+          /* PPI LANDING MOBILE CLEARANCE V36 */
+          textTop-(mobileView ? 3 : margin),
           margin*3,
           h-margin
         );
@@ -6656,10 +6657,10 @@
         ? {
             left:rawContentRect.left,
             right:rawContentRect.right,
-            top:rawContentRect.top-12,
+            top:rawContentRect.top,
             bottom:rawContentRect.bottom,
             width:rawContentRect.width,
-            height:rawContentRect.height+12
+            height:rawContentRect.height
           }
         : rawContentRect;
 
@@ -7127,6 +7128,8 @@
       // Do not conceal a panorama pin behind a town sign.
 
       const gap=mobileView ? 7 : 12;
+
+      const contentGap=mobileView ? 0 : gap;
 
       const candidates=obj.type==='highlight' &&
         obj.style!=='town-sign'

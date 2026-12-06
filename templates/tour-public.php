@@ -4932,32 +4932,6 @@
 
 
 
-/* PPI LANDING MOBILE BOTTOM V35 */
 
-@media screen and (max-width:650px) {
-
-    #ppi-public-landing {
-
-        padding-bottom:calc(
-            12px + env(safe-area-inset-bottom, 0px)
-        )!important;
-    }
-
-    #ppi-public-landing
-    .ppi-public-landing-content {
-
-        margin-bottom:0!important;
-        padding-bottom:0!important;
-    }
-
-    #ppi-public-landing
-    .ppi-public-landing-content > :last-child {
-
-        margin-bottom:0!important;
-    }
-
-}
-
-/* END PPI LANDING MOBILE BOTTOM V35 */
 
 </style>
