@@ -5837,7 +5837,7 @@
 
 
 
-    /* PPI LANDING GRAPH LAYOUT V16 */
+    /* PPI LANDING GRAPH LAYOUT V18 */
 
     const positions=[];
 
@@ -5889,7 +5889,7 @@
     // Preserve more empty space above the composition.
     const topClearance=Math.max(
       margin,
-      h*(mobileView ? .10 : .17)
+      h*(mobileView ? .10 : .23)
     );
 
     /* END PPI LANDING ADAPTIVE DEPTH V15 */
@@ -5995,14 +5995,30 @@
           1-Math.pow(.72,Math.max(1,maxLevel))
         );
 
+      /* PPI LANDING SIZE VARIATION V18 */
+
+      const sizeVariation=
+        obj.groupCount>1
+
+          ? 1+.15*Math.sin(
+              (obj.groupIndex+1)*2.39996323+
+              level*1.618033988
+            )
+
+          : 1;
+
       const scale=level===0
 
         ? startScale
 
         : Math.max(
             .12,
-            startScale*Math.pow(depthRatio,level)
+            startScale*
+            Math.pow(depthRatio,level)*
+            sizeVariation
           );
+
+      /* END PPI LANDING SIZE VARIATION V18 */
 
       let x=startX;
       let y=startY;
@@ -6010,14 +6026,14 @@
       if(level>0){
 
         const rowCenter=
-          startX+(w*.45-startX)*
-          Math.pow(perspective,.82);
+          startX+(w*.28-startX)*
+          Math.pow(perspective,.68);
 
         const rowWidth=Math.min(
 
           w-margin*2,
 
-          w*(.30+.60*perspective)
+          w*(.44+.56*perspective)
         );
 
         const rowLeft=clamp(
@@ -6072,12 +6088,12 @@
 
           if(selected.length===obj.groupCount){
 
-            x=x*.30+
-              selected[obj.groupIndex].x*.70;
+            x=x*.70+
+              selected[obj.groupIndex].x*.30;
 
           }else if(obj.groupCount===1){
 
-            x=x*.40+w*.49*.60;
+            x=x*.80+w*.32*.20;
           }
         }
 
@@ -6187,8 +6203,18 @@
         parent.scale*
 
         (obj.style==='town-sign'
+
           ? .64
-          : .44*(1-densityPressure*.15))
+
+          : .374*
+            (1-densityPressure*.15)*
+            (
+              1+.15*Math.sin(
+                (index+1)*2.39996323+
+                obj.level*1.618033988
+              )
+            )
+        )
       );
 
       positions.push({
@@ -6219,7 +6245,7 @@
       });
     }
 
-    /* END PPI LANDING GRAPH LAYOUT V16 */
+    /* END PPI LANDING GRAPH LAYOUT V18 */
 
 
 
