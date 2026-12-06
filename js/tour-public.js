@@ -5606,8 +5606,8 @@
 
     if(bottom-top<70)return;
 
-    const widthMin=mobileView?.20:.22;
-    const widthMax=mobileView?.80:.86;
+    const widthMin=mobileView ? .16 : .10;
+    const widthMax=mobileView ? .84 : .92;
 
     const positions=[];
 
@@ -5632,7 +5632,9 @@
         widthMin+(widthMax-widthMin)*horizontal
       );
 
-      const y=top+(bottom-top)*depth;
+      const y=top+(bottom-top)*(
+        .18+Math.pow(depth,.75)*.82
+      );
 
       const town=obj.style==='town-sign';
 
@@ -5641,13 +5643,37 @@
         x,
         y:town?Math.max(y,bottom-5):y,
         scale:town
-          ? (mobileView?.93:1.28)
-          : (.55+depth*.65)*(mobileView?.8:1),
+          ? (mobileView ? 1.35 : 2.15)
+          : (.48+Math.pow(depth,.8)*1.12)*
+            (mobileView ? .75 : 1),
         order:town?1000:Math.round(depth*100)
       });
     }
 
-    positions.sort((a,b)=>a.order-b.order);
+    positions.sort((a,b)=>b.order-a.order);
+
+    const occupied=[];
+
+    const overlap=(a,b,pad=12)=>
+      a.left<b.right+pad &&
+      a.right>b.left-pad &&
+      a.top<b.bottom+pad &&
+      a.bottom>b.top-pad;
+
+    const contentRect=content
+      ? content.getBoundingClientRect()
+      : null;
+
+    const offsets=[
+      [0,0],
+      [65,0],[-65,0],
+      [125,0],[-125,0],
+      [0,-65],[0,65],
+      [85,-60],[-85,-60],
+      [160,0],[-160,0],
+      [130,-100],[-130,-100],
+      [0,-130]
+    ];
 
     for(const obj of positions){
 
@@ -5669,10 +5695,124 @@
         const pin=element('div','ppi-preview-link');
 
         const icon=element(
-          'div','ppi-preview-link-pin','➜'
+          'div','ppi-preview-link-pin'
         );
 
-        icon.style.fontSize='23px';
+        const style=surface.dataset.hotspotStyle || 'classic';
+
+        icon.dataset.pinStyle=style;
+
+        const color=/^#[0-9a-fA-F]{6}$/.test(
+          display.svgPinColor || ''
+        ) ? display.svgPinColor : '#1687bc';
+
+        icon.style.setProperty('--ppi-preview-pin-color',color);
+
+        const ns='http://www.w3.org/2000/svg';
+
+        const svg=document.createElementNS(ns,'svg');
+
+        svg.setAttribute('viewBox','0 0 64 84');
+        svg.setAttribute('aria-hidden','true');
+
+        const add=(name,attrs)=>{
+          const el=document.createElementNS(ns,name);
+
+          for(const [key,value] of Object.entries(attrs)){
+            el.setAttribute(key,String(value));
+          }
+
+          svg.append(el);
+          return el;
+        };
+
+        if(style==='classic' || style==='blue'){
+
+          const fill=style==='blue'
+            ? '#1687bc'
+            : '#f5f7f8';
+
+          add('circle',{
+            cx:32,cy:11,r:8,fill
+          });
+
+          add('path',{
+            d:'M32 23L32 49 M14 13L32 30L50 13 M32 48L19 79 M32 48L45 79',
+            stroke:fill,
+            'stroke-width':9,
+            'stroke-linecap':'round',
+            'stroke-linejoin':'round',
+            fill:'none'
+          });
+
+        }else{
+
+          const outline=style==='outline-pin';
+
+          add('path',{
+            d:'M32 79C25 65 5 43 5 29C5 13 17 4 32 4C47 4 59 13 59 29C59 43 39 65 32 79Z',
+            fill:outline?'none':color,
+            stroke:color,
+            'stroke-width':outline?6:1
+          });
+
+          if(style==='gps-pin'){
+
+            add('circle',{
+              cx:32,cy:29,r:14,
+              fill:'none',
+              stroke:'#fff',
+              'stroke-width':3
+            });
+
+            add('path',{
+              d:'M32 10V20 M32 38V48 M13 29H23 M41 29H51',
+              stroke:'#fff',
+              'stroke-width':3
+            });
+
+          }else if(style==='you-pin'){
+
+            add('circle',{
+              cx:32,cy:23,r:8,fill:'#fff'
+            });
+
+            add('path',{
+              d:'M18 45Q18 32 32 32Q46 32 46 45Z',
+              fill:'#fff'
+            });
+
+          }else{
+
+            add('circle',{
+              cx:32,cy:29,r:14,
+              fill:outline?color:'#fff'
+            });
+
+            if(style==='label-pin'){
+
+              add('path',{
+                d:'M23 25H41M23 33H41',
+                stroke:color,
+                'stroke-width':3,
+                'stroke-linecap':'round'
+              });
+
+            }else{
+
+              add('path',{
+                d:'M25 29H39M33 23L39 29L33 35',
+                fill:'none',
+                stroke:outline?'#fff':color,
+                'stroke-width':3,
+                'stroke-linecap':'round',
+                'stroke-linejoin':'round'
+              });
+            }
+          }
+        }
+
+        icon.append(svg);
 
         pin.append(
           icon,
@@ -5714,16 +5854,151 @@
           );
         }
 
-        box.append(symbol,text);
+        if(obj.style==='town-sign'){
 
-        node.append(
-          box,
-          element('div','ppi-preview-stem'),
-          element('div','ppi-preview-ground')
-        );
+          const original=element(
+            'div','ppi-anchored-highlight ppi-preview-original-sign'
+          );
+
+          original.dataset.highlightStyle='town-sign';
+
+          original.dataset.hasDescription=
+            String(Boolean(obj.description));
+
+          original.dataset.visible='true';
+          original.dataset.immediate='true';
+
+          const label=element(
+            'div','ppi-anchor-label'
+          );
+
+          const face=element(
+            'span','ppi-sign-face'
+          );
+
+          const name=element(
+            'span','ppi-anchor-name',obj.name
+          );
+
+          const excerpt=element(
+            'span','ppi-town-sign-excerpt',
+            Array.from(
+              obj.description || ''
+            ).slice(0,90).join('')
+          );
+
+          face.append(name,excerpt);
+          label.append(face);
+          original.append(label);
+
+          node.append(
+            original,
+            element('div','ppi-preview-stem'),
+            element('div','ppi-preview-ground')
+          );
+
+        }else{
+
+          box.append(symbol,text);
+
+          node.append(
+            box,
+            element('div','ppi-preview-stem'),
+            element('div','ppi-preview-ground')
+          );
+        }
       }
 
       layer.append(node);
+
+      let placed=false;
+
+      let fallback=null;
+      let fallbackScore=Infinity;
+
+      for(const [dx,dy] of offsets){
+
+        node.style.left=Math.max(
+          12,Math.min(w-12,obj.x+dx)
+        )+'px';
+
+        node.style.top=Math.max(
+          12,Math.min(h-12,obj.y+dy)
+        )+'px';
+
+        let rect=node.getBoundingClientRect();
+
+        // Keep the entire object within the hero image.
+
+        const shiftX=
+          rect.left<bounds.left+10
+            ? bounds.left+10-rect.left
+            : rect.right>bounds.right-10
+              ? bounds.right-10-rect.right
+              : 0;
+
+        const shiftY=
+          rect.top<bounds.top+10
+            ? bounds.top+10-rect.top
+            : rect.bottom>bounds.bottom-10
+              ? bounds.bottom-10-rect.bottom
+              : 0;
+
+        node.style.left=(
+          parseFloat(node.style.left)+shiftX
+        )+'px';
+
+        node.style.top=(
+          parseFloat(node.style.top)+shiftY
+        )+'px';
+
+        rect=node.getBoundingClientRect();
+
+        const contentOverlap=
+          contentRect && overlap(rect,contentRect,8);
+
+        const collisions=occupied.filter(
+          other=>overlap(rect,other)
+        ).length;
+
+        const score=
+          collisions*100+
+          (contentOverlap?1000:0)+
+          Math.abs(dx)*.01+
+          Math.abs(dy)*.01;
+
+        if(score<fallbackScore){
+
+          fallbackScore=score;
+
+          fallback={
+            left:node.style.left,
+            top:node.style.top,
+            contentOverlap
+          };
+        }
+
+        if(!contentOverlap && collisions===0){
+
+          occupied.push(rect);
+          placed=true;
+          break;
+        }
+      }
+
+      if(!placed && fallback && !fallback.contentOverlap){
+
+        node.style.left=fallback.left;
+        node.style.top=fallback.top;
+
+        occupied.push(node.getBoundingClientRect());
+
+      }else if(!placed){
+
+        // Preserve the readable tour introduction on
+        // small screens when there is insufficient space.
+        node.remove();
+      }
     }
   }
 

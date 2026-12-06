@@ -3744,4 +3744,112 @@
 
 /* END PPI TOUR LANDING SPATIAL PREVIEW V1 */
 
+
+/* PPI TOUR LANDING SPATIAL PREVIEW V2 */
+
+#ppi-public-landing-preview .ppi-preview-link-pin {
+    width: 58px;
+    height: 76px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    box-shadow: none;
+}
+
+#ppi-public-landing-preview .ppi-preview-link-pin svg {
+    display: block;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+    filter: drop-shadow(0 3px 4px #0008);
+}
+
+#ppi-public-landing-preview .ppi-preview-link-name {
+    font-size: 13px;
+    max-width: 180px;
+    padding: 3px 7px;
+    border-radius: 5px;
+    background: rgba(15,28,38,.50);
+}
+
+#ppi-public-landing-preview .ppi-preview-highlight {
+    max-width: 220px;
+    text-align: left;
+}
+
+#ppi-public-landing-preview .ppi-preview-description {
+    font-size: 12px;
+    line-height: 1.35;
+    -webkit-line-clamp: 3;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-original-sign {
+    position: relative !important;
+    inset: auto !important;
+    display: block !important;
+    width: auto !important;
+    height: auto !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: none !important;
+    transform: none !important;
+    transition: none !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-original-sign .ppi-anchor-label {
+    position: relative !important;
+    inset: auto !important;
+    transform: none !important;
+    margin: 0 auto !important;
+    opacity: 1 !important;
+    visibility: visible !important;
+    pointer-events: none !important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="town-sign"] .ppi-preview-stem {
+    width: 5px;
+    height: 31px;
+    background:
+        linear-gradient(
+            90deg,
+            #65736f,
+            #d9e0dc,
+            #828f8c
+        );
+    box-shadow: 1px 2px 3px #0008;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="town-sign"] .ppi-preview-ground {
+    width: 4px;
+    height: 4px;
+    background: #dce4e8;
+}
+
+#ppi-public-landing-preview .ppi-preview-object {
+    transition: none !important;
+    animation: none !important;
+}
+
+@media(max-width:650px) {
+    #ppi-public-landing-preview .ppi-preview-link-pin {
+        width: 44px;
+        height: 58px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-link-name {
+        font-size: 11px;
+        max-width: 110px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-description {
+        -webkit-line-clamp: 2;
+    }
+}
+
+/* END PPI TOUR LANDING SPATIAL PREVIEW V2 */
+
 </style>
