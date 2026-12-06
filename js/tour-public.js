@@ -6278,6 +6278,22 @@
       pole.style.height=
         Math.round(27*factor)+'px';
 
+      /* PPI LANDING SIGN POLE V32 */
+
+      const poleOverlap=Math.ceil(
+        height*.065/2+3
+      );
+
+      pole.style.marginTop=
+        (-poleOverlap)+'px';
+
+      pole.style.height=
+        (
+          Math.round(27*factor)+poleOverlap
+        )+'px';
+
+      /* END PPI LANDING SIGN POLE V32 */
+
       wrapper.append(svg,pole);
 
       return {
@@ -7001,6 +7017,49 @@
           );
         }
       }
+
+      /* PPI LANDING STEM VISIBILITY V32 */
+
+      const stem=node.querySelector(
+        '.ppi-preview-stem'
+      );
+
+      if(stem){
+
+        const scale=Math.max(.12,obj.scale);
+
+        const townSign=obj.style==='town-sign';
+
+        const originalWidth=townSign ? 5 : 2;
+        const originalHeight=17;
+
+        // Preserve the perspective while preventing
+        // subpixel stems from becoming invisible.
+
+        const stemWidth=Math.max(
+          originalWidth,
+          1/scale
+        );
+
+        const stemHeight=Math.max(
+          originalHeight,
+          4/scale
+        );
+
+        stem.style.setProperty(
+          'width',
+          stemWidth.toFixed(3)+'px',
+          'important'
+        );
+
+        stem.style.setProperty(
+          'height',
+          stemHeight.toFixed(3)+'px',
+          'important'
+        );
+      }
+
+      /* END PPI LANDING STEM VISIBILITY V32 */
 
       layer.append(node);
 

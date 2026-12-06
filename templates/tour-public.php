@@ -4762,4 +4762,76 @@
 
 /* END PPI TOUR LANDING LABEL SPACING V23 */
 
+
+
+/* PPI LANDING STEM VISIBILITY V32 */
+
+#ppi-public-landing-preview
+.ppi-preview-object > .ppi-preview-stem {
+
+    display:block!important;
+
+    flex-shrink:0!important;
+
+    margin:0 auto!important;
+
+    opacity:1!important;
+
+    visibility:visible!important;
+
+    box-sizing:border-box!important;
+
+    background:#e2edf2;
+
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-style="town-sign"])
+> .ppi-preview-stem {
+
+    background:#f2f7fa!important;
+
+    border-radius:0!important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="town-sign"]
+> .ppi-preview-stem {
+
+    background:linear-gradient(
+        90deg,
+        #65736f,
+        #d9e0dc,
+        #828f8c
+    )!important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign-wrapper {
+
+    gap:0!important;
+
+}
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign {
+
+    position:relative;
+
+    z-index:1;
+
+    margin-bottom:0!important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign-pole {
+
+    position:relative;
+
+    z-index:0;
+
+}
+
+/* END PPI LANDING STEM VISIBILITY V32 */
+
 </style>
