@@ -3852,4 +3852,159 @@
 
 /* END PPI TOUR LANDING SPATIAL PREVIEW V2 */
 
+
+/* PPI TOUR LANDING SPATIAL PREVIEW V3 */
+
+#ppi-public-landing-preview .ppi-preview-link-pin {
+    position: relative;
+    width: 68px;
+    height: 88px;
+}
+
+#ppi-public-landing-preview .ppi-preview-original-pin {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    filter: drop-shadow(0 3px 4px #0008);
+}
+
+#ppi-public-landing-preview
+.ppi-preview-link-pin svg[hidden] {
+    display: none !important;
+}
+
+#ppi-public-landing-preview .ppi-preview-target-thumb {
+    position: absolute;
+    top: 16%;
+    left: 50%;
+    transform: translateX(-50%);
+    width: 47%;
+    height: 29%;
+    object-fit: cover;
+    border: 1.5px solid #fff;
+    border-radius: 4px;
+    box-sizing: border-box;
+    box-shadow: 0 2px 4px #0007;
+}
+
+#ppi-public-landing-preview
+[data-pin-style="classic"] .ppi-preview-target-thumb,
+#ppi-public-landing-preview
+[data-pin-style="blue"] .ppi-preview-target-thumb {
+    top: 0;
+    left: 100%;
+    width: 75%;
+    height: 38%;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-target-thumb[hidden] {
+    display: none !important;
+}
+
+/* Self-contained version of the original town-sign design. */
+
+#ppi-public-landing-preview .ppi-preview-original-sign {
+    width: 108px !important;
+    min-width: 108px !important;
+    height: 72px !important;
+    min-height: 72px !important;
+    overflow: visible !important;
+}
+
+#ppi-public-landing-preview .ppi-preview-sign-frame {
+    position: relative;
+    width: 100%;
+    height: 100%;
+    box-sizing: border-box;
+    border: 2px solid #828f8c;
+    border-top-color: #b9c3c0;
+    border-bottom-color: #65736f;
+    border-radius: 6px;
+    background: transparent;
+    box-shadow:
+        0 2px 5px #0008,
+        inset 0 0 0 1px #c5cbcd;
+}
+
+#ppi-public-landing-preview .ppi-preview-sign-face {
+    position: absolute;
+    inset: 3px;
+    display: grid;
+    grid-template-columns: minmax(0,1fr);
+    grid-template-rows: 55% 45%;
+    align-items: center;
+    justify-items: center;
+    box-sizing: border-box;
+    padding: 6px;
+    border-radius: 3.5px;
+    background: #ffbf00;
+    color: #111;
+    box-shadow:
+        inset 0 0 0 1.6px #ffbf00,
+        inset 0 0 0 2.9px #181818;
+    font-family:
+        "Bahnschrift",
+        "DIN Alternate",
+        "Arial Narrow",
+        Arial,sans-serif;
+    text-align: center;
+    overflow: hidden;
+}
+
+#ppi-public-landing-preview .ppi-preview-sign-title {
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.1;
+}
+
+#ppi-public-landing-preview .ppi-preview-sign-excerpt {
+    display: -webkit-box;
+    -webkit-line-clamp: 3;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+    overflow-wrap: anywhere;
+    font-size: 7px;
+    line-height: 1.15;
+    font-weight: 500;
+}
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-stem {
+    height: 27px;
+    width: 5px;
+}
+
+#ppi-public-landing-preview .ppi-preview-description {
+    font-size: 14px;
+    line-height: 1.4;
+}
+
+#ppi-public-landing-preview .ppi-preview-name {
+    font-size: 16px;
+}
+
+@media(max-width:650px) {
+    #ppi-public-landing-preview .ppi-preview-link-pin {
+        width: 48px;
+        height: 62px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-description {
+        font-size: 12px;
+    }
+
+    #ppi-public-landing-preview .ppi-preview-name {
+        font-size: 14px;
+    }
+}
+
+/* END PPI TOUR LANDING SPATIAL PREVIEW V3 */
+
 </style>

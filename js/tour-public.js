@@ -5533,6 +5533,7 @@
       );
 
     const objects=[];
+    const originalPinAssets={"map-pin": "img/hotspot-map-pin.svg", "outline-pin": "img/hotspot-outline-pin.svg", "gps-pin": "img/hotspot-gps-pin.svg", "label-pin": "img/hotspot-label-pin.svg", "you-pin": "img/hotspot-you-pin.svg"};
 
     const validPosition=item=>
       Number.isFinite(item?.yaw) &&
@@ -5576,6 +5577,7 @@
 
       objects.push({
         type:'link',
+        targetId:target.id,
         item:link,
         name:String(target.name || 'Panorama')
           .replace(/\.(jpe?g)$/i,''),
@@ -5602,7 +5604,7 @@
       Math.min(h*.78,contentTop-12)
     );
 
-    const top=Math.max(24,h*.09);
+    const top=Math.max(45,h*.21);
 
     if(bottom-top<70)return;
 
@@ -5633,7 +5635,7 @@
       );
 
       const y=top+(bottom-top)*(
-        .18+Math.pow(depth,.75)*.82
+        .35+Math.pow(depth,.75)*.65
       );
 
       const town=obj.style==='town-sign';
@@ -5812,7 +5814,75 @@
           }
         }
 
+        const pinColor=color.toLowerCase();
+
+        const contrastColor=
+          ['#ffffff','#fffefe','#fefefe'].includes(pinColor)
+            ? '#263541'
+            : '#ffffff';
+
+        for(const shape of svg.querySelectorAll(
+          '[fill="#fff"],[stroke="#fff"]'
+        )){
+
+          if(shape.getAttribute('fill')==='#fff'){
+            shape.setAttribute('fill',contrastColor);
+          }
+
+          if(shape.getAttribute('stroke')==='#fff'){
+            shape.setAttribute('stroke',contrastColor);
+          }
+        }
+
+        const asset=originalPinAssets[style];
+
+        if(asset){
+
+          const original=document.createElement('img');
+
+          const manifest=new URL(
+            root.dataset.manifestUrl,
+            window.location.href
+          );
+
+          const base=manifest.pathname.match(
+            /^(.*?)\/(?:index\.php\/)?apps\//
+          );
+
+          if(base){
+
+            original.src=
+              base[1]+
+              '/apps/photosphere_photos_integration/'+
+              asset;
+
+            original.className='ppi-preview-original-pin';
+            original.alt='';
+
+            original.addEventListener('error',()=>{
+              original.remove();
+              svg.hidden=false;
+            },{once:true});
+
+            svg.hidden=true;
+            icon.append(original);
+          }
+        }
+
         icon.append(svg);
+
+        const thumb=document.createElement('img');
+
+        thumb.className='ppi-preview-target-thumb';
+        thumb.alt='';
+        thumb.decoding='async';
+        thumb.src=thumbnailUrl(obj.targetId);
+
+        thumb.addEventListener('error',()=>{
+          thumb.hidden=true;
+        },{once:true});
+
+        icon.append(thumb);
 
         pin.append(
           icon,
@@ -5857,7 +5927,7 @@
         if(obj.style==='town-sign'){
 
           const original=element(
-            'div','ppi-anchored-highlight ppi-preview-original-sign'
+            'div','ppi-preview-original-sign'
           );
 
           original.dataset.highlightStyle='town-sign';
@@ -5869,22 +5939,22 @@
           original.dataset.immediate='true';
 
           const label=element(
-            'div','ppi-anchor-label'
+            'div','ppi-preview-sign-frame'
           );
 
           const face=element(
-            'span','ppi-sign-face'
+            'span','ppi-preview-sign-face'
           );
 
           const name=element(
-            'span','ppi-anchor-name',obj.name
+            'span','ppi-preview-sign-title',obj.name
           );
 
           const excerpt=element(
-            'span','ppi-town-sign-excerpt',
+            'span','ppi-preview-sign-excerpt',
             Array.from(
               obj.description || ''
-            ).slice(0,90).join('')
+            ).slice(0,120).join('')
           );
 
           face.append(name,excerpt);
