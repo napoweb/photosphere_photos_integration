@@ -6367,8 +6367,20 @@
       ? img.highlights.length : 0;
 
     const bar = node(
-      'span', undefined, 'ppi-graph-information'
+      'span', undefined, 'ppi-graph-information-stack'
     );
+
+    const connectionsBar = node(
+      'span', undefined,
+      'ppi-graph-information ppi-graph-information-connections'
+    );
+
+    const highlightsBar = node(
+      'span', undefined,
+      'ppi-graph-information ppi-graph-information-highlights'
+    );
+
+    bar.append(highlightsBar, connectionsBar);
 
     const values = [
       ['↑', outgoing, 'Ausgehende Verbindungen', 'out'],
@@ -6403,7 +6415,11 @@
       );
 
       item.append(icon, value);
-      bar.append(item);
+      if (type === 'highlights') {
+        highlightsBar.append(item);
+      } else {
+        connectionsBar.append(item);
+      }
     }
 
     return bar;

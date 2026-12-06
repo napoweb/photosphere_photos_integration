@@ -11500,4 +11500,114 @@ a svg.ppi-feedback-external {
 
 /* END PPI GRAPH PANORAMA INFORMATION V1 */
 
+
+
+/* PPI GRAPH PANORAMA INFORMATION V2 */
+
+#ppi-tours-app .ppi-graph-information-stack {
+
+    position:absolute;
+
+    right:0;
+    bottom:6px;
+    top:auto;
+
+    z-index:2;
+
+    display:flex;
+    flex-direction:column;
+    align-items:flex-end;
+
+    gap:5px;
+
+    margin:0;
+    padding:0;
+
+    transition:none!important;
+    animation:none!important;
+}
+
+#ppi-tours-app
+.ppi-graph-information-stack
+.ppi-graph-information {
+
+    position:relative!important;
+
+    top:auto!important;
+    right:auto!important;
+    bottom:auto!important;
+    left:auto!important;
+
+    display:inline-flex;
+    align-items:center;
+    justify-content:center;
+
+    gap:9px;
+
+    padding:3px 8px!important;
+
+    min-height:24px;
+    box-sizing:border-box;
+
+    background:var(--color-main-background);
+
+    color:var(--color-text-maxcontrast);
+
+    border:0!important;
+    border-radius:5px 0 0 5px!important;
+
+    font-size:13px!important;
+    font-weight:600;
+    line-height:1.2;
+
+    white-space:nowrap;
+
+    transition:none!important;
+    animation:none!important;
+}
+
+#ppi-tours-app
+.ppi-graph-information-stack
+.ppi-graph-information-item {
+
+    gap:4px;
+    color:var(--color-text-maxcontrast);
+}
+
+#ppi-tours-app
+.ppi-graph-information-stack
+.ppi-graph-information-icon {
+
+    font-size:16px!important;
+    line-height:1;
+}
+
+#ppi-tours-app
+.ppi-graph-information-stack
+.ppi-graph-information-value {
+
+    font-size:13px!important;
+    color:var(--color-text-maxcontrast);
+
+    font-variant-numeric:tabular-nums;
+}
+
+#ppi-tours-app
+.ppi-graph-information-highlights
+.ppi-graph-information-icon {
+
+    font-size:17px!important;
+    color:#c89a22;
+}
+
+/* Innerer Bildschatten ueber beiden Elementen */
+
+#ppi-tours-app .ppi-tour-graph-thumb::after {
+
+    z-index:3!important;
+    pointer-events:none!important;
+}
+
+/* END PPI GRAPH PANORAMA INFORMATION V2 */
+
 </style>
