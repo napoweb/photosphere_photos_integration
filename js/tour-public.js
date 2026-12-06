@@ -6110,7 +6110,7 @@
         }
       }
 
-      /* PPI LANDING SIGN TEXT PERSPECTIVE V21 */
+      /* PPI LANDING SIGN TEXT PERSPECTIVE V23 */
 
       function styleTownSignTitle(){
 
@@ -6135,7 +6135,19 @@
 
           span.setAttribute(
             'font-size',
-            (fontSize*(.86+progress*.28)).toFixed(2)
+            (fontSize*(.75+progress*.50)).toFixed(2)
+          );
+
+          const baseline=Number(
+            title.getAttribute('y')
+          );
+
+          span.setAttribute(
+            'y',
+            (
+              baseline-
+              height*.018*(progress-.5)
+            ).toFixed(2)
           );
 
           title.append(span);
@@ -6144,7 +6156,7 @@
 
       styleTownSignTitle();
 
-      /* PPI LANDING SIGN DESCRIPTION V22 */
+      /* PPI LANDING SIGN DESCRIPTION V23 */
 
       function styleTownSignDescription(){
 
@@ -6171,7 +6183,19 @@
 
           span.setAttribute(
             'font-size',
-            (baseSize*(.86+progress*.28)).toFixed(2)
+            (baseSize*(.75+progress*.50)).toFixed(2)
+          );
+
+          const baseline=Number(
+            description.getAttribute('y')
+          );
+
+          span.setAttribute(
+            'y',
+            (
+              baseline+
+              height*.028*(progress-.5)
+            ).toFixed(2)
           );
 
           description.append(span);
@@ -6180,9 +6204,9 @@
 
       styleTownSignDescription();
 
-      /* END PPI LANDING SIGN DESCRIPTION V22 */
+      /* END PPI LANDING SIGN DESCRIPTION V23 */
 
-/* END PPI LANDING SIGN TEXT PERSPECTIVE V21 */
+/* END PPI LANDING SIGN TEXT PERSPECTIVE V23 */
 
       const wrapper=element(
         'div','ppi-preview-vector-sign-wrapper'
@@ -7018,7 +7042,7 @@
           };
         };
 
-        /* PPI LANDING LABEL SPACING V22 */
+        /* PPI LANDING LABEL SPACING V23 */
 
         if(obj.type==='link'){
 
@@ -7027,11 +7051,11 @@
           );
 
           if(label){
-            label.style.marginTop='-12px';
+            label.style.marginTop='-9px';
           }
         }
 
-/* END PPI LANDING LABEL SPACING V22 */
+/* END PPI LANDING LABEL SPACING V23 */
 
         let rect=visualRect();
 
