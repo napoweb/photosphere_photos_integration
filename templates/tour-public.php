@@ -4555,4 +4555,47 @@
 
 /* END PPI TOUR LANDING SIGN PERSPECTIVE V14 */
 
+
+/* PPI TOUR LANDING OPTICAL FINISH V16 */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level] {
+
+    opacity: 1;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level] > * {
+
+    opacity: var(--ppi-v16-opacity,1);
+}
+
+/* Pin artwork and panorama thumbnail rotate together. */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"]
+.ppi-preview-link-pin {
+
+    transform-origin: center bottom;
+
+    transform:
+        perspective(420px)
+        rotateY(var(--ppi-v16-pin-turn,0deg));
+}
+
+/* Ordinary highlight cards follow the perspective. */
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-style="town-sign"])
+.ppi-preview-highlight {
+
+    transform-origin: center center;
+
+    transform:
+        perspective(420px)
+        rotateY(var(--ppi-v16-highlight-turn,0deg));
+}
+
+/* END PPI TOUR LANDING OPTICAL FINISH V16 */
+
 </style>

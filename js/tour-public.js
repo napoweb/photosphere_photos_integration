@@ -5837,7 +5837,7 @@
 
 
 
-    /* PPI LANDING GRAPH LAYOUT V15 */
+    /* PPI LANDING GRAPH LAYOUT V16 */
 
     const positions=[];
 
@@ -6010,15 +6010,14 @@
       if(level>0){
 
         const rowCenter=
-
-          startX+(w*.34-startX)*
+          startX+(w*.45-startX)*
           Math.pow(perspective,.82);
 
         const rowWidth=Math.min(
 
           w-margin*2,
 
-          w*(.27+.73*perspective)
+          w*(.30+.60*perspective)
         );
 
         const rowLeft=clamp(
@@ -6034,13 +6033,53 @@
           Math.sin(
             (obj.groupIndex+1)*1.618033988+
             level*2.39996323
-          )*.18;
+          )*.10;
 
         const fraction=
           (obj.groupIndex+.5+irregularity)/
           obj.groupCount;
 
         x=rowLeft+fraction*rowWidth;
+
+        // Prefer gaps between the previous depth's pins.
+
+        if(level>1 && obj.groupCount<=3){
+
+          const previous=Array.from(
+            panoramaPositions.values()
+          )
+            .filter(pos=>pos.level===level-1)
+            .map(pos=>pos.x)
+            .sort((a,b)=>a-b);
+
+          const gaps=previous.slice(1)
+            .map((right,i)=>({
+
+              x:(previous[i]+right)/2,
+
+              width:right-previous[i]
+
+            }))
+            .filter(gap=>gap.width>=w*.09);
+
+          gaps.sort(
+            (a,b)=>b.width-a.width || a.x-b.x
+          );
+
+          const selected=gaps
+            .slice(0,obj.groupCount)
+            .sort((a,b)=>a.x-b.x);
+
+          if(selected.length===obj.groupCount){
+
+            x=x*.30+
+              selected[obj.groupIndex].x*.70;
+
+          }else if(obj.groupCount===1){
+
+            x=x*.40+w*.49*.60;
+          }
+        }
 
         y=startY-(startY-backY)*perspective;
 
@@ -6180,7 +6219,7 @@
       });
     }
 
-    /* END PPI LANDING GRAPH LAYOUT V15 */
+    /* END PPI LANDING GRAPH LAYOUT V16 */
 
 
 
@@ -6285,6 +6324,32 @@
 
       node.dataset.foreground=
         String(Boolean(obj.foreground));
+
+      /* PPI LANDING OPTICAL FINISH V16 */
+
+      const depthOpacity=
+
+        obj.foreground || obj.level===0
+
+          ? 1
+
+          : Math.max(
+
+              .70,
+
+              1-(
+                obj.level===1
+                  ? .05
+                  : .05+(obj.level-1)*.08
+              )
+            );
+
+      node.style.setProperty(
+        '--ppi-v16-opacity',
+        String(depthOpacity)
+      );
+
+      /* END PPI LANDING OPTICAL FINISH V16 */
 
       /* PPI LANDING ATMOSPHERIC DEPTH V13 */
 
@@ -6643,6 +6708,7 @@
                 '.ppi-preview-target-thumb,'+
                 '.ppi-preview-highlight,'+
                 '.ppi-preview-original-sign,'+
+                 '.ppi-preview-sign-frame,'+
                 '.ppi-preview-stem,'+
                 '.ppi-preview-ground'
               )
@@ -6659,6 +6725,24 @@
             bottom:Math.max(...rects.map(r=>r.bottom))
           };
         };
+
+        const turn=Math.max(
+          -12,
+          Math.min(
+            12,
+            (0.5-parseFloat(node.style.left)/w)*24
+          )
+        );
+
+        node.style.setProperty(
+          '--ppi-v16-pin-turn',
+          turn.toFixed(2)+'deg'
+        );
+
+        node.style.setProperty(
+          '--ppi-v16-highlight-turn',
+          (turn*.65).toFixed(2)+'deg'
+        );
 
         let rect=visualRect();
 
