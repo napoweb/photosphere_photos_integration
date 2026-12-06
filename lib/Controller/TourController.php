@@ -3171,6 +3171,13 @@ final class TourController extends Controller {
                                 ['glass', 'minimal', 'card', 'anchored', 'town-sign'], true
                             ) ? ($input['highlightStyle'] ?? ($tour['display']['highlightStyle'] ?? 'glass')) : 'glass',
 
+                            // PPI LANDING PREVIEW NAMES V1
+                            'showLandingPinNames' => filter_var(
+                                $input['showLandingPinNames'] ??
+                                ($tour['display']['showLandingPinNames'] ?? true),
+                                FILTER_VALIDATE_BOOLEAN
+                            ),
+
                             // PPI LANDING PREVIEW SETTING V1
                             'showLandingPreview' => filter_var(
                                 $input['showLandingPreview'] ??

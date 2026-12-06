@@ -1529,6 +1529,7 @@
       showNavigation:byId('ppi-design-nav').checked,
       highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showLandingPreview:byId('ppi-design-landing-preview').checked,
+      showLandingPinNames:byId('ppi-design-landing-names').checked,
       showHighlights:byId('ppi-design-highlights').checked,
       showFullscreen:true,
       watermarkEnabled:byId('ppi-design-watermark-enabled').checked,
@@ -3721,7 +3722,7 @@
     byId('ppi-design-size-label').textContent=sizeNames[n];
     root.querySelector('.ppi-design-hotspot-preview')?.style.setProperty('--ppi-mini-scale',String([.72,.8,1,1.2,1.28][n]));
   }
-  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showLandingPreview:false,highlightStyle:'glass',showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
+  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showLandingPreview:false,showLandingPinNames:true,highlightStyle:'glass',showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
   function currentDesign(){return {...designDefault,...(active?.display||{})};}
   /* PPI START PANORAMA CARD PICKER V1 2026-11-24 */
   // One persisted property for both editing tabs; no separate data model.
@@ -5869,6 +5870,37 @@
     }
   );
 
+  /* PPI LANDING PREVIEW NAMES V1 */
+
+  function ppiSyncLandingPinNames(){
+
+    const enabled=
+      byId('ppi-design-landing-preview').checked;
+
+    const field=byId('ppi-design-landing-names');
+
+    field.disabled=!enabled;
+
+    byId('ppi-landing-preview-names-option')
+      .dataset.disabled=String(!enabled);
+  }
+
+  byId('ppi-design-landing-names').addEventListener(
+    'change',event=>{
+
+      if(!active)return;
+
+      active.display={
+        ...currentDesign(),
+        showLandingPinNames:event.target.checked
+      };
+
+      ppiTourAutoSchedule();
+    }
+  );
+
+  /* END PPI LANDING PREVIEW NAMES V1 */
+
   /* PPI LANDING PREVIEW SETTING V1 */
 
   byId('ppi-design-landing-preview').addEventListener(
@@ -5881,6 +5913,7 @@
         showLandingPreview:event.target.checked
       };
 
+      ppiSyncLandingPinNames();
       ppiTourAutoSchedule();
     }
   );
@@ -5910,6 +5943,12 @@
     byId('ppi-design-highlights').checked=d.showHighlights!==false;
     byId('ppi-design-landing-preview').checked=
       d.showLandingPreview===true;
+
+    byId('ppi-design-landing-names').checked=
+      d.showLandingPinNames!==false;
+
+    ppiSyncLandingPinNames();
+
     byId('ppi-design-watermark-enabled').checked=Boolean(d.watermarkEnabled);
     byId('ppi-design-watermark-choice').hidden=!d.watermarkEnabled;
     renderDesignWatermarks(d.watermarkId||'none');
@@ -6090,6 +6129,7 @@
         showNavigation:byId('ppi-design-nav').checked,
       highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showLandingPreview:byId('ppi-design-landing-preview').checked,
+      showLandingPinNames:byId('ppi-design-landing-names').checked,
       showHighlights:byId('ppi-design-highlights').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
       const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{

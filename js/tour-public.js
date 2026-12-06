@@ -5886,14 +5886,22 @@
         }
 
 
-        pin.append(
-          icon,
-          element(
-            'span',
-            'ppi-preview-link-name',
-            obj.name
-          )
-        );
+        pin.append(icon);
+
+        /* PPI LANDING PREVIEW NAMES V1 */
+
+        if(display.showLandingPinNames!==false){
+
+          pin.append(
+            element(
+              'span',
+              'ppi-preview-link-name',
+              obj.name
+            )
+          );
+        }
+
+        /* END PPI LANDING PREVIEW NAMES V1 */
 
         node.append(pin);
 

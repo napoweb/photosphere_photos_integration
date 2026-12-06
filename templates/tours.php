@@ -1025,6 +1025,35 @@ viewBox="0 0 24 24" aria-hidden="true">
 
             <!-- END PPI LANDING PREVIEW SETTING V1 -->
 
+            <!-- PPI LANDING PREVIEW HOTSPOT NAMES V1 -->
+
+            <div class="ppi-landing-preview-option"
+                 id="ppi-landing-preview-names-option">
+
+              <label class="ppi-landing-preview-setting">
+
+                <span>
+                  <strong>Hotspot-Namen anzeigen</strong>
+
+                  <small id="ppi-design-landing-names-hint">
+                    Panoramanamen unterhalb der
+                    Verbindungspins einblenden.
+                  </small>
+                </span>
+
+                <input type="checkbox"
+                       role="switch"
+                       id="ppi-design-landing-names"
+                       aria-describedby="ppi-design-landing-names-hint"
+                       checked disabled>
+
+              </label>
+
+            </div>
+
+            <!-- END PPI LANDING PREVIEW HOTSPOT NAMES V1 -->
+
+
           </div>
         </div>
         <div class="ppi-design-group" aria-label="Öffentliche Präsentation">
@@ -11727,5 +11756,111 @@ a svg.ppi-feedback-external {
 }
 
 /* END PPI LANDING PREVIEW SETTING STYLE V1 */
+
+/* PPI LANDING PREVIEW NAMES STYLE V1 */
+
+#ppi-tours-app .ppi-landing-preview-option {
+    margin-top: 15px;
+    padding-top: 12px;
+    border-top: 1px solid var(--color-border);
+}
+
+#ppi-tours-app .ppi-landing-preview-setting {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 14px;
+    cursor: pointer;
+}
+
+#ppi-tours-app .ppi-landing-preview-setting > span {
+    flex: 1;
+    min-width: 0;
+}
+
+#ppi-tours-app .ppi-landing-preview-setting strong {
+    display: block;
+    font-size: 13px;
+    font-weight: 600;
+}
+
+#ppi-tours-app .ppi-landing-preview-setting small {
+    display: block;
+    margin-top: 4px;
+    font-size: 11px;
+    line-height: 1.4;
+    color: var(--color-text-maxcontrast);
+}
+
+#ppi-tours-app #ppi-design-landing-names {
+    appearance: none !important;
+    -webkit-appearance: none !important;
+    position: relative;
+    display: inline-block;
+    width: 44px !important;
+    height: 26px !important;
+    min-width: 44px !important;
+    min-height: 26px !important;
+    flex: 0 0 44px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    border-radius: 15px;
+    background: var(--color-border-dark);
+    cursor: pointer;
+    transition: background .16s ease;
+}
+
+#ppi-tours-app #ppi-design-landing-names::before {
+    content: "";
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 20px;
+    height: 20px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 3px #0003;
+    transition: transform .16s ease;
+}
+
+#ppi-tours-app #ppi-design-landing-names:checked {
+    background: var(--color-primary-element);
+}
+
+#ppi-tours-app #ppi-design-landing-names:checked::before {
+    transform: translateX(18px);
+}
+
+#ppi-tours-app #ppi-design-landing-names:focus-visible {
+    outline: 2px solid var(--color-primary-element);
+    outline-offset: 3px;
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-tours-app #ppi-design-landing-names,
+    #ppi-tours-app #ppi-design-landing-names::before {
+        transition: none;
+    }
+}
+
+/* END PPI LANDING PREVIEW NAMES STYLE V1 */
+
+#ppi-tours-app #ppi-landing-preview-names-option {
+    margin-top: 10px;
+    padding-top: 10px;
+    padding-left: 12px;
+}
+
+#ppi-tours-app
+#ppi-landing-preview-names-option[data-disabled="true"] {
+    opacity: .48;
+}
+
+#ppi-tours-app #ppi-design-landing-names:disabled {
+    cursor: not-allowed;
+}
+
+
 
 </style>
