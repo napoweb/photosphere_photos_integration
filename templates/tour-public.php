@@ -4447,4 +4447,59 @@
 
 /* END PPI TOUR LANDING GRAPH PREVIEW V10 */
 
+
+/* PPI TOUR LANDING FREE AREA V11 */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="0"]
+.ppi-preview-link-pin {
+
+    filter: drop-shadow(0 5px 7px rgba(0,0,0,.24));
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="1"] {
+
+    opacity: 1;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="2"] {
+
+    opacity: .96;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="3"] {
+
+    opacity: .91;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="4"] {
+
+    opacity: .86;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-level="5"] {
+
+    opacity: .82;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-foreground="true"] {
+
+    opacity: 1;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object:not([data-foreground="true"])
+.ppi-preview-description {
+
+    font-size: 10px;
+}
+
+/* END PPI TOUR LANDING FREE AREA V11 */
+
 </style>

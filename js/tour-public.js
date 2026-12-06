@@ -5755,10 +5755,11 @@
 
     const top=Math.max(45,h*.21);
 
-    if(bottom-top<70)return;
+    if(w<120 || h<120)return;
 
 
-    /* PPI LANDING GRAPH LAYOUT V10 */
+
+    /* PPI LANDING GRAPH LAYOUT V11 */
 
     const positions=[];
 
@@ -5776,12 +5777,72 @@
     const clamp=(v,min,max)=>
       Math.max(min,Math.min(max,v));
 
-    const frontY=Math.min(
-      h*.66,
-      Math.max(h*.34,contentTop-24)
+    // The preview may use the complete landing area,
+    // except for the actual title and description block.
+
+    const margin=20;
+
+    const textBounds=
+      content ? content.getBoundingClientRect() : null;
+
+    const textRight=textBounds
+      ? textBounds.right-bounds.left
+      : w*.60;
+
+    const textTop=textBounds
+      ? textBounds.top-bounds.top
+      : h*.60;
+
+    const freeRight=Math.max(
+      0,w-textRight-margin*2
     );
 
-    const backY=h*.18;
+    const sideLayout=
+      !mobileView && freeRight>=130;
+
+    const hasTown=objects.some(
+      obj=>obj.foreground===true
+    );
+
+    const panoCount=objects.filter(
+      obj=>obj.type==='link'
+    ).length;
+
+    // Adapt density for larger tours.
+
+    const density=clamp(
+      Math.sqrt(9/Math.max(9,panoCount)),
+      .48,
+      1
+    );
+
+    // The start panorama is the nearest panorama
+    // and occupies the lower right area.
+
+    const startX=sideLayout
+
+      ? clamp(
+          textRight+freeRight*.53,
+          w*.69,
+          w-margin
+        )
+
+      : w*.72;
+
+    const startY=sideLayout
+
+      ? h*(hasTown ? .70 : .84)
+
+      : clamp(
+          textTop-margin,
+          margin*3,
+          h-margin
+        );
+
+    const startScale=
+      (sideLayout ? 2.15 : 1.15)*density;
+
+    const backY=margin+65;
 
     const panoramaPositions=new Map();
 
@@ -5795,32 +5856,68 @@
         ? level/maxLevel
         : 0;
 
-      const rowWidth=
-        (mobileView ? .78 : .84)*
-        (1-distance*.12);
+      // The visible fan expands toward the background.
 
-      const horizontal=
-        (obj.groupIndex+1)/
-        (obj.groupCount+1);
+      const perspective=Math.pow(distance,.73);
 
-      let x=w*(
-        (1-rowWidth)/2+
-        horizontal*rowWidth
-      );
+      const scale=level===0
 
-      // Keep the start panorama prominent.
+        ? startScale
 
-      if(level===0){
-        x=w*(mobileView ? .5 : .53);
+        : Math.max(
+            .18,
+            startScale*Math.pow(.57,level)
+          );
+
+      let x=startX;
+      let y=startY;
+
+      if(level>0){
+
+        const rowCenter=
+
+          startX+(w*.47-startX)*perspective;
+
+        const rowWidth=Math.min(
+
+          w-margin*2,
+
+          w*(.22+.78*perspective)
+        );
+
+        const rowLeft=clamp(
+
+          rowCenter-rowWidth/2,
+
+          margin,
+
+          Math.max(margin,w-margin-rowWidth)
+        );
+
+        const fraction=
+          (obj.groupIndex+.5)/obj.groupCount;
+
+        x=rowLeft+fraction*rowWidth;
+
+        y=startY-(startY-backY)*perspective;
+
+        // Small irregularities create a natural
+        // spatial composition instead of rigid rows.
+
+        const stagger=
+
+          Math.sin(
+            (obj.groupIndex+1)*2.39996323+
+            level
+          )*
+
+          Math.min(24,h*.027);
+
+        y+=stagger;
       }
 
-      const y=
-        frontY-(frontY-backY)*
-        Math.pow(distance,.82);
-
-      const scale=
-        Math.max(.15,Math.pow(.65,level))*
-        (mobileView ? .77 : 1.25);
+      x=clamp(x,margin,w-margin);
+      y=clamp(y,margin,h-margin);
 
       panoramaPositions.set(
         obj.panoramaId,
@@ -5838,10 +5935,14 @@
         depth:1-distance,
 
         order:Math.max(
-          10,800-level*20
+          20,1000-level*30
         )
       });
     }
+
+    // ========================================
+    // HIGHLIGHTS FOLLOW THEIR PANORAMA
+    // ========================================
 
     for(const obj of objects){
 
@@ -5855,7 +5956,7 @@
 
       const index=obj.highlightIndex;
 
-      // One selected town sign occupies the foreground.
+      // One selected town sign stays in the foreground.
 
       if(obj.foreground){
 
@@ -5863,13 +5964,15 @@
 
           ...obj,
 
-          x:w*(mobileView ? .70 : .84),
+          x:sideLayout
+            ? w-margin-125
+            : w*.68,
 
-          y:mobileView
-            ? frontY
-            : h*.73,
+          y:sideLayout
+            ? h-margin-25
+            : Math.max(margin*3,startY-45),
 
-          scale:mobileView ? 1.18 : 2.15,
+          scale:sideLayout ? 2.15 : 1.12,
 
           depth:1,
 
@@ -5879,31 +5982,28 @@
         continue;
       }
 
-      // Other highlights remain close to their panorama.
-
       const side=index%2===0 ? -1 : 1;
 
       const ring=Math.floor(index/2)+1;
 
       const offsetX=
-        side*ring*
-        Math.max(
-          28,
-          95*parent.scale
+        side*ring*Math.max(
+          30,75*parent.scale
         );
 
-      const offsetY=
-        Math.min(
-          65,
-          25*parent.scale*ring
-        );
+      const offsetY=Math.min(
+        65,
+        18*parent.scale*ring
+      );
 
-      const scale=
-        Math.max(
-          .12,
-          parent.scale*
-          (obj.style==='town-sign' ? .85 : .68)
-        );
+      const scale=Math.max(
+
+        .12,
+
+        parent.scale*
+
+        (obj.style==='town-sign' ? .64 : .55)
+      );
 
       positions.push({
 
@@ -5911,12 +6011,14 @@
 
         x:clamp(
           parent.x+offsetX,
-          20,w-20
+          margin,
+          w-margin
         ),
 
         y:clamp(
           parent.y-offsetY,
-          30,h-30
+          margin,
+          h-margin
         ),
 
         scale,
@@ -5926,14 +6028,34 @@
         ),
 
         order:Math.max(
-          11,801-obj.level*20
+          21,1001-obj.level*30
         )
       });
     }
 
-    /* END PPI LANDING GRAPH LAYOUT V10 */
+    /* END PPI LANDING GRAPH LAYOUT V11 */
 
-    positions.sort((a,b)=>b.order-a.order);
+
+
+    positions.sort((a,b)=>{
+
+      // First reserve the foreground town sign.
+      // Then place panorama pins before their highlights.
+
+      if(Boolean(a.foreground)!==Boolean(b.foreground)){
+        return a.foreground ? -1 : 1;
+      }
+
+      if(a.level!==b.level){
+        return a.level-b.level;
+      }
+
+      if(a.type!==b.type){
+        return a.type==='link' ? -1 : 1;
+      }
+
+      return b.order-a.order;
+    });
 
     const occupied=[];
 
@@ -5949,10 +6071,10 @@
 
     const offsets=[[0,0]];
 
-    const stepX=Math.max(32,w*.055);
-    const stepY=Math.max(30,h*.065);
+    const stepX=Math.max(18,w*.035);
+    const stepY=Math.max(18,h*.035);
 
-    for(let ring=1;ring<=8;ring++){
+    for(let ring=1;ring<=18;ring++){
 
       for(let dx=-ring;dx<=ring;dx++){
 
@@ -5976,6 +6098,22 @@
     );
 
     for(const obj of positions){
+
+      // Follow the actual position of the panorama
+      // after collision avoidance.
+
+      if(obj.type==='highlight' && !obj.foreground){
+
+        const parent=panoramaPositions.get(
+          obj.panoramaId
+        );
+
+        if(parent){
+
+          obj.x+=parent.shiftX || 0;
+          obj.y+=parent.shiftY || 0;
+        }
+      }
 
       const node=element('div','ppi-preview-object');
 
@@ -6243,7 +6381,7 @@
       // Prefer complete, collision-free objects.
       // Do not conceal a panorama pin behind a town sign.
 
-      const gap=mobileView ? 8 : 20;
+      const gap=mobileView ? 7 : 12;
 
       const candidates=obj.type==='highlight' &&
         obj.style!=='town-sign'
@@ -6262,18 +6400,21 @@
 
         if(!obj.foreground){
 
-          const maxShiftY=
-            obj.type==='highlight'
-              ? Math.max(20,h*.055)
-              : Math.max(25,h*.075);
+          // Keep the start panorama close to its
+          // preferred foreground position.
 
-          const maxShiftX=
-            obj.type==='highlight'
-              ? Math.max(35,w*.075)
-              : Math.max(65,w*.24);
+          if(obj.type==='link' && obj.level===0){
 
-          if(Math.abs(dy)>maxShiftY ||
-             Math.abs(dx)>maxShiftX)continue;
+            if(Math.abs(dx)>w*.22 ||
+               Math.abs(dy)>h*.27)continue;
+
+          }else if(obj.type==='highlight'){
+
+            // Highlights stay near their assigned panorama.
+
+            if(Math.abs(dx)>Math.max(50,w*.12) ||
+               Math.abs(dy)>Math.max(35,h*.12))continue;
+          }
         }
 
 
@@ -6318,17 +6459,17 @@
         // Keep the entire object within the hero image.
 
         const shiftX=
-          rect.left<bounds.left+10
-            ? bounds.left+10-rect.left
-            : rect.right>bounds.right-10
-              ? bounds.right-10-rect.right
+          rect.left<bounds.left+margin
+            ? bounds.left+margin-rect.left
+            : rect.right>bounds.right-margin
+              ? bounds.right-margin-rect.right
               : 0;
 
         const shiftY=
-          rect.top<bounds.top+10
-            ? bounds.top+10-rect.top
-            : rect.bottom>bounds.bottom-10
-              ? bounds.bottom-10-rect.bottom
+          rect.top<bounds.top+margin
+            ? bounds.top+margin-rect.top
+            : rect.bottom>bounds.bottom-margin
+              ? bounds.bottom-margin-rect.bottom
               : 0;
 
         node.style.left=(
@@ -6350,10 +6491,10 @@
         ).length;
 
         const outside=
-          rect.left<bounds.left+8 ||
-          rect.right>bounds.right-8 ||
-          rect.top<bounds.top+8 ||
-          rect.bottom>bounds.bottom-8;
+          rect.left<bounds.left+margin ||
+          rect.right>bounds.right-margin ||
+          rect.top<bounds.top+margin ||
+          rect.bottom>bounds.bottom-margin;
 
         if(outside)continue;
 
@@ -6365,13 +6506,23 @@
         }
       }
 
-      if(!placed){
+      if(placed && obj.type==='link'){
 
-        // Do not display overlapping preview objects
-        // when there is insufficient available space.
+        const parent=panoramaPositions.get(
+          obj.panoramaId
+        );
 
-        node.remove();
+        if(parent){
+
+          parent.shiftX=
+            parseFloat(node.style.left)-parent.x;
+
+          parent.shiftY=
+            parseFloat(node.style.top)-parent.y;
+        }
       }
+
+      if(!placed){node.remove();}
     }
 
     if(layer.children.length){
