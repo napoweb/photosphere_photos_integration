@@ -5512,6 +5512,8 @@
 
   /* PPI TOUR LANDING SPATIAL PREVIEW V1 */
 
+  let ppiLandingPreviewAnimated=false;
+
   function renderLandingPreview(image){
 
     const layer=byId('ppi-public-landing-preview');
@@ -5519,6 +5521,12 @@
     if(!layer || !image)return;
 
     layer.replaceChildren();
+
+    const animate=
+      !ppiLandingPreviewAnimated &&
+      !window.matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches;
 
     const content=landing.querySelector(
       '.ppi-public-landing-content'
@@ -5613,6 +5621,19 @@
 
     const positions=[];
 
+    const sortedLinks=objects
+      .filter(obj=>obj.type==='link')
+      .sort((a,b)=>b.item.pitch-a.item.pitch);
+
+    const linkDepth=new Map(
+      sortedLinks.map((obj,index)=>[
+        obj,
+        sortedLinks.length>1
+          ? index/(sortedLinks.length-1)
+          : .5
+      ])
+    );
+
     const element=(tag,cls,text='')=>{
       const el=document.createElement(tag);
       el.className=cls;
@@ -5640,6 +5661,12 @@
 
       const town=obj.style==='town-sign';
 
+      const pinDepth=linkDepth.get(obj) ?? .5;
+
+      const pinOffset=obj.type==='link'
+        ? (pinDepth-.5)*Math.min(70,h*.09)
+        : 0;
+
       positions.push({
         ...obj,
         x:town && !mobileView
@@ -5650,12 +5677,14 @@
           ? Math.min(h*.78,Math.max(y,h*.65))
           : town
             ? Math.max(y,bottom-5)
-            : y,
+            : y+pinOffset,
         scale:town
           ? (mobileView ? 1.35 : 2.15)
           : (.48+Math.pow(depth,.8)*1.12)*
             (mobileView ? .75 : 1)*
-            (obj.type==='link' ? .78 : 1),
+            (obj.type==='link'
+              ? .66+pinDepth*.34
+              : 1),
         order:town?1000:Math.round(depth*100)
       });
     }
@@ -5927,7 +5956,8 @@
         );
 
         const symbol=element(
-          'span','ppi-preview-symbol','★'
+          'span','ppi-preview-symbol',
+          obj.style==='anchored' ? 'ⓘ' : '★'
         );
 
         const text=element(
@@ -6110,6 +6140,36 @@
 
         node.remove();
       }
+    }
+
+    if(layer.children.length){
+
+      if(animate){
+
+        const ordered=Array.from(layer.children)
+          .sort((a,b)=>
+            Number(a.style.zIndex)-
+            Number(b.style.zIndex)
+          );
+
+        const interval=ordered.length>1
+          ? Math.min(170,950/(ordered.length-1))
+          : 0;
+
+        ordered.forEach((node,index)=>{
+
+          node.style.setProperty(
+            '--ppi-preview-delay',
+            Math.round(index*interval)+'ms'
+          );
+
+          node.classList.add(
+            'ppi-preview-enter'
+          );
+        });
+      }
+
+      ppiLandingPreviewAnimated=true;
     }
   }
 

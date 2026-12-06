@@ -4088,4 +4088,97 @@
 
 /* END PPI TOUR LANDING SPATIAL PREVIEW V4 */
 
+
+/* PPI TOUR LANDING SPATIAL PREVIEW V5 */
+
+/* Larger panorama thumbnails within connection pins. */
+
+#ppi-public-landing-preview .ppi-preview-target-thumb {
+    width: 61%;
+    height: 38%;
+    top: 13%;
+    border-radius: 4px;
+}
+
+#ppi-public-landing-preview
+[data-pin-style="classic"] .ppi-preview-target-thumb,
+#ppi-public-landing-preview
+[data-pin-style="blue"] .ppi-preview-target-thumb {
+    width: 97.5%;
+    height: 49%;
+    top: 0;
+}
+
+/* Town signs end naturally at the bottom of their pole. */
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-ground {
+    display: none !important;
+}
+
+#ppi-public-landing-preview
+[data-style="town-sign"] .ppi-preview-stem {
+    border-radius: 0 0 2px 2px;
+}
+
+/* Match the anchored information symbol. */
+
+#ppi-public-landing-preview
+[data-style="anchored"] .ppi-preview-symbol {
+    color: #fff;
+    font-size: 19px;
+    font-weight: 500;
+}
+
+/* One-time entrance, from background to foreground. */
+
+@keyframes ppiLandingPreviewEnterV5 {
+
+    from {
+        opacity: 0;
+
+        transform:
+            translate(-50%, -100%)
+            translateY(14px)
+            scale(
+                calc(
+                    var(--ppi-depth-scale,1) * .85
+                )
+            );
+    }
+
+    to {
+        opacity: 1;
+
+        transform:
+            translate(-50%, -100%)
+            scale(var(--ppi-depth-scale,1));
+    }
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object.ppi-preview-enter {
+
+    animation:
+        ppiLandingPreviewEnterV5
+        550ms
+        cubic-bezier(.22,.61,.36,1)
+        var(--ppi-preview-delay,0ms)
+        both !important;
+
+    transition: none !important;
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    #ppi-public-landing-preview
+    .ppi-preview-object.ppi-preview-enter {
+
+        animation: none !important;
+        opacity: 1 !important;
+    }
+}
+
+/* END PPI TOUR LANDING SPATIAL PREVIEW V5 */
+
 </style>
