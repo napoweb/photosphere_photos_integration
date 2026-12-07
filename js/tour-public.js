@@ -6248,12 +6248,49 @@
         // Draw both lines normally, without any
         // per-character distortion.
 
+        /* PPI TOWN SIGN DYNAMIC TITLE V6 */
+
+        const titleText=String(
+          obj.name || ''
+        ).replace(/\s+/g,' ').trim();
+
+        const titleBaseSize=Math.max(
+          10,Math.round(12*factor)
+        );
+
+        ctx.font=
+          '700 '+titleBaseSize+'px '+family;
+
+        const titleWidth=
+          ctx.measureText(titleText).width;
+
+        const titleOccupancy=
+          titleWidth/Math.max(1,availableWidth);
+
+        // Short names receive up to 30% more size.
+        // Longer names retain their previous size.
+
+        const titleBoost=1+.30*Math.max(
+          0,
+          Math.min(
+            1,
+            (.85-titleOccupancy)/.45
+          )
+        );
+
+        const titleSize=Math.min(
+          titleBaseSize*titleBoost,
+          titleBaseSize*1.30
+        );
+
         drawLine(
-          obj.name,
+          titleText,
           height*.40,
-          Math.max(10,Math.round(12*factor)),
+          titleSize,
           700
         );
+
+        /* END PPI TOWN SIGN DYNAMIC TITLE V6 */
 
 
         /* PPI TOWN SIGN DESCRIPTION CANVAS V2 */
