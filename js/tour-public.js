@@ -814,7 +814,14 @@
         `scaleX(${state.remaining/state.duration})`;
 
     if(state.remaining<=0){
-      ppiReadHide();
+
+      // Only a completed reading session counts as read.
+      if(ppiReadState===state &&
+         state.token===loaderToken){
+        ppiReadSeen.add(state.index);
+        ppiReadHide();
+      }
+
       return;
     }
 
@@ -852,6 +859,12 @@
 
   function ppiReadShow(item,index){
 
+    // Never replace an active reading session.
+    // Also respect the existing fade-out interval.
+    if(ppiReadState ||
+       ppiReadSeen.has(index) ||
+       performance.now()<ppiReadNextTime)return;
+
     const panel=byId('ppi-cinematic-info');
 
     if(!panel)return;
@@ -879,7 +892,6 @@
       paused:false
     };
 
-    ppiReadSeen.add(index);
 
     byId('ppi-cinematic-info-title')
       .textContent=name;
@@ -1006,34 +1018,15 @@
 
   function ppiReadObserve(view){
 
-    if(ppiReadState){
+    /* PPI HIGHLIGHT READING LIFECYCLE V2 */
 
-      const state=ppiReadState;
+    // Visibility controls admission, not reading duration.
+    // Never interrupt an active description because its
+    // associated highlight leaves the visible area.
 
-      const image=tour?.images?.find(
-        item=>Number(item.id)===Number(current)
-      );
+    if(ppiReadState)return;
 
-      const item=image?.highlights?.[state.index];
-
-      if(!ppiDescriptionHighlightVisible(
-        item,state.index,view,true
-      )){
-
-        /* PPI HIGHLIGHT READ ONCE V10 */
-
-        // Keep the highlight marked as already shown,
-        // even if its description leaves the viewport
-        // before the calculated reading time has elapsed.
-        // Reset only when the panorama is reloaded.
-
-        ppiReadHide();
-
-        /* END PPI HIGHLIGHT READ ONCE V10 */
-      }
-
-      return;
-    }
+    /* END PPI HIGHLIGHT READING LIFECYCLE V2 */
 
     if(
        !view?.ready ||
