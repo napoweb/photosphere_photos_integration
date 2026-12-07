@@ -1188,6 +1188,9 @@
     sphereRoot.dataset.hotspotStyle=active?.display?.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(active?.display?.hotspotStyle)?active.display.hotspotStyle:'classic');
     /* PPI EDITOR SPATIAL SCALE V13 */
 
+    sphereRoot.dataset.highlightSize=
+      active?.display?.highlightSize||'medium';
+
     const editorHotspotSize=active?.display?.hotspotSize;
 
     const editorHotspotScales={
@@ -1552,7 +1555,7 @@
     return {...d,
       startImageId:Number(byId('ppi-design-start').value)||0,
       startYaw:Number(d.startYaw)||0,
-      hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',
+      highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',
       hotspotStyle:byId('ppi-design-style').value,
       svgPinColor:byId('ppi-design-pin-color').value,
       showTitle:byId('ppi-design-title').checked,
@@ -1723,7 +1726,7 @@
     if (event.target?.closest('#ppi-step-design') && event.target.id!=='ppi-design-intro') ppiTourAutoSchedule();
   });
   root.addEventListener('input',event=>{
-    if (['ppi-design-size','ppi-design-pin-color'].includes(event.target?.id)) ppiTourAutoSchedule();
+    if (['ppi-design-size','ppi-design-highlight-size','ppi-design-pin-color'].includes(event.target?.id)) ppiTourAutoSchedule();
   });
   // Preset color buttons change the value programmatically; they need a trigger.
   /* PPI SVG COLOR AUTOSAVE ORDER V3 2026-11-24 */
@@ -4296,6 +4299,22 @@
     byId('ppi-highlight-design-preview').dataset.highlightStyle=
       ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value);
     ppiRenderUpdatedHighlightDesign();
+
+    const sizeIndex=Math.max(
+      0,Math.min(
+        4,Number(
+          byId('ppi-design-highlight-size').value
+        )||0
+      )
+    );
+
+    byId('ppi-design-highlight-size-label').textContent=
+      sizeNames[sizeIndex];
+
+    byId('ppi-highlight-design-preview').style.setProperty(
+      '--ppi-highlight-mini-scale',
+      String([.72,.8,1,1.2,1.28][sizeIndex])
+    );
   }
   function refreshDesignPreviews(){
     if(!active)return;
@@ -4327,7 +4346,7 @@
     byId('ppi-design-size-label').textContent=sizeNames[n];
     root.querySelector('.ppi-design-hotspot-preview')?.style.setProperty('--ppi-mini-scale',String([.72,.8,1,1.2,1.28][n]));
   }
-  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showLandingPreview:false,showLandingPinNames:true,highlightStyle:'glass',showFullscreen:true,hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
+  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showLandingPreview:false,showLandingPinNames:true,highlightStyle:'glass',showFullscreen:true,highlightSize:'medium',hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
   function currentDesign(){return {...designDefault,...(active?.display||{})};}
   /* PPI START PANORAMA CARD PICKER V1 2026-11-24 */
   // One persisted property for both editing tabs; no separate data model.
@@ -6592,6 +6611,12 @@
 
     byId('ppi-design-intro').value=String(d.introText||'');
     byId('ppi-design-size').value=String(Math.max(0,sizeSteps.indexOf(d.hotspotSize)));
+
+    const highlightSizeIndex=
+      sizeSteps.indexOf(d.highlightSize);
+
+    byId('ppi-design-highlight-size').value=
+      String(highlightSizeIndex<0?2:highlightSizeIndex);
     byId('ppi-design-pin-color').value=/^#[0-9a-fA-F]{6}$/.test(d.svgPinColor||'')?d.svgPinColor:'#1687bc';
     byId('ppi-design-style').value=d.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(d.hotspotStyle)?d.hotspotStyle:'classic');
     byId('ppi-design-title').checked=Boolean(d.showTitle);
@@ -6702,6 +6727,10 @@
   }));
   ['ppi-design-start','ppi-design-style','ppi-design-size'].forEach(id=>byId(id).addEventListener(id==='ppi-design-size'?'input':'change',refreshDesignPreviews));
 
+  byId('ppi-design-highlight-size').addEventListener(
+    'input',ppiRefreshHighlightStyle
+  );
+
   // Lightweight description formatting: store only text, not user HTML.
   const descriptionField=byId('ppi-design-intro');
   const insertDescriptionText=(replacement)=>{
@@ -6801,7 +6830,7 @@
       if(descriptionField.value.trim().length>300){notify('Beschreibung: maximal 300 Zeichen. Bitte vorhandenen Text kürzen.',true);descriptionField.focus();return;}
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
       const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
-        introText:byId('ppi-design-intro').value.trim(),hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
+        introText:byId('ppi-design-intro').value.trim(),highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
         showNavigation:byId('ppi-design-nav').checked,
       highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showLandingPreview:byId('ppi-design-landing-preview').checked,

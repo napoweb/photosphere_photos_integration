@@ -3165,6 +3165,18 @@ final class TourController extends Controller {
                         $description = trim((string)($input['introText'] ?? ''));
                         if (mb_strlen($description) > 1200) { return $this->error('Beschreibung: maximal 1.200 Zeichen'); }
                         $size = (string)($input['hotspotSize'] ?? 'medium');
+
+                        // PPI HIGHLIGHT SIZE CONTROL V14
+
+                        $highlightSize = $input['highlightSize']
+                            ?? ($tour['display']['highlightSize'] ?? 'medium');
+
+                        if (!is_string($highlightSize) ||
+                            !in_array($highlightSize, ['xsmall','small','medium','large','xlarge'], true)) {
+                            return $this->error('Ungültige Highlight-Größe');
+                        }
+
+                        // END PPI HIGHLIGHT SIZE CONTROL V14
                         // Preserve older tours: replace the retired chat pin when display is saved.
                         $style = (string)($input['hotspotStyle'] ?? 'classic');
                         if ($style === 'chat-pin') { $style = 'map-pin'; }
@@ -3185,6 +3197,7 @@ final class TourController extends Controller {
                             'startImageId' => $startId, 'startYaw' => $startYaw,
                             'introText' => $description,
                             'hotspotSize' => $size,
+                            'highlightSize' => $highlightSize,
                             'hotspotStyle' => $style,
                             'svgPinColor' => strtolower($svgPinColor),
                             // Legacy per-tour socialPreviewMode is superseded by global owner settings.

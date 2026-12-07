@@ -966,6 +966,15 @@ viewBox="0 0 24 24" aria-hidden="true">
         </div>
         <div class="ppi-design-mini"><label for="ppi-design-style">Hotspot-Design</label><div class="ppi-design-mini-image ppi-design-hotspot-preview"><img id="ppi-design-style-preview" alt="Vorschau des ausgewählten Hotspot-Designs"><span id="ppi-design-pin-preview" role="img" aria-label="Vorschau des ausgewählten SVG-Pins" hidden></span><svg id="ppi-design-classic-preview" viewBox="0 0 90 66" aria-label="Klassisches Wechselpunkt-Männchen"><path d="M 13 8 Q 20 28 33 31 L 40 39 M 77 8 Q 68 27 56 31 L 50 39 M 40 39 Q 32 49 31 66 M 50 39 Q 59 49 60 66" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-dasharray="6 4"/><ellipse cx="45" cy="24" rx="10" ry="13" fill="none" stroke="currentColor" stroke-width="4" stroke-dasharray="6 3"/></svg></div><select id="ppi-design-style" aria-label="Hotspot-Design auswählen"><option value="classic">Klassisches Männchen</option><option value="blue">Blauer 360°-Guide – Zielbild bei Hover</option><option value="map-pin">Map-Pin – mit Zielpanorama</option><option value="label-pin">Label-Pin – mit Zielpanorama</option><option value="outline-pin">Kontur-Pin – mit Zielpanorama</option><option value="gps-pin">GPS-Pin – mit Zielpanorama</option><option value="you-pin">Standort-Pin – mit Zielpanorama</option></select></div>
       </div>
+      <!-- PPI HIGHLIGHT SIZE CONTROL V14 -->
+
+      <div class="ppi-design-size-row">
+        <div class="ppi-design-field"><label for="ppi-design-highlight-size">Größe des Highlight-Designs</label><div class="ppi-design-range"><input type="range" id="ppi-design-highlight-size" min="0" max="4" step="1" value="2" aria-describedby="ppi-design-highlight-size-label"><output id="ppi-design-highlight-size-label">Mittel</output></div></div>
+        <div class="ppi-design-field"><label for="ppi-design-size">Größe des Hotspot-Designs</label><div class="ppi-design-range"><input type="range" id="ppi-design-size" min="0" max="4" step="1" value="2" aria-describedby="ppi-design-size-label"><output id="ppi-design-size-label">Mittel</output></div></div>
+      </div>
+
+      <!-- END PPI HIGHLIGHT SIZE CONTROL V14 -->
+
       <div class="ppi-design-layout">
         <div class="ppi-design-group" aria-label="Ansicht und Bedienung">
 
@@ -1086,7 +1095,7 @@ viewBox="0 0 24 24" aria-hidden="true">
           </div>
         </div>
         <div class="ppi-design-group" aria-label="Öffentliche Präsentation">
-          <div class="ppi-design-field"><label for="ppi-design-size">Größe des Hotspot-Designs</label><div class="ppi-design-range"><input type="range" id="ppi-design-size" min="0" max="4" step="1" value="2" aria-describedby="ppi-design-size-label"><output id="ppi-design-size-label">Mittel</output></div></div>
+
           <div class="ppi-design-field ppi-design-intro">
             <label for="ppi-design-intro">Beschreibung auf der öffentlichen Startseite</label>
             <div class="ppi-intro-toolbar" role="toolbar" aria-label="Beschreibung formatieren">
@@ -12309,5 +12318,86 @@ a svg.ppi-feedback-external {
 }
 
 /* END PPI EDITOR SPATIAL SCALE V13 */
+
+
+
+/* PPI HIGHLIGHT SIZE CONTROL V14 */
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-size-row {
+
+    display:grid;
+
+    grid-template-columns:
+        minmax(0,calc(44.444444% - 8.888889px))
+        minmax(0,1fr);
+
+    gap:10px;
+
+    margin:10px 0;
+
+    align-items:stretch;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-size-row .ppi-design-field {
+
+    min-width:0;
+
+    padding:11px 12px;
+
+    gap:6px;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-size-row .ppi-design-range input {
+
+    flex:1 1 auto;
+
+    min-width:0;
+
+    width:100%;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-design-size-row .ppi-design-range output {
+
+    flex:0 0 78px;
+
+    min-width:78px;
+
+    text-align:right;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview.ppi-highlight-custom-preview-v39
+.ppi-highlight-preview-v38 > svg {
+
+    transform:
+        scale(var(--ppi-highlight-mini-scale,1))
+        !important;
+
+    transform-origin:50% 50%;
+}
+
+#ppi-tours-app
+#ppi-highlight-design-preview:not(.ppi-highlight-custom-preview-v39)
+.ppi-highlight-design-sample {
+
+    scale:var(--ppi-highlight-mini-scale,1);
+
+    transform-origin:50% 50%;
+}
+
+@media(max-width:700px){
+
+    #ppi-tours-app #ppi-step-design
+    .ppi-design-size-row {
+
+        grid-template-columns:minmax(0,1fr);
+    }
+}
+
+/* END PPI HIGHLIGHT SIZE CONTROL V14 */
 
 </style>

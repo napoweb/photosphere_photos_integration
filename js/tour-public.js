@@ -5354,7 +5354,10 @@
       ppiFitTownSignText(state,view);
 
       const depthScale=
-        ppiSpatialDepthScale(item.pitch);
+        ppiCombinedHighlightScale(
+          item.pitch,
+          display.highlightSize
+        );
 
       state.depthScale=depthScale;
 

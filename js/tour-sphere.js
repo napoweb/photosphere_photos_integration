@@ -97,6 +97,31 @@ function fetchTourZoomSettings() {
 
   /* END PPI EDITOR SPATIAL SCALE V13 */
 
+/* PPI HIGHLIGHT SIZE CONTROL V14 */
+
+function ppiHighlightManualScale(size){
+
+  const factors={
+    xsmall:.72,
+    small:.8,
+    medium:1,
+    large:1.2,
+    xlarge:1.28
+  };
+
+  return Object.prototype.hasOwnProperty.call(
+    factors,size
+  ) ? factors[size] : 1;
+}
+
+function ppiCombinedHighlightScale(pitch,size){
+
+  return ppiSharedSpatialDepthScale(pitch)*
+    ppiHighlightManualScale(size);
+}
+
+/* END PPI HIGHLIGHT SIZE CONTROL V14 */
+
 function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumbUrl = () => "", getTargetName = () => "Panorama", directWheelZoom = false, zoomOptions = TOUR_ZOOM_DEFAULTS, preloadedImage = null, onViewChange = null, onTexturePhase = null, preparedBitmap = null, maxPanoramaTexture = null, spatialDepthScale = null) {
   // Preserve the active loading overlay when replacing the WebGL canvas.
   // Removing/reinserting it interrupted the spinner during each transition.
@@ -801,7 +826,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       const point=entry.isDraft?{yaw,pitch}:entry.point;
 
       const depthScale=
-        ppiSharedSpatialDepthScale(point?.pitch);
+        ppiCombinedHighlightScale(
+          point?.pitch,
+          root.dataset.highlightSize
+        );
 
       const depthValue=String(depthScale);
 
