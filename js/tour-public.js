@@ -4352,10 +4352,11 @@
   }
 
   function ppiFixedTownSignRect(
-    point,width,height,fov,limits
+    point,width,height,fov,limits,depthScale=1
   ){
 
-    const stem=ppiTownSignZoomStem(fov,limits);
+    const stem=
+      ppiTownSignZoomStem(fov,limits)*depthScale;
 
     return {
       x:point.x-width/2,
@@ -4402,6 +4403,45 @@
   /* END PPI TOWN SIGN HIGHLIGHT V3 */
 
   /* PPI ANCHORED HIGHLIGHT V2 */
+  /* PPI SPATIAL HIGHLIGHT SCALE V11 */
+
+  function ppiSpatialDepthScale(pitch){
+
+    if(!Number.isFinite(pitch))return 1;
+
+    const degrees=Math.max(
+      -90,Math.min(90,pitch*180/Math.PI)
+    );
+
+    const stops=[
+      [-90,1.30],
+      [-45,1.25],
+      [-25,1.10],
+      [-10,.90],
+      [0,.75],
+      [20,.65],
+      [45,.60],
+      [90,.60]
+    ];
+
+    for(let i=1;i<stops.length;i++){
+
+      const a=stops[i-1];
+      const b=stops[i];
+
+      if(degrees<=b[0]){
+
+        const t=(degrees-a[0])/(b[0]-a[0]);
+
+        return a[1]+(b[1]-a[1])*t;
+      }
+    }
+
+    return .60;
+  }
+
+  /* END PPI SPATIAL HIGHLIGHT SCALE V11 */
+
   const ppiAnchorStates=new Map();
   let ppiAnchorLastView=null;
 
@@ -4492,17 +4532,17 @@
 
   /* END PPI SMOOTH HIGHLIGHT MOTION V5.1 */
 
-  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false,townFov=NaN,townLimits=null,fixedTownSign=false){
+  function ppiAnchorLayout(point,w,h,lw,lh,cw,ch,top=8,bottom=8,townSign=false,townFov=NaN,townLimits=null,fixedTownSign=false,depthScale=1){
     const clamp=(v,a,b)=>Math.max(a,Math.min(Math.max(a,b),v));
     const left=8,right=Math.max(left,w-8);
     const t=Math.max(8,Math.min(top,h-8));
     const b=Math.max(t,h-Math.max(8,bottom));
     const x=point.x,y=point.y;
-    const stem=fixedTownSign
+    const stem=(fixedTownSign
       ? ppiTownSignFixedStem
       : townSign
         ? ppiTownSignStem(w,townFov,townLimits)
-        : 22;
+        : 22)*depthScale;
 
     // Die Tafel folgt der Kamera mit einer anderen
     // Verschiebung als der fest projizierte Anker.
@@ -5152,7 +5192,8 @@
             element.style.fontSize=candidate+'px';
 
             const measured=
-              element.getBoundingClientRect().height;
+              element.getBoundingClientRect().height/
+              (state.renderedDepthScale||1);
 
             const allowed=Math.min(
               height,
@@ -5342,8 +5383,13 @@
 
       ppiFitTownSignText(state,view);
 
-      const lw=n.label.offsetWidth;
-      const lh=n.label.offsetHeight;
+      const depthScale=
+        ppiSpatialDepthScale(item.pitch);
+
+      state.depthScale=depthScale;
+
+      const lw=n.label.offsetWidth*depthScale;
+      const lh=n.label.offsetHeight*depthScale;
 
       const cw=state.open
         ? n.card.offsetWidth : 0;
@@ -5359,13 +5405,14 @@
         lw,lh,cw,ch,
         top,bottom,true,
         view.fov,limits,
-        state.style==='town-sign'
+        state.style==='town-sign',
+        depthScale
       );
 
       if(state.style==='town-sign'){
 
         layout.label=ppiFixedTownSignRect(
-          point,lw,lh,view.fov,limits
+          point,lw,lh,view.fov,limits,depthScale
         );
       }
 
@@ -5446,22 +5493,52 @@
 
       occupied.push(layout.label);
 
-      const move=(element,x,y)=>{
+      const depthScale=state.depthScale||1;
+
+      const move=(element,x,y,scale=1)=>{
+
+        element.style.transformOrigin='0 0';
 
         element.style.transform=
-          `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0)`;
+          `translate3d(${x.toFixed(2)}px,${y.toFixed(2)}px,0) scale(${scale})`;
       };
 
       // Exact original projection.
       // Collision handling never changes these values.
 
-      move(n.dot,point.x-6,point.y-6);
+      move(
+        n.dot,
+        point.x-6*depthScale,
+        point.y-6*depthScale,
+        depthScale
+      );
 
       move(
         n.label,
         layout.label.x,
-        layout.label.y
+        layout.label.y,
+        depthScale
       );
+
+      state.renderedDepthScale=depthScale;
+
+      // Preserve the original stroke width as reference.
+
+      const strokeWidth=parseFloat(
+        getComputedStyle(n.labelLine).strokeWidth
+      );
+
+      if(!Number.isFinite(state.baseStemWidth) &&
+         Number.isFinite(strokeWidth)){
+
+        state.baseStemWidth=strokeWidth;
+      }
+
+      if(Number.isFinite(state.baseStemWidth)){
+
+        n.labelLine.style.strokeWidth=
+          state.baseStemWidth*depthScale+'px';
+      }
 
       n.svg.setAttribute(
         'viewBox',
@@ -5518,8 +5595,9 @@
 
         move(
           n.boardPivot,
-          endX-n.boardPivot.offsetWidth/2,
-          endY-n.boardPivot.offsetHeight/2
+          endX-n.boardPivot.offsetWidth*depthScale/2,
+          endY-n.boardPivot.offsetHeight*depthScale/2,
+          depthScale
         );
 
         n.labelLine.setAttribute(
