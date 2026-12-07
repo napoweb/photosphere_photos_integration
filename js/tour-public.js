@@ -6183,12 +6183,129 @@
           700
         );
 
-        drawLine(
-          obj.description,
-          height*.72,
-          Math.max(8,Math.round(7*factor)),
-          400
-        );
+
+        /* PPI TOWN SIGN DESCRIPTION CANVAS V2 */
+
+        const descriptionText=String(
+          obj.description || ''
+        ).replace(/\s+/g,' ').trim();
+
+        if(descriptionText){
+
+          // Fixed font size relative to sign size.
+          // Never shrink according to text length.
+
+          const descriptionSize=Math.max(
+            8,Math.round(7*factor)
+          );
+
+          ctx.font=
+            '400 '+descriptionSize+'px '+family;
+
+          const maxWidth=availableWidth;
+          const words=descriptionText.split(' ');
+          const lines=[];
+
+          let line='';
+
+          for(const word of words){
+
+            if(lines.length>=2)break;
+
+            const candidate=
+              line ? line+' '+word : word;
+
+            if(ctx.measureText(candidate).width<=maxWidth){
+
+              line=candidate;
+              continue;
+            }
+
+            if(line){
+
+              lines.push(line);
+              line='';
+
+              if(lines.length>=2)break;
+            }
+
+            if(ctx.measureText(word).width<=maxWidth){
+
+              line=word;
+
+            }else{
+
+              // Handle exceptionally long words
+              // without reducing the font size.
+
+              let fragment='';
+
+              for(const character of Array.from(word)){
+
+                const next=fragment+character;
+
+                if(ctx.measureText(next).width>maxWidth){
+
+                  if(fragment)lines.push(fragment);
+
+                  fragment=character;
+
+                  if(lines.length>=2)break;
+
+                }else{
+
+                  fragment=next;
+                }
+              }
+
+              if(lines.length<2)line=fragment;
+            }
+          }
+
+          if(line && lines.length<2){
+
+            lines.push(line);
+          }
+
+          const visibleLines=lines.slice(0,2);
+
+          const lineHeight=descriptionSize*1.22;
+
+          // Keep single-line and two-line descriptions
+          // centered within the same lower text area.
+
+          const centerBaseline=height*.72;
+
+          const firstBaseline=centerBaseline-
+            ((visibleLines.length-1)*lineHeight/2);
+
+          ctx.save();
+
+          ctx.beginPath();
+
+          ctx.rect(
+            18,
+            height*.45,
+            availableWidth,
+            height*.42
+          );
+
+          ctx.clip();
+
+          visibleLines.forEach((text,index)=>{
+
+            ctx.fillText(
+              text,
+              width*.50,
+              firstBaseline+index*lineHeight
+            );
+          });
+
+          ctx.restore();
+        }
+
+        /* END PPI TOWN SIGN DESCRIPTION CANVAS V2 */
+
 
         // Both lines share the exact same projective
         // geometry as the trapezoidal sign face.
