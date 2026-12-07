@@ -5056,7 +5056,7 @@
 
 
 
-/* PPI LANDING PIN SOFT SHADOW V16 */
+/* PPI LANDING PIN BALANCED SHADOW V17 */
 
 /* Remove additional shadows from the connection
    object and its nested visual elements. */
@@ -5100,16 +5100,24 @@
 
 #ppi-public-landing-preview
 .ppi-preview-object[data-style="connection"][data-level]
+.ppi-preview-link-pin,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"][data-level="0"]
+.ppi-preview-link-pin,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"][data-foreground="true"]
 .ppi-preview-link-pin {
 
     filter:
         drop-shadow(
-            0 3px 4px rgba(0,0,0,.20)
+            0 4px 6px rgba(0,0,0,.40)
         )!important;
 
     box-shadow:none!important;
 }
 
-/* END PPI LANDING PIN SOFT SHADOW V16 */
+/* END PPI LANDING PIN BALANCED SHADOW V17 */
 
 </style>
