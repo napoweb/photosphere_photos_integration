@@ -449,8 +449,38 @@
 .ppi-hotspot-person:hover .ppi-hotspot-photo,.ppi-hotspot-person:focus-visible .ppi-hotspot-photo{border-color:#ffffffcc;box-shadow:0 3px 13px #0009;}
 @media(max-width:650px){.ppi-preview-sphere .ppi-hotspot-person,#ppi-public-sphere .ppi-hotspot-person{transform:translate(-50%,-70%) scale(.8)!important}}
 /* Public view: match projected anchor and CSS size on both edges. */
-#ppi-public-sphere .ppi-hotspot-person{transform-origin:50% 70%!important;transform:translate(-50%,-70%) scale(var(--ppi-hotspot-scale,1))!important;}
-@media(max-width:650px){#ppi-public-sphere .ppi-hotspot-person{transform:translate(-50%,-70%) scale(calc(var(--ppi-hotspot-scale,1) * .8))!important;}}
+/* PPI SPATIAL HOTSPOT SCALE V12 */
+
+#ppi-public-sphere .ppi-hotspot-person {
+    transform-origin:50% 70%!important;
+
+    transform:
+        translate(-50%,-70%)
+        scale(
+            calc(
+                var(--ppi-hotspot-scale,1) *
+                var(--ppi-hotspot-depth-scale,1)
+            )
+        )!important;
+}
+
+@media(max-width:650px){
+
+    #ppi-public-sphere .ppi-hotspot-person {
+
+        transform:
+            translate(-50%,-70%)
+            scale(
+                calc(
+                    var(--ppi-hotspot-scale,1) *
+                    var(--ppi-hotspot-depth-scale,1) *
+                    .8
+                )
+            )!important;
+    }
+}
+
+/* END PPI SPATIAL HOTSPOT SCALE V12 */
 
 /* 0.4.58.3: Optional blue guide; keep anchor and screen-fade geometry unchanged. */
 .ppi-hotspot-person .ppi-hotspot-blue-figure{display:none!important}

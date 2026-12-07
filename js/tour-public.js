@@ -5829,7 +5829,11 @@
         }, (stage,detail)=>{
           preloadDebug(stage, `${id} · ${detail}`);
           if(stage==='GPU-Upload')observeGpuUpload(detail);
-        }, readyBitmap, requestedProfile==='mobile'?4096:8192);
+        },
+        readyBitmap,
+        requestedProfile==='mobile'?4096:8192,
+        ppiSpatialDepthScale
+      );
       // The sphere preserves the active loading veil throughout construction.
       // No detach/reattach: that would reset the CSS animation.
       /* PPI PANORAMA START VIEW V1 */

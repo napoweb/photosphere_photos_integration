@@ -58,7 +58,7 @@ function fetchTourZoomSettings() {
   }
   return tourZoomSettingsRequest;
 }
-function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumbUrl = () => "", getTargetName = () => "Panorama", directWheelZoom = false, zoomOptions = TOUR_ZOOM_DEFAULTS, preloadedImage = null, onViewChange = null, onTexturePhase = null, preparedBitmap = null, maxPanoramaTexture = null) {
+function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumbUrl = () => "", getTargetName = () => "Panorama", directWheelZoom = false, zoomOptions = TOUR_ZOOM_DEFAULTS, preloadedImage = null, onViewChange = null, onTexturePhase = null, preparedBitmap = null, maxPanoramaTexture = null, spatialDepthScale = null) {
   // Preserve the active loading overlay when replacing the WebGL canvas.
   // Removing/reinserting it interrupted the spinner during each transition.
   const activeLoadingVeils=[...root.querySelectorAll(':scope > .ppi-sphere-loading')];
@@ -210,6 +210,26 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   const right=()=>[Math.cos(yaw),0,Math.sin(yaw)];
   const up=()=>{const r=right(), f=forward();return [r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];};
   const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+  /* PPI SPATIAL HOTSPOT SCALE V12 */
+
+  function hotspotSpatialScale(pitch){
+
+    if(editorMode ||
+       !root.closest('#ppi-public-tour') ||
+       typeof spatialDepthScale!=='function'){
+
+      return 1;
+    }
+
+    const factor=spatialDepthScale(pitch);
+
+    return Number.isFinite(factor)
+      ? Math.max(.60,Math.min(1.30,factor))
+      : 1;
+  }
+
+  /* END PPI SPATIAL HOTSPOT SCALE V12 */
+
   function toScreen(pos) {
     const v=[Math.sin(pos.yaw)*Math.cos(pos.pitch),Math.sin(pos.pitch),-Math.cos(pos.yaw)*Math.cos(pos.pitch)];
     const dz=dot(v,forward());if(dz<=0.03)return null;
@@ -227,7 +247,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     const publicTour=root.closest('#ppi-public-tour');
     const size=publicTour?.dataset.hotspotSize;
     const sizeScale=({xsmall:.72,small:.8,medium:1,large:1.2,xlarge:1.28})[size]||1;
-    const scale=(mobile?0.8:1)*sizeScale;
+    const depthScale=hotspotSpatialScale(pos.pitch);
+
+    const scale=
+      (mobile?0.8:1)*sizeScale*depthScale;
     const halfWidth=48*scale;
     const topExtent=116*.70*scale, bottomExtent=116*.30*scale;
     // The inner band is 50% / 55% of the width; markers fade over 8% of
@@ -610,7 +633,28 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
         if(thumbUrl)miniImage.src=thumbUrl;
         else miniImage.removeAttribute('src');
       }
-      const loc=toScreen({yaw:Number(link.yaw??0),pitch:Number(link.pitch??-0.10)});
+      const markerPitch=Number(link.pitch??-0.10);
+
+      const depthScale=hotspotSpatialScale(markerPitch);
+
+      const depthValue=String(depthScale);
+
+      // Update only when the saved spatial factor changes.
+
+      if(button._ppiSpatialScale!==depthValue){
+
+        button._ppiSpatialScale=depthValue;
+
+        button.style.setProperty(
+          '--ppi-hotspot-depth-scale',
+          depthValue
+        );
+      }
+
+      const loc=toScreen({
+        yaw:Number(link.yaw??0),
+        pitch:markerPitch
+      });
       // CSS uses display:flex!important for guide figures. Inline display:none
       // cannot override that declaration; the hidden attribute can.
       button.hidden=!loc;
