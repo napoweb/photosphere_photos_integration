@@ -523,7 +523,11 @@
   /* PPI CINEMATIC MOTION V1.1 */
 
   const ppiReadSlowFactor=.35;
-  const ppiReadBrakeSeconds=4;
+  /* PPI CINEMATIC SOFT BRAKING V9 */
+
+  const ppiReadBrakeSeconds=6;
+
+  /* END PPI CINEMATIC SOFT BRAKING V9 */
   const ppiReadAccelerateSeconds=5;
   const ppiReadEarlyReleaseSeconds=4;
 
@@ -565,9 +569,12 @@
 
     // Preserve a slow reading phase for short texts.
 
+    // Gradually reduce rotation speed.
+    // Short descriptions receive a softer transition.
+
     const brake=Math.min(
       ppiReadBrakeSeconds,
-      duration*.30
+      duration*.50
     );
 
     const earlyRelease=Math.min(
