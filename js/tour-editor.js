@@ -10417,3 +10417,103 @@
 })();
 
 /* END PPI FEEDBACK HEADER V1 */
+
+
+/* PPI TOUR EDITOR FILENAME SIZE V1 */
+(function(){
+  function normalizeText(value){
+    return String(value || '').replace(/\s+/g, ' ').trim();
+  }
+
+  function looksLikeFilename(text){
+    return /\.(?:jpe?g|png|webp|gif|avif|bmp|tiff?)$/i.test(text);
+  }
+
+  function shrinkFileNames(){
+    const root =
+      document.getElementById('ppi-tour-editor')
+      || document.getElementById('ppi-tours-app')
+      || document.body;
+
+    if(!root)return;
+
+    root.querySelectorAll(
+      'h1,h2,h3,h4,h5,h6,div,span,small,strong'
+    ).forEach(el=>{
+
+      if(el.children.length > 8)return;
+
+      const text = normalizeText(el.textContent);
+
+      if(!looksLikeFilename(text))return;
+
+      const mainTitle =
+        /^H[1-6]$/.test(el.tagName)
+        || el.offsetWidth >= 260;
+
+      el.style.setProperty(
+        'font-size',
+        mainTitle ? '16px' : '12px',
+        'important'
+      );
+
+      el.style.setProperty(
+        'line-height',
+        '1.18',
+        'important'
+      );
+
+      el.style.setProperty(
+        'word-break',
+        'break-word',
+        'important'
+      );
+    });
+  }
+
+  function scheduleShrink(){
+    window.requestAnimationFrame(shrinkFileNames);
+  }
+
+  function installShrink(){
+    const root =
+      document.getElementById('ppi-tour-editor')
+      || document.getElementById('ppi-tours-app')
+      || document.body;
+
+    if(!root)return;
+
+    if(root.dataset.ppiFilenameSizeV1 === '1'){
+      scheduleShrink();
+      return;
+    }
+
+    root.dataset.ppiFilenameSizeV1 = '1';
+
+    new MutationObserver(scheduleShrink).observe(
+      root,
+      {
+        subtree: true,
+        childList: true,
+        characterData: true
+      }
+    );
+
+    document.addEventListener('click', scheduleShrink, true);
+    document.addEventListener('change', scheduleShrink, true);
+    window.addEventListener('resize', scheduleShrink, { passive: true });
+
+    scheduleShrink();
+  }
+
+  if(document.readyState === 'loading'){
+    document.addEventListener(
+      'DOMContentLoaded',
+      installShrink,
+      { once: true }
+    );
+  } else {
+    installShrink();
+  }
+})();
+/* END PPI TOUR EDITOR FILENAME SIZE V1 */

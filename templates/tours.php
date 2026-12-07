@@ -1034,7 +1034,7 @@ viewBox="0 0 24 24" aria-hidden="true">
               <label class="ppi-landing-preview-setting">
 
                 <span>
-                  <strong>Räumliche Tour-Vorschau</strong>
+                  <strong>Räumliche Tour-Vorschau (Beta)</strong>
 
                   <small id="ppi-design-landing-preview-hint">
                     Highlights und Panorama-Verbindungen
