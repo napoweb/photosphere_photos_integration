@@ -6093,190 +6093,221 @@
         'stroke-linejoin':'round'
       });
 
-      const fontSize=Math.max(
-        10,
-        Math.round(12*factor)
-      );
 
-      const textStyle={
-        fill:'#161616',
-        'text-anchor':'middle',
-        'font-family':'Bahnschrift, DIN, Arial, sans-serif',
-        'text-rendering':'geometricPrecision'
-      };
+      /* PPI TOWN SIGN HOMOGRAPHY V1 */
 
-      const title=add('text',{
-        ...textStyle,
-        x:width*.51,
-        y:height*.40,
-        'font-size':fontSize,
-        'font-weight':700
-      },String(obj.name || ''));
+      const textLayer=add('image',{
+        x:0,
+        y:0,
+        width,
+        height,
+        preserveAspectRatio:'none',
+        'pointer-events':'none'
+      });
 
-      const description=add('text',{
-        ...textStyle,
-        x:width*.51,
-        y:height*.72,
-        'font-size':Math.max(
-          8,
-          Math.round(7*factor)
-        )
-      },String(obj.description || ''));
+      let typographyRendered=false;
 
+      function renderProjectedTypography(){
 
-      /* PPI LANDING SIGN TYPOGRAPHY V26 */
+        if(typographyRendered)return;
 
-      function renderPerspectiveText(
-        el,value,minSize,maxSize,tilt
-      ){
+        const resolution=4;
 
-        const chars=Array.from(value);
-        const baseSize=Number(el.getAttribute('font-size'));
-        const baseline=Number(el.getAttribute('y'));
-        const availableWidth=Math.max(1,width-36);
-
-        el.removeAttribute('transform');
-        el.setAttribute('x','0');
-        el.setAttribute('y','0');
-
-        el.style.setProperty(
-          'text-anchor','start','important'
+        const pixelWidth=Math.max(
+          1,Math.round(width*resolution)
         );
 
-        el.setAttributeNS(
-          'http://www.w3.org/XML/1998/namespace',
-          'xml:space','preserve'
+        const pixelHeight=Math.max(
+          1,Math.round(height*resolution)
         );
 
-        el.replaceChildren();
+        const source=document.createElement('canvas');
 
-        if(!chars.length)return;
+        source.width=pixelWidth;
+        source.height=pixelHeight;
 
-        const canvas=document.createElement('canvas');
-        const ctx=canvas.getContext('2d');
-
-        if(!ctx){
-
-          el.textContent=value;
-          el.setAttribute('x',String(width/2));
-          el.setAttribute('y',String(baseline));
-
-          el.style.setProperty(
-            'text-anchor','middle','important'
-          );
-
-          return;
-        }
-
-        const computed=getComputedStyle(el);
-
-        const family=computed.fontFamily;
-        const weight=computed.fontWeight;
-
-        const glyphs=chars.map((char,index)=>{
-
-          const progress=chars.length===1
-            ? .5
-            : index/(chars.length-1);
-
-          const size=baseSize*(
-            minSize+(maxSize-minSize)*progress
-          );
-
-          ctx.font=weight+' '+size+'px '+family;
-
-          return {
-
-            char,
-            progress,
-            size,
-            advance:ctx.measureText(char).width
-          };
+        const ctx=source.getContext('2d',{
+          willReadFrequently:true
         });
 
-        const total=glyphs.reduce(
-          (sum,glyph)=>sum+glyph.advance,0
+        if(!ctx)return;
+
+        ctx.scale(resolution,resolution);
+
+        ctx.fillStyle='#161616';
+        ctx.textAlign='center';
+        ctx.textBaseline='alphabetic';
+
+        const family=
+          'Bahnschrift, DIN, Arial, sans-serif';
+
+        const availableWidth=Math.max(
+          1,width-36
         );
 
-        let fit=Math.min(
-          1,
-          availableWidth/Math.max(1,total)
+        function drawLine(value,baseline,size,weight){
+
+          value=String(value || '')
+            .replace(/\s+/g,' ')
+            .trim();
+
+          if(!value)return;
+
+          ctx.font=
+            weight+' '+size+'px '+family;
+
+          const measured=ctx.measureText(value);
+
+          if(measured.width>availableWidth){
+
+            size*=availableWidth/measured.width;
+          }
+
+          ctx.font=
+            weight+' '+size+'px '+family;
+
+          ctx.fillText(
+            value,
+            width*.50,
+            baseline
+          );
+        }
+
+        // Draw both lines normally, without any
+        // per-character distortion.
+
+        drawLine(
+          obj.name,
+          height*.40,
+          Math.max(10,Math.round(12*factor)),
+          700
         );
 
-        function draw(){
+        drawLine(
+          obj.description,
+          height*.72,
+          Math.max(8,Math.round(7*factor)),
+          400
+        );
 
-          el.replaceChildren();
+        // Both lines share the exact same projective
+        // geometry as the trapezoidal sign face.
+        //
+        // Source rectangle:
+        // (0,0), (1,0), (1,1), (0,1)
+        //
+        // Destination:
+        // (0,d), (1,0), (1,1), (0,1-d)
 
-          let x=(width-total*fit)/2;
+        const depth=.065;
 
-          for(const glyph of glyphs){
+        const k=-2*depth;
 
-            const span=document.createElementNS(
-              ns,'tspan'
-            );
+        const q=1+k;
 
-            span.textContent=glyph.char;
+        const input=ctx.getImageData(
+          0,0,pixelWidth,pixelHeight
+        );
 
-            span.setAttribute('x',x.toFixed(3));
+        const output=document.createElement('canvas');
 
-            span.setAttribute(
-              'y',
-              (
-                baseline+
-                height*tilt*(glyph.progress-.5)
-              ).toFixed(3)
-            );
+        output.width=pixelWidth;
+        output.height=pixelHeight;
 
-            span.style.setProperty(
-              'font-size',
-              (glyph.size*fit).toFixed(3)+'px',
-              'important'
-            );
+        const out=output.getContext('2d');
 
-            span.style.setProperty(
-              'text-anchor','start','important'
-            );
+        if(!out)return;
 
-            el.append(span);
+        const result=out.createImageData(
+          pixelWidth,pixelHeight
+        );
 
-            x+=glyph.advance*fit;
+        const src=input.data;
+        const dst=result.data;
+
+        // Inverse homography with bilinear alpha
+        // sampling. Straight source lines remain
+        // straight after projective transformation.
+
+        for(let y=0;y<pixelHeight;y++){
+
+          const v=(y+.5)/pixelHeight;
+
+          for(let x=0;x<pixelWidth;x++){
+
+            const u=(x+.5)/pixelWidth;
+
+            const divisor=q-k*u;
+
+            const sx=u/divisor;
+
+            const projectiveScale=1+k*sx;
+
+            const sy=(
+              v*projectiveScale-depth*(1-sx)
+            )/q;
+
+            if(
+              sx<0 || sx>1 ||
+              sy<0 || sy>1
+            )continue;
+
+            const px=sx*pixelWidth-.5;
+            const py=sy*pixelHeight-.5;
+
+            const x0=Math.floor(px);
+            const y0=Math.floor(py);
+
+            const fx=px-x0;
+            const fy=py-y0;
+
+            function alphaAt(ax,ay){
+
+              if(
+                ax<0 || ay<0 ||
+                ax>=pixelWidth ||
+                ay>=pixelHeight
+              )return 0;
+
+              return src[
+                (ay*pixelWidth+ax)*4+3
+              ];
+            }
+
+            const alpha=
+
+              alphaAt(x0,y0)*(1-fx)*(1-fy)+
+
+              alphaAt(x0+1,y0)*fx*(1-fy)+
+
+              alphaAt(x0,y0+1)*(1-fx)*fy+
+
+              alphaAt(x0+1,y0+1)*fx*fy;
+
+            if(alpha<=0)continue;
+
+            const index=
+              (y*pixelWidth+x)*4;
+
+            dst[index]=22;
+            dst[index+1]=22;
+            dst[index+2]=22;
+            dst[index+3]=Math.round(alpha);
           }
         }
 
-        draw();
+        out.putImageData(result,0,0);
 
-        let box=el.getBBox();
+        textLayer.setAttribute(
+          'href',
+          output.toDataURL('image/png')
+        );
 
-        if(box.width>availableWidth){
-
-          fit*=availableWidth/box.width;
-
-          draw();
-
-          box=el.getBBox();
-        }
-
-        // Center the actual rendered glyph bounds.
-
-        if(box.width>0){
-
-          const shift=
-            width/2-(box.x+box.width/2);
-
-          for(const span of el.children){
-
-            span.setAttribute(
-              'x',
-              (
-                Number(span.getAttribute('x'))+
-                shift
-              ).toFixed(3)
-            );
-          }
-        }
+        typographyRendered=true;
       }
 
-      /* END PPI LANDING SIGN TYPOGRAPHY V26 */
+      /* END PPI TOWN SIGN HOMOGRAPHY V1 */
+
 
       const wrapper=element(
         'div','ppi-preview-vector-sign-wrapper'
@@ -6312,24 +6343,7 @@
 
       return {
         wrapper,
-        fit:()=>{
-
-          renderPerspectiveText(
-            title,
-            String(obj.name || ''),
-            .75,
-            1.25,
-            -.018
-          );
-
-          renderPerspectiveText(
-            description,
-            String(obj.description || ''),
-            .60,
-            1.40,
-            .045
-          );
-        }
+        fit:renderProjectedTypography
       };
     }
 
