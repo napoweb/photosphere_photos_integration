@@ -12191,4 +12191,76 @@ a svg.ppi-feedback-external {
 
 /* END PPI HIGHLIGHT DESIGN PREVIEW V39 */
 
+
+
+/* PPI COMPACT TOUR VISIBILITY V5 */
+
+#ppi-tours-app #ppi-step-design .ppi-design-options {
+    gap:4px!important;
+    padding-top:11px!important;
+    padding-bottom:11px!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+.ppi-design-switch-v30 {
+    min-height:28px!important;
+    margin:4px 0!important;
+    padding:0!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+#ppi-design-visitor-visibility {
+    margin-top:8px!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+.ppi-landing-preview-option {
+    margin-top:10px!important;
+    padding-top:10px!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+.ppi-landing-preview-setting {
+    margin:0!important;
+    padding:0!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+.ppi-landing-preview-setting small {
+    margin-top:4px!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+#ppi-design-highlights-hint {
+    margin-top:4px!important;
+    margin-bottom:0!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+#ppi-landing-preview-names-option {
+    margin-top:5px!important;
+    padding-top:8px!important;
+    padding-left:12px!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+#ppi-landing-preview-highlights-option {
+    margin-top:5px!important;
+    padding-top:0!important;
+    padding-left:12px!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+#ppi-landing-preview-highlights-option
+.ppi-design-switch-v30 {
+    margin:0!important;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-design-options
+#ppi-landing-preview-highlights-option small {
+    margin-top:4px!important;
+}
+
+/* END PPI COMPACT TOUR VISIBILITY V5 */
+
 </style>
