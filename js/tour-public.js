@@ -908,9 +908,125 @@
     ppiReadSchedule();
   }
 
+  /* PPI HIGHLIGHT DESCRIPTION SYNC V8 */
+
+  function ppiDescriptionHighlightVisible(
+    item,index,view,active=false
+  ){
+
+    if(!view?.ready ||
+       !autoReady ||
+       startZoom ||
+       viewer.hidden ||
+       surface.hidden ||
+       document.hidden ||
+       display.showHighlights===false ||
+       !ppiHighlightIsVisible(item))return false;
+
+    const point=ppiAnchorProject(item,view);
+
+    if(!point)return false;
+
+    const style=ppiIndividualHighlightStyle(item);
+
+    // Non-anchored designs retain their own presentation.
+    // The projected position must be inside the viewport.
+
+    if(!ppiIsAnchoredStyle(style)){
+      return true;
+    }
+
+    // Anchored information boards and town signs must
+    // actually exist and have completed their layout.
+
+    const state=ppiAnchorStates.get(index);
+
+    if(!state ||
+       state.token!==loaderToken ||
+       state.fresh ||
+       !state.n?.label?.isConnected ||
+       state.n.layer.dataset.visible!=='true'){
+      return false;
+    }
+
+    const layerStyle=getComputedStyle(state.n.layer);
+    const labelStyle=getComputedStyle(state.n.label);
+
+    if(layerStyle.display==='none' ||
+       layerStyle.visibility==='hidden' ||
+       labelStyle.display==='none' ||
+       labelStyle.visibility==='hidden'){
+      return false;
+    }
+
+    const opacity=
+      Number(layerStyle.opacity)*
+      Number(labelStyle.opacity);
+
+    if(opacity<(active?.35:.50))return false;
+
+    const rect=state.n.label.getBoundingClientRect();
+    const area=surface.getBoundingClientRect();
+
+    if(rect.width<=0 ||
+       rect.height<=0 ||
+       area.width<=0 ||
+       area.height<=0)return false;
+
+    const visibleWidth=Math.max(
+      0,
+      Math.min(rect.right,area.right)-
+      Math.max(rect.left,area.left)
+    );
+
+    const visibleHeight=Math.max(
+      0,
+      Math.min(rect.bottom,area.bottom)-
+      Math.max(rect.top,area.top)
+    );
+
+    const fraction=
+      visibleWidth*visibleHeight/
+      (rect.width*rect.height);
+
+    // Hysteresis:
+    // 50% to enter, 40% to remain visible.
+
+    return fraction>=(active?.40:.50);
+  }
+
+  /* END PPI HIGHLIGHT DESCRIPTION SYNC V8 */
+
   function ppiReadObserve(view){
 
-    if(ppiReadState ||
+    if(ppiReadState){
+
+      const state=ppiReadState;
+
+      const image=tour?.images?.find(
+        item=>Number(item.id)===Number(current)
+      );
+
+      const item=image?.highlights?.[state.index];
+
+      if(!ppiDescriptionHighlightVisible(
+        item,state.index,view,true
+      )){
+
+        // Permit another reading attempt if the
+        // highlight left the screen before completion.
+
+        if(state.token===loaderToken){
+          ppiReadSeen.delete(state.index);
+        }
+
+        ppiReadHide();
+      }
+
+      return;
+    }
+
+    if(
        !view?.ready ||
        !autoReady ||
        startZoom ||
@@ -948,6 +1064,10 @@
       const point=ppiAnchorProject(item,view);
 
       if(!point)continue;
+
+      if(!ppiDescriptionHighlightVisible(
+        item,index,view,false
+      ))continue;
 
       /* PPI CINEMATIC INFO VERTICAL VISIBILITY V1 */
 
@@ -1079,7 +1199,21 @@
            ppiIndividualHighlightStyle(items[i])
          ))continue;
 
-      visible.push(items[i]);
+      const item=items[i];
+
+      const area=surface.getBoundingClientRect();
+
+      const projectionView={
+        ...view,
+        width:area.width,
+        height:area.height
+      };
+
+      if(!ppiAnchorProject(
+        item,projectionView
+      ))continue;
+
+      visible.push(item);
       indices.push(i);
     }
 
@@ -5586,16 +5720,6 @@
         target => thumbnailUrl(target), target => tour.images.find(item=>Number(item.id)===Number(target))?.name || 'Panorama', true, zoomOptions, readyImage, view=>{
           updateTourWatermark(view);
 
-          if(token===loaderToken &&
-             ppiReadFailedToken!==token){
-            try{ppiReadObserve(view);}
-            catch(error){
-              ppiReadFailedToken=token;
-              console.warn('Photo Sphere: Cinematic Info',error);
-              try{ppiReadHide(true);}catch{}
-            }
-          }
-
           if(token===loaderToken && ppiUsesAnchoredHighlight() && ppiAnchorFailedToken!==token){
             // A presentation error must never interrupt the panorama renderer.
             try{ppiAnchorUpdate(view);}
@@ -5603,6 +5727,16 @@
               ppiAnchorFailedToken=token;
               console.warn('Photo Sphere: Highlight-Overlay',error);
               try{ppiAnchorHide();}catch{}
+            }
+          }
+
+          if(token===loaderToken &&
+             ppiReadFailedToken!==token){
+            try{ppiReadObserve(view);}
+            catch(error){
+              ppiReadFailedToken=token;
+              console.warn('Photo Sphere: Cinematic Info',error);
+              try{ppiReadHide(true);}catch{}
             }
           }
         }, (stage,detail)=>{
