@@ -5006,4 +5006,52 @@
 
 /* END PPI LANDING DESCRIPTION SPACING V44 */
 
+
+
+/* PPI LANDING OBJECT SHADOWS V15 */
+
+#ppi-public-landing-preview
+.ppi-preview-object > div:not(.ppi-preview-link-name),
+
+#ppi-public-landing-preview
+.ppi-preview-object > svg,
+
+#ppi-public-landing-preview
+.ppi-preview-object > canvas,
+
+#ppi-public-landing-preview
+.ppi-preview-link-pin,
+
+#ppi-public-landing-preview
+.ppi-preview-vector-sign-wrapper {
+
+    filter:
+        drop-shadow(0 6px 16px rgba(0,0,0,.26))
+        drop-shadow(0 2px 5px rgba(0,0,0,.18));
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-link-name {
+
+    text-shadow:
+        0 1px 2px rgba(0,0,0,.18);
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-vector-sign-pole,
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-highlight-stem,
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-highlight-line,
+
+#ppi-public-landing-preview
+.ppi-preview-object .ppi-preview-highlight-dot {
+
+    filter:none!important;
+}
+
+/* END PPI LANDING OBJECT SHADOWS V15 */
+
 </style>
