@@ -5054,4 +5054,62 @@
 
 /* END PPI LANDING OBJECT SHADOWS V15 */
 
+
+
+/* PPI LANDING PIN SOFT SHADOW V16 */
+
+/* Remove additional shadows from the connection
+   object and its nested visual elements. */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"] {
+
+    filter:brightness(
+        var(--ppi-atmospheric-brightness,1)
+    )!important;
+
+    box-shadow:none!important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"] * {
+
+    filter:none!important;
+
+    box-shadow:none!important;
+}
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"] *::before,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"] *::after {
+
+    filter:none!important;
+
+    box-shadow:none!important;
+}
+
+/* Apply exactly one shadow to the complete pin.
+   The existing spatial transform automatically
+   scales the shadow with the pin itself. */
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"]
+.ppi-preview-link-pin,
+
+#ppi-public-landing-preview
+.ppi-preview-object[data-style="connection"][data-level]
+.ppi-preview-link-pin {
+
+    filter:
+        drop-shadow(
+            0 3px 4px rgba(0,0,0,.20)
+        )!important;
+
+    box-shadow:none!important;
+}
+
+/* END PPI LANDING PIN SOFT SHADOW V16 */
+
 </style>
