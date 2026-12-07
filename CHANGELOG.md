@@ -1,3 +1,21 @@
+## 0.4.72
+
+### Neue Funktionen
+
+- Dynamische räumliche Größenanpassung von Highlights und Hotspot-Pins für eine natürlichere Darstellung innerhalb der 360°-Touren.
+- Separat einstellbare Größe der Highlights in den Darstellungseinstellungen.
+
+### Verbesserungen
+
+- Deutlich verbesserte räumliche Tour-Vorschau (Beta) mit natürlicherer Perspektive, besser lesbaren Ortsschildern und optimierten Schatteneffekten.
+- Verbesserte filmische Highlight-Wiedergabe mit sanfteren Kamerabewegungen.
+- Übersichtlicher gestaltete Darstellungseinstellungen im Tour-Editor.
+
+### Fehlerbehebungen
+
+- Korrigierte Funktion der freien Blickhöhe während der Autorotation einschließlich der automatischen Rückkehr zur eingestellten Blickhöhe nach dem Ansteuern von Highlights.
+- Korrigierte Anzeige filmischer Highlight-Beschreibungen und Vermeidung unbeabsichtigter Wiederholungen.
+
 ## 0.4.71
 
 ### Neue Funktionen
