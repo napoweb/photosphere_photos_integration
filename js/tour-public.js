@@ -6047,7 +6047,7 @@
         return el;
       };
 
-      // Slight trapezoid: left edge farther away.
+      // Slight trapezoid with gently rounded corners.
       const outline=inset=>{
 
         const l=inset;
@@ -6057,11 +6057,59 @@
 
         const depth=height*.065;
 
+        const tl={ x:l, y:t+depth };
+        const tr={ x:r, y:t };
+        const br={ x:r, y:b };
+        const bl={ x:l, y:b-depth };
+
+        const radius=Math.max(
+          3*factor,
+          Math.min(
+            11*factor,
+            (r-l)*.10,
+            (bl.y-tl.y)*.18
+          )
+        );
+
+        const topLeftRadius=Math.min(
+          radius,
+          (tr.x-tl.x)*.20,
+          (bl.y-tl.y)*.22
+        );
+
+        const topRightRadius=Math.min(
+          radius,
+          (tr.x-tl.x)*.20,
+          (br.y-tr.y)*.22
+        );
+
+        const bottomRightRadius=Math.min(
+          radius,
+          (br.x-bl.x)*.20,
+          (br.y-tr.y)*.22
+        );
+
+        const bottomLeftRadius=Math.min(
+          radius,
+          (br.x-bl.x)*.20,
+          (bl.y-tl.y)*.22
+        );
+
         return [
-          `M ${l} ${t+depth}`,
-          `L ${r} ${t}`,
-          `L ${r} ${b}`,
-          `L ${l} ${b-depth}`,
+          `M ${(tl.x+topLeftRadius).toFixed(2)} ${tl.y.toFixed(2)}`,
+
+          `L ${(tr.x-topRightRadius).toFixed(2)} ${tr.y.toFixed(2)}`,
+          `Q ${tr.x.toFixed(2)} ${tr.y.toFixed(2)} ${tr.x.toFixed(2)} ${(tr.y+topRightRadius).toFixed(2)}`,
+
+          `L ${br.x.toFixed(2)} ${(br.y-bottomRightRadius).toFixed(2)}`,
+          `Q ${br.x.toFixed(2)} ${br.y.toFixed(2)} ${(br.x-bottomRightRadius).toFixed(2)} ${br.y.toFixed(2)}`,
+
+          `L ${(bl.x+bottomLeftRadius).toFixed(2)} ${bl.y.toFixed(2)}`,
+          `Q ${bl.x.toFixed(2)} ${bl.y.toFixed(2)} ${bl.x.toFixed(2)} ${(bl.y-bottomLeftRadius).toFixed(2)}`,
+
+          `L ${tl.x.toFixed(2)} ${(tl.y+topLeftRadius).toFixed(2)}`,
+          `Q ${tl.x.toFixed(2)} ${tl.y.toFixed(2)} ${(tl.x+topLeftRadius).toFixed(2)} ${tl.y.toFixed(2)}`,
+
           'Z'
         ].join(' ');
       };
