@@ -234,6 +234,63 @@
 
   let autoElapsed=0;
   let autoBaseFov=null;
+
+  /* PPI FREE PITCH REFERENCE V7 */
+
+  let freePitchReference=null;
+  let freePitchCamera=null;
+  let freePitchManualStart=null;
+
+  function resetFreePitchReference(){
+    freePitchReference=null;
+    freePitchCamera=null;
+    freePitchManualStart=null;
+  }
+
+  function beginFreePitchInteraction(){
+
+    if(autoSettings.mode!=='free' || !sphere)return;
+
+    if(!Number.isFinite(freePitchManualStart)){
+
+      const pitch=sphere.getView().pitch;
+
+      if(Number.isFinite(pitch)){
+        freePitchManualStart=pitch;
+      }
+    }
+  }
+
+  function resolveFreePitchReference(actual){
+
+    if(freePitchCamera!==sphere){
+
+      freePitchCamera=sphere;
+      freePitchReference=actual.pitch;
+      freePitchManualStart=null;
+    }
+
+    if(Number.isFinite(freePitchManualStart)){
+
+      // Only a genuine vertical manual movement
+      // changes the stored reference.
+      // Clicking or horizontal dragging does not.
+
+      if(Math.abs(actual.pitch-freePitchManualStart)>1e-5){
+        freePitchReference=actual.pitch;
+      }
+
+      freePitchManualStart=null;
+    }
+
+    if(!Number.isFinite(freePitchReference)){
+      freePitchReference=actual.pitch;
+    }
+
+    return freePitchReference;
+  }
+
+  /* END PPI FREE PITCH REFERENCE V7 */
   let autoSettingsPanel=null;
   let autoSettingsTrigger=null;
   let autoPanelOpen=false;
@@ -1213,7 +1270,10 @@
     const to = camera.getDefaultFov();
 
     const pitchFrom = initialView.pitch;
-    const pitchTo = standardPitch;
+    const pitchTo = autoEnabled &&
+      autoSettings.mode==='free'
+        ? pitchFrom
+        : standardPitch;
 
     if (!Number.isFinite(from) ||
         !Number.isFinite(to) ||
@@ -1637,7 +1697,9 @@
 
     if(!plan.base){
       plan.base={
-        pitch:actual.pitch,
+        pitch:autoSettings.mode==='free'
+          ? resolveFreePitchReference(actual)
+          : actual.pitch,
         fov:actual.fov
       };
 
@@ -1910,7 +1972,6 @@
     }
 
     const pitchStandard=
-      autoSettings.pitchEnabled!==false &&
       autoSettings.mode==='free'
         ? normal.pitch
         : standardPitch;
@@ -2052,10 +2113,15 @@
 
     const limits=sphere.getZoomLimits();
 
-    plan.base.pitch=cap(
-      plan.base.pitch+deltaPitch,
-      -1.54,1.54
-    );
+    plan.base.pitch=autoSettings.mode==='free'
+      ? cap(
+          resolveFreePitchReference(actual),
+          -1.54,1.54
+        )
+      : cap(
+          plan.base.pitch+deltaPitch,
+          -1.54,1.54
+        );
 
     plan.base.fov=cap(
       plan.base.fov+deltaFov,
@@ -2155,7 +2221,30 @@
     let deltaFov=0;
 
     // PPI VERTICAL MOVEMENT SWITCH V1
-    if(!autoSettings.pitchEnabled){
+    if(autoSettings.mode==='free'){
+
+      const reference=resolveFreePitchReference(
+        actualView
+      );
+
+      // Highlight transitions use this reference
+      // through the existing cinematic blend.
+      // Without highlights, gently restore it here.
+
+      if(!highlightPlan?.points.length){
+
+        const correction=(reference-actualView.pitch)*
+          (1-Math.exp(-dt/2.5))*acceleration;
+
+        const maxStep=
+          3*Math.PI/180*dt*acceleration;
+
+        deltaPitch=cap(
+          correction,-maxStep,maxStep
+        );
+      }
+
+    }else if(!autoSettings.pitchEnabled){
 
       // Return smoothly to the vertical center.
       const correction=(standardPitch-view.pitch)*
@@ -2783,7 +2872,31 @@
     });
 
     mode.addEventListener('change',()=>{
+
+      const previousMode=autoSettings.mode;
+
       autoSettings.mode=mode.value;
+
+      if(previousMode!==autoSettings.mode){
+
+        if(autoSettings.mode==='free'){
+
+          resetFreePitchReference();
+
+          if(sphere){
+            freePitchCamera=sphere;
+            freePitchReference=sphere.getView().pitch;
+          }
+
+          autoHighlightPlan=null;
+
+        }else if(previousMode==='free'){
+
+          resetFreePitchReference();
+          autoHighlightPlan=null;
+        }
+      }
+
       saveAutoPreferences();
       refresh();
     });
@@ -2817,6 +2930,7 @@
     panel.querySelector('.ppi-auto-reset')
       .addEventListener('click',()=>{
         Object.assign(autoSettings,autoDefaults);
+        resetFreePitchReference();
         saveAutoPreferences();
         autoElapsed=0;
         refresh();
@@ -3326,6 +3440,11 @@
     if(autoSettingsPanel?.contains(e.target))return;
     if(e.target===autoButton || e.target===autoMobileButton)return;
     if(!keys.has(e.key)||e.altKey||e.metaKey||/INPUT|TEXTAREA|SELECT/.test(e.target?.tagName||''))return;
+    if(!e.ctrlKey &&
+       (e.key==='ArrowUp'||e.key==='ArrowDown')){
+      beginFreePitchInteraction();
+    }
+
     stopAutoRotation();
     if(e.ctrlKey && (e.key==='ArrowUp'||e.key==='ArrowDown'))zoomPressed.add(e.key);
     else pressed.add(e.key);
@@ -3347,6 +3466,7 @@
   document.addEventListener('visibilitychange',()=>{if(document.hidden)clearKeys();});
   // Capture manual input before it reaches the WebGL canvas.
   surface.addEventListener('pointerdown',event=>{
+    beginFreePitchInteraction();
     manualPointers.add(event.pointerId);
     stopAutoRotation();
   },true);
@@ -5354,6 +5474,9 @@
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
     current = Number(id);
+
+    resetFreePitchReference();
+
     const token=++loaderToken;
 
     ppiReadReset();
