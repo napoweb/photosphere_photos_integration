@@ -1020,14 +1020,16 @@
         item,state.index,view,true
       )){
 
-        // Permit another reading attempt if the
-        // highlight left the screen before completion.
+        /* PPI HIGHLIGHT READ ONCE V10 */
 
-        if(state.token===loaderToken){
-          ppiReadSeen.delete(state.index);
-        }
+        // Keep the highlight marked as already shown,
+        // even if its description leaves the viewport
+        // before the calculated reading time has elapsed.
+        // Reset only when the panorama is reloaded.
 
         ppiReadHide();
+
+        /* END PPI HIGHLIGHT READ ONCE V10 */
       }
 
       return;
