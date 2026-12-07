@@ -58,6 +58,45 @@ function fetchTourZoomSettings() {
   }
   return tourZoomSettingsRequest;
 }
+/* PPI EDITOR SPATIAL SCALE V13 */
+
+  function ppiSharedSpatialDepthScale(pitch){
+
+    if(!Number.isFinite(pitch))return 1;
+
+    const degrees=Math.max(
+      -90,Math.min(90,pitch*180/Math.PI)
+    );
+
+    const stops=[
+      [-90,1.30],
+      [-45,1.25],
+      [-25,1.10],
+      [-10,.90],
+      [0,.75],
+      [20,.65],
+      [45,.60],
+      [90,.60]
+    ];
+
+    for(let i=1;i<stops.length;i++){
+
+      const a=stops[i-1];
+      const b=stops[i];
+
+      if(degrees<=b[0]){
+
+        const t=(degrees-a[0])/(b[0]-a[0]);
+
+        return a[1]+(b[1]-a[1])*t;
+      }
+    }
+
+    return .60;
+  }
+
+  /* END PPI EDITOR SPATIAL SCALE V13 */
+
 function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumbUrl = () => "", getTargetName = () => "Panorama", directWheelZoom = false, zoomOptions = TOUR_ZOOM_DEFAULTS, preloadedImage = null, onViewChange = null, onTexturePhase = null, preparedBitmap = null, maxPanoramaTexture = null, spatialDepthScale = null) {
   // Preserve the active loading overlay when replacing the WebGL canvas.
   // Removing/reinserting it interrupted the spinner during each transition.
@@ -214,8 +253,12 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
 
   function hotspotSpatialScale(pitch){
 
-    if(editorMode ||
-       !root.closest('#ppi-public-tour') ||
+    if(editorMode){
+
+      return ppiSharedSpatialDepthScale(pitch);
+    }
+
+    if(!root.closest('#ppi-public-tour') ||
        typeof spatialDepthScale!=='function'){
 
       return 1;
@@ -245,7 +288,9 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     // Public viewer permits per-tour sizing; the editor uses the original scale.
     // Keep frustum fading consistent with the CSS transform rather than CSS zoom.
     const publicTour=root.closest('#ppi-public-tour');
-    const size=publicTour?.dataset.hotspotSize;
+    const size=editorMode
+      ? root.dataset.hotspotSize
+      : publicTour?.dataset.hotspotSize;
     const sizeScale=({xsmall:.72,small:.8,medium:1,large:1.2,xlarge:1.28})[size]||1;
     const depthScale=hotspotSpatialScale(pos.pitch);
 
@@ -675,6 +720,17 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     if(pending){
       let button=existing;
       if(!button){button=document.createElement('button');button.className='ppi-hotspot';button.type='button';button.dataset.pending='true';button.textContent='＋';button.disabled=true;root.append(button);}
+      if(editorMode){
+
+        const depthScale=
+          ppiSharedSpatialDepthScale(pending.pitch);
+
+        button.style.setProperty(
+          '--ppi-hotspot-depth-scale',
+          String(depthScale)
+        );
+      }
+
       const pos=toScreen(pending);button.hidden=!pos;
       if(pos){button.style.left=pos.left;button.style.top=pos.top;button.style.opacity=String(pos.opacity);}
     }else if(existing){existing.remove();}
@@ -743,6 +799,22 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
 
     for(const entry of editorHighlightMarkers){
       const point=entry.isDraft?{yaw,pitch}:entry.point;
+
+      const depthScale=
+        ppiSharedSpatialDepthScale(point?.pitch);
+
+      const depthValue=String(depthScale);
+
+      if(entry.element._ppiSpatialScale!==depthValue){
+
+        entry.element._ppiSpatialScale=depthValue;
+
+        entry.element.style.transformOrigin='50% 50%';
+
+        entry.element.style.transform=
+          `translate(-50%,-50%) scale(${depthScale})`;
+      }
+
       const pos=toScreen(point);
 
       entry.element.hidden=!pos;

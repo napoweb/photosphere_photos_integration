@@ -1186,6 +1186,36 @@
     sphereRoot.hidden = false; sphereRoot.style.display = 'block';
     sphereRoot.style.setProperty('--ppi-svg-pin-color',/^#[0-9a-fA-F]{6}$/.test(active?.display?.svgPinColor||'')?active.display.svgPinColor:'#1687bc');
     sphereRoot.dataset.hotspotStyle=active?.display?.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(active?.display?.hotspotStyle)?active.display.hotspotStyle:'classic');
+    /* PPI EDITOR SPATIAL SCALE V13 */
+
+    const editorHotspotSize=active?.display?.hotspotSize;
+
+    const editorHotspotScales={
+      xsmall:.72,
+      small:.8,
+      medium:1,
+      large:1.2,
+      xlarge:1.28
+    };
+
+    sphereRoot.dataset.hotspotSize=
+      Object.prototype.hasOwnProperty.call(
+        editorHotspotScales,editorHotspotSize
+      )
+        ? editorHotspotSize
+        : 'medium';
+
+    sphereRoot.style.setProperty(
+      '--ppi-editor-hotspot-scale',
+      String(
+        editorHotspotScales[
+          sphereRoot.dataset.hotspotSize
+        ]
+      )
+    );
+
+    /* END PPI EDITOR SPATIAL SCALE V13 */
+
     const url = `${imageApi}?fileId=${encodeURIComponent(id)}`;
     // Preserve the loading overlay while WebGL is reconstructed. Allow it
     // to paint before potentially expensive image / texture work begins.

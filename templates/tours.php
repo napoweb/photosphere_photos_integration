@@ -12263,4 +12263,51 @@ a svg.ppi-feedback-external {
 
 /* END PPI COMPACT TOUR VISIBILITY V5 */
 
+
+
+/* PPI EDITOR SPATIAL SCALE V13 */
+
+#ppi-preview-sphere .ppi-hotspot-person {
+
+    transform-origin:50% 70%!important;
+
+    transform:
+        translate(-50%,-70%)
+        scale(
+            calc(
+                var(--ppi-editor-hotspot-scale,1) *
+                var(--ppi-hotspot-depth-scale,1)
+            )
+        )!important;
+}
+
+#ppi-preview-sphere .ppi-hotspot[data-pending="true"] {
+
+    transform-origin:50% 50%!important;
+
+    transform:
+        translate(-50%,-50%)
+        scale(
+            var(--ppi-hotspot-depth-scale,1)
+        )!important;
+}
+
+@media(max-width:650px){
+
+    #ppi-preview-sphere .ppi-hotspot-person {
+
+        transform:
+            translate(-50%,-70%)
+            scale(
+                calc(
+                    var(--ppi-editor-hotspot-scale,1) *
+                    var(--ppi-hotspot-depth-scale,1) *
+                    .8
+                )
+            )!important;
+    }
+}
+
+/* END PPI EDITOR SPATIAL SCALE V13 */
+
 </style>

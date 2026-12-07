@@ -4407,37 +4407,7 @@
 
   function ppiSpatialDepthScale(pitch){
 
-    if(!Number.isFinite(pitch))return 1;
-
-    const degrees=Math.max(
-      -90,Math.min(90,pitch*180/Math.PI)
-    );
-
-    const stops=[
-      [-90,1.30],
-      [-45,1.25],
-      [-25,1.10],
-      [-10,.90],
-      [0,.75],
-      [20,.65],
-      [45,.60],
-      [90,.60]
-    ];
-
-    for(let i=1;i<stops.length;i++){
-
-      const a=stops[i-1];
-      const b=stops[i];
-
-      if(degrees<=b[0]){
-
-        const t=(degrees-a[0])/(b[0]-a[0]);
-
-        return a[1]+(b[1]-a[1])*t;
-      }
-    }
-
-    return .60;
+    return ppiSharedSpatialDepthScale(pitch);
   }
 
   /* END PPI SPATIAL HIGHLIGHT SCALE V11 */
