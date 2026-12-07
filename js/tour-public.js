@@ -6047,7 +6047,7 @@
         return el;
       };
 
-      // Slight trapezoid with gently rounded corners.
+      // PPI TOWN SIGN CORNER RADII V4
       const outline=inset=>{
 
         const l=inset;
@@ -6057,62 +6057,86 @@
 
         const depth=height*.065;
 
-        const tl={ x:l, y:t+depth };
-        const tr={ x:r, y:t };
-        const br={ x:r, y:b };
-        const bl={ x:l, y:b-depth };
+        const corners=[
+          {x:l,y:t+depth},
+          {x:r,y:t},
+          {x:r,y:b},
+          {x:l,y:b-depth}
+        ];
 
-        const radius=Math.max(
-          3*factor,
-          Math.min(
-            11*factor,
-            (r-l)*.10,
-            (bl.y-tl.y)*.18
-          )
+        // Separate radii for nested contours.
+        const baseRadius=
+          inset<=3 ? 6 :
+          inset<=7 ? 3.5 :
+          2;
+
+        const radius=Math.min(
+          baseRadius*factor,
+          (r-l)*.10,
+          (b-t-depth*2)*.18
         );
 
-        const topLeftRadius=Math.min(
-          radius,
-          (tr.x-tl.x)*.20,
-          (bl.y-tl.y)*.22
-        );
+        // Calculate tangent points directly on
+        // the actual perspective edges.
 
-        const topRightRadius=Math.min(
-          radius,
-          (tr.x-tl.x)*.20,
-          (br.y-tr.y)*.22
-        );
+        function edgePoint(corner,neighbor,distance){
 
-        const bottomRightRadius=Math.min(
-          radius,
-          (br.x-bl.x)*.20,
-          (br.y-tr.y)*.22
-        );
+          const dx=neighbor.x-corner.x;
+          const dy=neighbor.y-corner.y;
 
-        const bottomLeftRadius=Math.min(
-          radius,
-          (br.x-bl.x)*.20,
-          (bl.y-tl.y)*.22
-        );
+          const length=Math.hypot(dx,dy);
 
-        return [
-          `M ${(tl.x+topLeftRadius).toFixed(2)} ${tl.y.toFixed(2)}`,
+          const offset=Math.min(
+            distance,
+            length*.30
+          );
 
-          `L ${(tr.x-topRightRadius).toFixed(2)} ${tr.y.toFixed(2)}`,
-          `Q ${tr.x.toFixed(2)} ${tr.y.toFixed(2)} ${tr.x.toFixed(2)} ${(tr.y+topRightRadius).toFixed(2)}`,
+          return {
+            x:corner.x+dx/length*offset,
+            y:corner.y+dy/length*offset
+          };
+        }
 
-          `L ${br.x.toFixed(2)} ${(br.y-bottomRightRadius).toFixed(2)}`,
-          `Q ${br.x.toFixed(2)} ${br.y.toFixed(2)} ${(br.x-bottomRightRadius).toFixed(2)} ${br.y.toFixed(2)}`,
+        function point(p){
 
-          `L ${(bl.x+bottomLeftRadius).toFixed(2)} ${bl.y.toFixed(2)}`,
-          `Q ${bl.x.toFixed(2)} ${bl.y.toFixed(2)} ${bl.x.toFixed(2)} ${(bl.y-bottomLeftRadius).toFixed(2)}`,
+          return `${p.x.toFixed(2)} ${p.y.toFixed(2)}`;
+        }
 
-          `L ${tl.x.toFixed(2)} ${(tl.y+topLeftRadius).toFixed(2)}`,
-          `Q ${tl.x.toFixed(2)} ${tl.y.toFixed(2)} ${(tl.x+topLeftRadius).toFixed(2)} ${tl.y.toFixed(2)}`,
+        const rounded=corners.map((corner,index)=>{
 
-          'Z'
-        ].join(' ');
+          const previous=corners[(index+3)%4];
+          const next=corners[(index+1)%4];
+
+          return {
+            corner,
+            entry:edgePoint(corner,previous,radius),
+            exit:edgePoint(corner,next,radius)
+          };
+        });
+
+        const commands=[
+          `M ${point(rounded[0].entry)}`
+        ];
+
+        rounded.forEach((item,index)=>{
+
+          if(index>0){
+
+            commands.push(
+              `L ${point(item.entry)}`
+            );
+          }
+
+          commands.push(
+            `Q ${point(item.corner)} ${point(item.exit)}`
+          );
+        });
+
+        commands.push('Z');
+
+        return commands.join(' ');
       };
+      // END PPI TOWN SIGN CORNER RADII V4
 
       // Metal frame.
       add('path',{
