@@ -7964,6 +7964,8 @@
     let focusedCard=null;
     const ppiGraphRouteRecords=[];
 
+    const ppiGraphStartedAt=performance.now();
+
     const drawConnection=(link,index)=>{
       const a=positions.get(String(link.from)),b=positions.get(String(link.to));
       if(!a||!b)return;
@@ -8983,6 +8985,204 @@
     };
 
 
+    /* PPI OUTER GRAPH CORRIDORS V4.7 */
+
+    const ppiOuterCorridorCandidates=(
+      start,end,width,height,obstacles,blocked
+    )=>{
+
+      if(!obstacles.length)return [];
+
+      const margin=8;
+      const clearance=12;
+
+      const minX=Math.min(
+        ...obstacles.map(r=>r.x1)
+      );
+
+      const maxX=Math.max(
+        ...obstacles.map(r=>r.x2)
+      );
+
+      const minY=Math.min(
+        ...obstacles.map(r=>r.y1)
+      );
+
+      const maxY=Math.max(
+        ...obstacles.map(r=>r.y2)
+      );
+
+      const xs=new Set([
+        margin,
+        width-margin,
+        minX-clearance,
+        maxX+clearance
+      ]);
+
+      const ys=new Set([
+        margin,
+        height-margin,
+        minY-clearance,
+        maxY+clearance
+      ]);
+
+      // Include free corridors along individual
+      // cards and unoccupied grid positions.
+
+      for(const r of obstacles){
+
+        xs.add(r.x1-clearance);
+        xs.add(r.x2+clearance);
+
+        ys.add(r.y1-clearance);
+        ys.add(r.y2+clearance);
+      }
+
+      const result=[];
+      const seen=new Set();
+
+      const consider=(raw,kind)=>{
+
+        const points=[];
+
+        for(const p of raw){
+
+          const previous=points[
+            points.length-1
+          ];
+
+          if(!previous ||
+             Math.hypot(
+               p.x-previous.x,
+               p.y-previous.y
+             )>.01){
+
+            points.push(p);
+          }
+        }
+
+        if(points.length<2)return;
+
+        if(points.some(p=>
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          p.x<0 ||
+          p.y<0 ||
+          p.x>width ||
+          p.y>height
+        ))return;
+
+        let length=0;
+
+        for(let i=1;i<points.length;i++){
+
+          const a=points[i-1];
+          const b=points[i];
+
+          if(blocked(a,b,obstacles)){
+            return;
+          }
+
+          length+=Math.hypot(
+            b.x-a.x,b.y-a.y
+          );
+        }
+
+        const key=points.map(
+          p=>p.x.toFixed(2)+
+             ','+
+             p.y.toFixed(2)
+        ).join(';');
+
+        if(seen.has(key))return;
+
+        seen.add(key);
+
+        result.push({
+          points,
+          kind,
+          length
+        });
+      };
+
+      // Horizontal corridors.
+
+      for(const y of ys){
+
+        if(y<margin ||
+           y>height-margin)continue;
+
+        consider([
+          start,
+          {x:start.x,y},
+          {x:end.x,y},
+          end
+        ],y<minY || y>maxY
+          ? 'outer'
+          : 'free');
+      }
+
+      // Vertical corridors.
+
+      for(const x of xs){
+
+        if(x<margin ||
+           x>width-margin)continue;
+
+        consider([
+          start,
+          {x,y:start.y},
+          {x,y:end.y},
+          end
+        ],x<minX || x>maxX
+          ? 'outer'
+          : 'free');
+      }
+
+      result.sort((a,b)=>
+        a.length-b.length
+      );
+
+      // Keep at most two outer and two internal
+      // alternatives. Avoid another large search.
+
+      return [
+        ...result.filter(
+          r=>r.kind==='outer'
+        ).slice(0,2),
+
+        ...result.filter(
+          r=>r.kind==='free'
+        ).slice(0,2)
+      ];
+    };
+
+
+    const ppiOuterCorridorPaths=(start,end)=>{
+
+      const candidates=
+        ppiOuterCorridorCandidates(
+          start,end,w,h,
+          rectangles,segHits
+        );
+
+      const paths=new Set();
+
+      for(const candidate of candidates){
+
+        paths.add(
+          pathForPoints(
+            candidate.points,
+            rectangles
+          )
+        );
+      }
+
+      return [...paths];
+    };
+
+    /* END PPI OUTER GRAPH CORRIDORS V4.7 */
+
     const ppiFreePortPaths=(
       start,end,slot,role
     )=>{
@@ -9054,6 +9254,12 @@
         }
       }
 
+      for(const data of
+          ppiOuterCorridorPaths(start,end)){
+
+        paths.add(data);
+      }
+
       return [...paths];
     };
 
@@ -9073,6 +9279,42 @@
       }
 
       let best=null;
+
+      // Try alternative corridors with the
+      // existing attachment points first.
+
+      for(const data of ppiOuterCorridorPaths(
+        record.start,record.end
+      )){
+
+        const result=ppiGraphEvaluatePath(
+          data,rectangles
+        );
+
+        if(!ppiFreePortAccept(
+          current,result,
+          record.initialLength
+        )){
+          continue;
+        }
+
+        if(!best ||
+           result.crossings<
+             best.result.crossings ||
+           (
+             result.crossings===
+               best.result.crossings &&
+             result.score<
+               best.result.score
+           )){
+
+          best={
+            result,
+            start:record.start,
+            end:record.end
+          };
+        }
+      }
 
       for(const role of ['start','end']){
 
@@ -9162,7 +9404,7 @@
          ppiGraphRouteRecords.length<2){
 
         console.info(
-          '[Photo Sphere] Graph V4.6 skipped',
+          '[Photo Sphere] Graph V4.7 skipped',
           {
             panoramas:count,
             connections:
@@ -9172,6 +9414,11 @@
 
         return;
       }
+
+      const refinementStartedAt=performance.now();
+
+      let activeSearchMs=0;
+      let longestSearchMs=0;
 
       const before=ppiGlobalCrossingCount();
 
@@ -9213,7 +9460,7 @@
         const after=ppiGlobalCrossingCount();
 
         console.info(
-          '[Photo Sphere] Graph V4.6',
+          '[Photo Sphere] Graph V4.7',
           {
             connections:
               ppiGraphRouteRecords.length,
@@ -9221,7 +9468,23 @@
             crossingsAfter:after,
             acceptedMoves:totalChanges,
             attemptedMoves:attempts,
-            passes:pass
+            passes:pass,
+
+            graphElapsedMs:Math.round(
+              performance.now()-ppiGraphStartedAt
+            ),
+
+            refinementElapsedMs:Math.round(
+              performance.now()-refinementStartedAt
+            ),
+
+            activeSearchMs:Math.round(
+              activeSearchMs
+            ),
+
+            longestSearchMs:Math.round(
+              longestSearchMs
+            )
           }
         );
       };
@@ -9238,7 +9501,22 @@
 
           attempts++;
 
-          if(ppiFreePortOptimizeOne(record)){
+          const startedAt=performance.now();
+
+          const improved=ppiFreePortOptimizeOne(
+            record
+          );
+
+          const duration=
+            performance.now()-startedAt;
+
+          activeSearchMs+=duration;
+
+          longestSearchMs=Math.max(
+            longestSearchMs,duration
+          );
+
+          if(improved){
 
             changes++;
             totalChanges++;
