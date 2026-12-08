@@ -8240,32 +8240,237 @@
       ppiGraphMarkInteraction
     );
 
+    /* PPI GRAPH VIEWER PRIORITY V4.10.1 */
+
+    const ppiGraphWorkStats={
+      callbacks:0,
+      viewerDeferrals:0,
+      inputDeferrals:0,
+      activeMs:0,
+      longestMs:0,
+      over8Ms:0,
+      over16Ms:0,
+      over50Ms:0
+    };
+
+    const ppiGraphWorkNotBefore=
+      performance.now()+350;
+
+    let ppiGraphViewerOpenedAt=null;
+
+    let ppiGraphViewerPauseUntil=0;
+
+    let ppiGraphOpeningUntil=0;
+
+    const ppiGraphViewerVisible=()=>
+      Boolean(
+        previewDialog &&
+        !previewDialog.hidden
+      );
+
+    const ppiGraphWorkCurrent=()=>
+      board.parentNode===container &&
+      Boolean(active) &&
+      active.id===tourId &&
+      !byId('ppi-step-edit').hidden;
+
+    const ppiGraphReportWork=reason=>{
+
+      console.info(
+        '[Photo Sphere] Graph V4.10.1',
+        {
+          reason,
+          callbacks:
+            ppiGraphWorkStats.callbacks,
+
+          viewerDeferrals:
+            ppiGraphWorkStats.viewerDeferrals,
+
+          inputDeferrals:
+            ppiGraphWorkStats.inputDeferrals,
+
+          activeMs:Math.round(
+            ppiGraphWorkStats.activeMs
+          ),
+
+          longestMs:Math.round(
+            ppiGraphWorkStats.longestMs*100
+          )/100,
+
+          over8Ms:
+            ppiGraphWorkStats.over8Ms,
+
+          over16Ms:
+            ppiGraphWorkStats.over16Ms,
+
+          over50Ms:
+            ppiGraphWorkStats.over50Ms
+        }
+      );
+    };
+
+    const ppiGraphWorkDelay=now=>{
+
+      if(ppiGraphViewerVisible()){
+
+        if(ppiGraphViewerOpenedAt===null){
+
+          ppiGraphViewerOpenedAt=now;
+
+          ppiGraphReportWork(
+            'viewer-open-routing-paused'
+          );
+        }
+
+        ppiGraphWorkStats.viewerDeferrals++;
+
+        return 250;
+      }
+
+      if(ppiGraphViewerOpenedAt!==null){
+
+        console.info(
+          '[Photo Sphere] Graph viewer pause ended',
+          {
+            pauseMs:Math.round(
+              now-ppiGraphViewerOpenedAt
+            )
+          }
+        );
+
+        ppiGraphViewerOpenedAt=null;
+
+        ppiGraphViewerPauseUntil=now+350;
+      }
+
+      const blockedUntil=Math.max(
+        ppiGraphWorkNotBefore,
+        ppiGraphViewerPauseUntil,
+        ppiGraphOpeningUntil
+      );
+
+      if(now<blockedUntil){
+
+        return Math.max(
+          16,
+          Math.min(250,blockedUntil-now)
+        );
+      }
+
+      if(ppiGraphInteractionPending(now)){
+
+        ppiGraphWorkStats.inputDeferrals++;
+
+        ppiGraphHoverStats.deferredFrames++;
+
+        return 80;
+      }
+
+      return 0;
+    };
+
+
     const ppiGraphScheduleWork=callback=>{
 
       const run=()=>{
 
-        if(board.parentNode!==container ||
-           !active ||
-           active.id!==tourId ||
-           byId('ppi-step-edit').hidden){
-          return;
-        }
+        if(!ppiGraphWorkCurrent())return;
 
-        if(ppiGraphInteractionPending(
+        const delay=ppiGraphWorkDelay(
           performance.now()
-        )){
+        );
 
-          ppiGraphHoverStats.deferredFrames++;
+        if(delay>0){
 
-          requestAnimationFrame(run);
+          setTimeout(
+            ()=>{
+              if(!ppiGraphWorkCurrent())return;
+
+              requestAnimationFrame(run);
+            },
+            delay
+          );
+
           return;
         }
 
-        callback();
+        const startedAt=performance.now();
+
+        try{
+
+          callback();
+
+        }finally{
+
+          const duration=
+            performance.now()-startedAt;
+
+          ppiGraphWorkStats.callbacks++;
+
+          ppiGraphWorkStats.activeMs+=duration;
+
+          ppiGraphWorkStats.longestMs=Math.max(
+            ppiGraphWorkStats.longestMs,
+            duration
+          );
+
+          if(duration>8){
+            ppiGraphWorkStats.over8Ms++;
+          }
+
+          if(duration>16){
+            ppiGraphWorkStats.over16Ms++;
+          }
+
+          if(duration>50){
+            ppiGraphWorkStats.over50Ms++;
+
+            console.warn(
+              '[Photo Sphere] Slow graph task',
+              {
+                task:
+                  callback.name||'anonymous',
+
+                durationMs:Math.round(
+                  duration*100
+                )/100
+              }
+            );
+          }
+        }
       };
 
-      requestAnimationFrame(run);
+      // Yield before executing expensive routing.
+      // Avoid chaining all expensive callbacks
+      // directly into the rendering phase.
+
+      setTimeout(
+        ()=>{
+          if(!ppiGraphWorkCurrent())return;
+
+          requestAnimationFrame(run);
+        },
+        0
+      );
     };
+
+
+    const ppiGraphPrepareViewerOpening=()=>{
+
+      ppiGraphMarkInteraction();
+
+      // Bridge the period between pointer input
+      // and the actual opening of previewDialog.
+
+      ppiGraphOpeningUntil=
+        performance.now()+1000;
+
+      ppiGraphReportWork(
+        'panorama-opening-priority'
+      );
+    };
+
+    /* END PPI GRAPH VIEWER PRIORITY V4.10.1 */
 
     const ppiGraphRegisterEdge=(path,from,to)=>{
 
@@ -10470,8 +10675,26 @@
       picture.setAttribute('aria-label',picture.title);
       picture.append(imageThumb(img.id,420,240,'lazy'),node('span','🌐','ppi-thumb-fallback'));
       picture.append(ppiGraphPanoramaInformation(img));
-      picture.addEventListener('click',()=>
-        ppiHandleStartPanoramaClick(img));
+      picture.addEventListener(
+        'pointerdown',
+        ()=>{
+
+          if(!ppiStartPickMode){
+            ppiGraphPrepareViewerOpening();
+          }
+        },
+        {passive:true}
+      );
+
+      picture.addEventListener('click',()=>{
+
+        if(!ppiStartPickMode){
+
+          ppiGraphPrepareViewerOpening();
+        }
+
+        ppiHandleStartPanoramaClick(img);
+      });
       const name=node('div',img.name,'ppi-tour-graph-name');name.title=img.path||img.name;
       const remove=node('button',undefined,'ppi-tour-card-delete');remove.type='button';remove.append(node('span','×','ppi-delete-glyph'));remove.title=`Panorama aus Tour entfernen: ${img.name}`;
       remove.setAttribute('aria-label',remove.title);
@@ -10491,17 +10714,34 @@
     const tourId=active.id;
     let nextLink=0;
     const drawConnectionBatch=()=>{
-      if(board.parentNode!==container||!active||active.id!==tourId||byId('ppi-step-edit').hidden)return;
-      const deadline=performance.now()+8;
-      do {
-        drawConnection(links[nextLink],nextLink);
-        nextLink++;
-      } while(nextLink<links.length&&performance.now()<deadline);
+
+      if(!ppiGraphWorkCurrent())return;
+
+      if(nextLink>=links.length)return;
+
+      drawConnection(
+        links[nextLink],
+        nextLink
+      );
+
+      nextLink++;
+
       if(nextLink<links.length){
-        ppiGraphScheduleWork(drawConnectionBatch);
-      }else{
-        ppiGraphScheduleWork(ppiGlobalOptimize);
+
+        ppiGraphScheduleWork(
+          drawConnectionBatch
+        );
+
+        return;
       }
+
+      ppiGraphReportWork(
+        'initial-connections-ready'
+      );
+
+      ppiGraphScheduleWork(
+        ppiGlobalOptimize
+      );
     };
     // Let the editor and cards paint before starting the first batch of arrows.
     if(links.length)requestAnimationFrame(()=>ppiGraphScheduleWork(drawConnectionBatch));
