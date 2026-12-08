@@ -7962,6 +7962,8 @@
     const links=active.links.slice();
     const names=new Map(active.images.map(img=>[String(img.id),img.name]));
     let focusedCard=null;
+    const ppiGraphRouteRecords=[];
+
     const drawConnection=(link,index)=>{
       const a=positions.get(String(link.from)),b=positions.get(String(link.to));
       if(!a||!b)return;
@@ -8148,7 +8150,382 @@
       hit.addEventListener('mouseleave',scheduleEdgeLeave);
       hit.addEventListener('click',()=>activateEdge(del));
       edgeButtons.push({button:del,path:curve});board.insertBefore(del,firstCard);
+
+      ppiGraphRouteRecords.push({
+        link,
+        index,
+        curve,
+        hit,
+        button:del,
+        start:{...startPoint},
+        end:{...endPoint},
+        initialLength:total,
+        points:samples
+      });
     };
+    /* PPI GLOBAL GRAPH OPTIMIZATION V4.4 */
+
+    const ppiGlobalRouteSample=curve=>{
+
+      const length=curve.getTotalLength();
+
+      if(!Number.isFinite(length) ||
+         length<1)return [];
+
+      const count=Math.max(
+        25,Math.ceil(length/5)+1
+      );
+
+      return Array.from(
+        {length:count},(_,i)=>{
+
+          const point=curve.getPointAtLength(
+            length*i/(count-1)
+          );
+
+          return {
+            x:point.x,
+            y:point.y
+          };
+        }
+      );
+    };
+
+
+    const ppiGlobalRebuildIndex=excluded=>{
+
+      plottedCells.clear();
+
+      for(const record of ppiGraphRouteRecords){
+
+        if(record===excluded)continue;
+
+        indexPlottedSegments(record.points);
+      }
+    };
+
+
+    const ppiGlobalRouteAccept=(
+      current,candidate,initialLength
+    )=>{
+
+      if(!current || !candidate)return false;
+
+      if(!Number.isFinite(candidate.length) ||
+         !Number.isFinite(candidate.crossings) ||
+         !Number.isFinite(candidate.score)){
+        return false;
+      }
+
+      // Never trade fewer crossings for
+      // an excessively long detour.
+
+      const maxLength=
+        Math.min(
+          initialLength*1.35+30,
+          current.length*1.35+30
+        );
+
+      if(candidate.length>maxLength)return false;
+
+      // The global crossing count must decrease.
+
+      if(candidate.crossings>=current.crossings){
+        return false;
+      }
+
+      // Avoid replacing crossings with heavily
+      // overlapping or unnecessarily complex paths.
+
+      if(candidate.congestion>
+         current.congestion+Math.max(
+           80,current.congestion*.20
+         )){
+        return false;
+      }
+
+      return candidate.score<current.score;
+    };
+
+
+    const ppiGlobalRouteCandidates=record=>{
+
+      const start=record.start;
+      const end=record.end;
+
+      const dx=end.x-start.x;
+      const dy=end.y-start.y;
+
+      const length=Math.hypot(dx,dy)||1;
+
+      const nx=-dy/length;
+      const ny=dx/length;
+
+      const mx=(start.x+end.x)/2;
+      const my=(start.y+end.y)/2;
+
+      const paths=new Set();
+
+      // Alternative smooth curves with the
+      // same attachment points.
+
+      for(const bend of [
+        0,-12,12,-24,24,
+        -40,40,-65,65,-90,90
+      ]){
+
+        paths.add(
+          `M ${start.x} ${start.y} Q ${
+            mx+nx*bend
+          } ${my+ny*bend} ${end.x} ${end.y}`
+        );
+      }
+
+      // Search free corridors with the entire
+      // remaining connection network indexed.
+
+      for(const balanced of [false,true]){
+
+        if(balanced && count>16)continue;
+
+        const route=detour(
+          start,end,rectangles,balanced
+        );
+
+        if(route){
+
+          paths.add(
+            pathForPoints(route,rectangles)
+          );
+        }
+      }
+
+      return [...paths];
+    };
+
+
+    const ppiGlobalOptimizeOne=record=>{
+
+      ppiGlobalRebuildIndex(record);
+
+      const currentPath=
+        record.curve.getAttribute('d');
+
+      const current=ppiGraphEvaluatePath(
+        currentPath,rectangles
+      );
+
+      if(!current ||
+         current.crossings===0){
+
+        return false;
+      }
+
+      let best=null;
+
+      for(const pathData of
+          ppiGlobalRouteCandidates(record)){
+
+        if(pathData===currentPath)continue;
+
+        const candidate=ppiGraphEvaluatePath(
+          pathData,rectangles
+        );
+
+        if(!ppiGlobalRouteAccept(
+          current,candidate,
+          record.initialLength
+        )){
+          continue;
+        }
+
+        if(!best ||
+           candidate.crossings<best.crossings ||
+           (
+             candidate.crossings===best.crossings &&
+             candidate.score<best.score
+           )){
+
+          best=candidate;
+        }
+      }
+
+      if(!best)return false;
+
+      // Update visible geometry and all editing
+      // controls together. Preserve link identity.
+
+      record.curve.setAttribute(
+        'd',best.pathData
+      );
+
+      record.hit.setAttribute(
+        'd',best.pathData
+      );
+
+      const total=
+        record.curve.getTotalLength();
+
+      const center=
+        record.curve.getPointAtLength(total/2);
+
+      record.button.style.left=center.x+'px';
+      record.button.style.top=center.y+'px';
+
+      record.points=ppiGlobalRouteSample(
+        record.curve
+      );
+
+      return true;
+    };
+
+
+    const ppiGlobalCrossingCount=()=>{
+
+      let total=0;
+
+      for(const record of ppiGraphRouteRecords){
+
+        ppiGlobalRebuildIndex(record);
+
+        total+=crossingPenalty(record.points);
+      }
+
+      ppiGlobalRebuildIndex(null);
+
+      // Every pair is counted twice.
+
+      return Math.round(total/2);
+    };
+
+
+    const ppiGlobalOptimize=()=>{
+
+      if(ppiGraphRouteRecords.length<2 ||
+         ppiGraphRouteRecords.length>60 ||
+         count>24)return;
+
+      for(const record of ppiGraphRouteRecords){
+
+        record.points=ppiGlobalRouteSample(
+          record.curve
+        );
+      }
+
+      const before=ppiGlobalCrossingCount();
+
+      if(before===0)return;
+
+      let pass=0;
+      let cursor=0;
+      let changes=0;
+      let totalChanges=0;
+      let queue=[];
+
+      const isCurrent=()=>
+        board.parentNode===container &&
+        active &&
+        active.id===tourId &&
+        !byId('ppi-step-edit').hidden;
+
+      const preparePass=()=>{
+
+        queue=ppiGraphRouteRecords.map(record=>{
+
+          ppiGlobalRebuildIndex(record);
+
+          return {
+            record,
+            crossings:crossingPenalty(
+              record.points
+            )
+          };
+        }).filter(
+          item=>item.crossings>0
+        ).sort(
+          (a,b)=>
+            b.crossings-a.crossings ||
+            a.record.index-b.record.index
+        );
+
+        cursor=0;
+        changes=0;
+      };
+
+      const finish=()=>{
+
+        ppiGlobalRebuildIndex(null);
+
+        const after=ppiGlobalCrossingCount();
+
+        console.info(
+          '[Photo Sphere] Graph V4.4',
+          {
+            connections:
+              ppiGraphRouteRecords.length,
+            crossingsBefore:before,
+            crossingsAfter:after,
+            improvedRoutes:totalChanges,
+            passes:pass
+          }
+        );
+      };
+
+      const step=()=>{
+
+        if(!isCurrent())return;
+
+        const deadline=performance.now()+8;
+
+        while(cursor<queue.length){
+
+          const record=queue[cursor++].record;
+
+          if(ppiGlobalOptimizeOne(record)){
+
+            changes++;
+            totalChanges++;
+          }
+
+          if(performance.now()>=deadline){
+            break;
+          }
+        }
+
+        if(cursor<queue.length){
+
+          requestAnimationFrame(step);
+          return;
+        }
+
+        pass++;
+
+        if(pass>=3 || changes===0){
+
+          finish();
+          return;
+        }
+
+        preparePass();
+
+        if(!queue.length){
+
+          finish();
+          return;
+        }
+
+        requestAnimationFrame(step);
+      };
+
+      preparePass();
+
+      if(queue.length){
+        requestAnimationFrame(step);
+      }
+    };
+
+    /* END PPI GLOBAL GRAPH OPTIMIZATION V4.4 */
+
     board.prepend(svg);
     const focusConnections=id=>{
       focusedCard=id;
@@ -8206,7 +8583,11 @@
         drawConnection(links[nextLink],nextLink);
         nextLink++;
       } while(nextLink<links.length&&performance.now()<deadline);
-      if(nextLink<links.length)requestAnimationFrame(drawConnectionBatch);
+      if(nextLink<links.length){
+        requestAnimationFrame(drawConnectionBatch);
+      }else{
+        requestAnimationFrame(ppiGlobalOptimize);
+      }
     };
     // Let the editor and cards paint before starting the first batch of arrows.
     if(links.length)requestAnimationFrame(()=>requestAnimationFrame(drawConnectionBatch));
