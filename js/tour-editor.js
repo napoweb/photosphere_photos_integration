@@ -7368,18 +7368,132 @@
     // directions use matching slot order at both ends (no accidental X).
     const attachmentGroups=new Map();
     const attachmentSlots=new Map();
-    const sideFor=(p,other)=>{
-      const dx=other.x-p.x,dy=other.y-p.y;
-      return Math.abs(dx)*81>=Math.abs(dy)*109
-        ? (dx>=0?'right':'left') : (dy>=0?'bottom':'top');
+    /* PPI FLEXIBLE GRAPH PORTS V4.3 */
+
+    const ppiGraphPortLoad=new Map();
+
+    const ppiGraphPortDirections=[
+      {side:'right',x:1,y:0},
+      {side:'left',x:-1,y:0},
+      {side:'bottom',x:0,y:1},
+      {side:'top',x:0,y:-1}
+    ];
+
+    const ppiGraphPortPoint=(p,side)=>{
+
+      const direction=ppiGraphPortDirections.find(
+        item=>item.side===side
+      );
+
+      return {
+        x:p.x+direction.x*115,
+        y:p.y+direction.y*88
+      };
     };
+
+    const ppiGraphChooseSide=(p,other,id)=>{
+
+      const dx=other.x-p.x;
+      const dy=other.y-p.y;
+      const length=Math.hypot(dx,dy)||1;
+
+      const ux=dx/length;
+      const uy=dy/length;
+
+      let best=null;
+
+      for(const direction of ppiGraphPortDirections){
+
+        const point=ppiGraphPortPoint(
+          p,direction.side
+        );
+
+        const exit={
+          x:point.x+direction.x*20,
+          y:point.y+direction.y*20
+        };
+
+        // Avoid ports facing outside the graph.
+
+        if(exit.x<4 || exit.x>w-4 ||
+           exit.y<4 || exit.y>h-4){
+          continue;
+        }
+
+        const alignment=
+          direction.x*ux+direction.y*uy;
+
+        // Never prefer a backwards exit merely
+        // because another side is occupied.
+
+        if(alignment<-.20)continue;
+
+        const key=id+':'+direction.side;
+
+        const load=ppiGraphPortLoad.get(key)||0;
+
+        let score=
+          Math.hypot(
+            exit.x-other.x,
+            exit.y-other.y
+          )+
+          (1-alignment)*65+
+          load*24+
+          load*load*4;
+
+        // Prefer an open corridor near the card.
+
+        for(const [otherId,position] of positions){
+
+          if(otherId===id)continue;
+
+          if(Math.abs(exit.x-position.x)<113 &&
+             Math.abs(exit.y-position.y)<85){
+
+            score+=10000;
+          }
+        }
+
+        if(!best || score<best.score){
+
+          best={
+            side:direction.side,
+            score
+          };
+        }
+      }
+
+      if(best)return best.side;
+
+      // Preserve the established direction
+      // if no alternative side is available.
+
+      return Math.abs(dx)*81>=Math.abs(dy)*109
+        ? (dx>=0?'right':'left')
+        : (dy>=0?'bottom':'top');
+    };
+
+    const sideFor=(p,other,id)=>{
+
+      const side=ppiGraphChooseSide(p,other,id);
+      const key=id+':'+side;
+
+      ppiGraphPortLoad.set(
+        key,
+        (ppiGraphPortLoad.get(key)||0)+1
+      );
+
+      return side;
+    };
+
+    /* END PPI FLEXIBLE GRAPH PORTS V4.3 */
     active.links.forEach((link,index)=>{
       const from=positions.get(String(link.from)),to=positions.get(String(link.to));
       if(!from||!to||String(link.from)===String(link.to))return;
       for(const [role,p,other,id] of [
         ['from',from,to,String(link.from)],['to',to,from,String(link.to)]
       ]){
-        const side=sideFor(p,other),key=id+':'+side;
+        const side=sideFor(p,other,id),key=id+':'+side;
         const unorderedPair=[String(link.from),String(link.to)].sort().join('~');
         const forward=String(link.from)<String(link.to)?0:1;
         if(!attachmentGroups.has(key))attachmentGroups.set(key,[]);
@@ -7387,7 +7501,7 @@
       }
     });
     for(const group of attachmentGroups.values()){
-      if(group.length<2)continue;
+      if(!group.length)continue;
       const vertical=group[0].side==='left'||group[0].side==='right';
       const halfSpan=vertical?61:89;
       group.sort((a,b)=>{
@@ -7398,7 +7512,7 @@
       });
       // A comfortable minimum separation, but fit all endpoints inside the
       // available straight portion of the card edge for dense tours.
-      const gap=Math.min(23,(halfSpan*2)/(group.length-1));
+      const gap=group.length===1 ? 0 : Math.min(23,(halfSpan*2)/(group.length-1));
       group.forEach((item,i)=>{
         const delta=(i-(group.length-1)/2)*gap;
         const {p,side}=item;
@@ -7658,13 +7772,13 @@
           const candidatePoints=Array.from({length:9},(_,i)=>({x:nodes[u].x+(nodes[v].x-nodes[u].x)*i/8,y:nodes[u].y+(nodes[v].y-nodes[u].y)*i/8}));
           const penalty=
             crossingPenalty(candidatePoints)*
-              (balanced?170:95)+
+              (balanced?95:70)+
             closePenalty(candidatePoints)*
-              (balanced?1.8:1);
+              (balanced?.85:.65);
 
           const candidate=
             dist[u]+length+penalty+
-            ((v===1)?0:12);
+            ((v===1)?0:28);
           if(candidate<dist[v]){dist[v]=candidate;prev[v]=u;}
         }
       }
@@ -7710,6 +7824,74 @@
       return path+` L ${end.x} ${end.y}`;
     };
     /* PPI GRAPH ROUTE EVALUATION V4.2 */
+
+    /* PPI NATURAL GRAPH ROUTES V4.3 */
+
+    const ppiGraphShapePenalty=points=>{
+
+      if(points.length<3)return 0;
+
+      const first=points[0];
+      const last=points[points.length-1];
+
+      const direct=Math.hypot(
+        last.x-first.x,last.y-first.y
+      )||1;
+
+      const actual=ppiGraphRouteLength(points);
+
+      let turns=0;
+      let backtracking=0;
+
+      const ux=(last.x-first.x)/direct;
+      const uy=(last.y-first.y)/direct;
+
+      for(let i=1;i<points.length;i++){
+
+        const dx=points[i].x-points[i-1].x;
+        const dy=points[i].y-points[i-1].y;
+
+        const projection=dx*ux+dy*uy;
+
+        if(projection<0){
+          backtracking-=projection;
+        }
+      }
+
+      for(let i=1;i<points.length-1;i++){
+
+        const a=points[i-1];
+        const b=points[i];
+        const c=points[i+1];
+
+        const ax=b.x-a.x;
+        const ay=b.y-a.y;
+
+        const bx=c.x-b.x;
+        const by=c.y-b.y;
+
+        const al=Math.hypot(ax,ay);
+        const bl=Math.hypot(bx,by);
+
+        if(al<.001 || bl<.001)continue;
+
+        const dot=Math.max(
+          -1,Math.min(
+            1,(ax*bx+ay*by)/(al*bl)
+          )
+        );
+
+        turns+=Math.acos(dot);
+      }
+
+      return (
+        Math.max(0,actual-direct)*.75+
+        backtracking*1.7+
+        turns*16
+      );
+    };
+
+    /* END PPI NATURAL GRAPH ROUTES V4.3 */
 
     const ppiGraphEvaluatePath=(pathData,obstacles)=>{
 
@@ -7765,8 +7947,9 @@
           crossings,
           congestion,
           score:length+
-            crossings*170+
-            congestion*1.8
+            crossings*95+
+            congestion*.85+
+            ppiGraphShapePenalty(points)
         };
 
       }finally{
@@ -7855,8 +8038,8 @@
 
       if(d>330){
         bends.push(
-          baseBend*2.5,
-          -baseBend*2.5
+          baseBend*1.9,
+          -baseBend*1.9
         );
       }
 
@@ -7876,7 +8059,7 @@
       const needsAlternative=
         !best ||
         best.crossings>0 ||
-        best.congestion>35;
+        best.congestion>65;
 
       if(needsAlternative){
 
@@ -7887,14 +8070,14 @@
         if(route){
           consider(
             pathForPoints(route,safeObstacles),
-            12
+            24
           );
         }
 
         if(count<=24 && (
           !best ||
           best.crossings>0 ||
-          best.congestion>35
+          best.congestion>65
         )){
 
           const alternative=detour(
