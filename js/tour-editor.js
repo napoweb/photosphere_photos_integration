@@ -8172,7 +8172,7 @@
           endpointCrossings,
 
           score:length+
-            crossings*95+
+            crossings*ppiAdaptiveCrossingWeight(length)+
             endpointCrossings*65+
             congestion*.85+
             shapePenalty
@@ -8813,6 +8813,136 @@
     };
 
 
+    /* PPI ADAPTIVE GRAPH CURVES V4.11 */
+
+    const ppiAdaptiveGraphCurves=(
+      start,end,budget=7
+    )=>{
+
+      const dx=end.x-start.x;
+      const dy=end.y-start.y;
+
+      const length=Math.hypot(dx,dy);
+
+      if(!Number.isFinite(length) ||
+         length<1)return [];
+
+      const nx=-dy/length;
+      const ny=dx/length;
+
+      const point=(position,offset)=>({
+
+        x:start.x+
+          dx*position+
+          nx*offset,
+
+        y:start.y+
+          dy*position+
+          ny*offset
+      });
+
+      const format=p=>
+        `${p.x.toFixed(3)} ${p.y.toFixed(3)}`;
+
+      const prefix=`M ${format(start)}`;
+
+      const suffix=format(end);
+
+      const quadratic=offset=>{
+
+        const control=point(.5,offset);
+
+        return `${prefix} Q ${
+          format(control)
+        } ${suffix}`;
+      };
+
+      const cubic=(first,second)=>{
+
+        const c1=point(.28,first);
+        const c2=point(.72,second);
+
+        return `${prefix} C ${
+          format(c1)
+        } ${format(c2)} ${suffix}`;
+      };
+
+      // Scale the offset according to the
+      // actual connection length.
+
+      const small=Math.min(
+        36,
+        Math.max(12,length*.10)
+      );
+
+      const medium=Math.min(
+        76,
+        Math.max(24,length*.19)
+      );
+
+      const large=Math.min(
+        120,
+        Math.max(40,length*.27)
+      );
+
+      const paths=[
+
+        // Straight route.
+        `${prefix} L ${suffix}`,
+
+        // Gentle symmetric curves.
+        quadratic(small),
+        quadratic(-small),
+
+        // Bend predominantly near the end.
+        cubic(medium*.18,medium),
+        cubic(-medium*.18,-medium),
+
+        // Bend predominantly near the start.
+        cubic(medium,medium*.18),
+        cubic(-medium,-medium*.18)
+      ];
+
+      if(budget>=11){
+
+        paths.push(
+
+          // Wider symmetric alternatives.
+          quadratic(large),
+          quadratic(-large),
+
+          // Smooth wider bypasses.
+          cubic(large,large),
+          cubic(-large,-large)
+        );
+      }
+
+      return [...new Set(paths)].slice(
+        0,budget
+      );
+    };
+
+
+    const ppiAdaptiveCrossingWeight=(
+      length
+    )=>{
+
+      // Crossings should cost more than
+      // a modest additional route length.
+
+      if(!Number.isFinite(length)){
+        return 190;
+      }
+
+      return 190+
+        Math.min(
+          70,
+          Math.max(0,length)*.08
+        );
+    };
+
+    /* END PPI ADAPTIVE GRAPH CURVES V4.11 */
+
     const ppiGlobalRouteCandidates=record=>{
 
       const start=record.start;
@@ -8834,16 +8964,10 @@
       // Alternative smooth curves with the
       // same attachment points.
 
-      for(const bend of [
-        0,-12,12,-24,24,
-        -40,40,-65,65,-90,90
-      ]){
-
-        paths.add(
-          `M ${start.x} ${start.y} Q ${
-            mx+nx*bend
-          } ${my+ny*bend} ${end.x} ${end.y}`
-        );
+      for(const data of ppiAdaptiveGraphCurves(
+        start,end,11
+      )){
+        paths.add(data);
       }
 
       // Search free corridors with the entire
@@ -9144,7 +9268,7 @@
         score:
           ea.score+
           eb.score+
-          mutual*130+
+          mutual*240+
           mutualEndpoints*65+
           shared*.85
       };
@@ -9168,15 +9292,10 @@
 
       const paths=new Set();
 
-      for(const bend of [
-        0,-12,12,-28,28,-50,50
-      ]){
-
-        paths.add(
-          `M ${start.x} ${start.y} Q ${
-            mx+nx*bend
-          } ${my+ny*bend} ${end.x} ${end.y}`
-        );
+      for(const data of ppiAdaptiveGraphCurves(
+        start,end,7
+      )){
+        paths.add(data);
       }
 
       const route=detour(
@@ -9802,15 +9921,10 @@
 
       // Prefer simple, smooth connections.
 
-      for(const bend of [
-        0,-14,14,-32,32,-55,55
-      ]){
-
-        paths.add(
-          `M ${start.x} ${start.y} Q ${
-            mx+nx*bend
-          } ${my+ny*bend} ${end.x} ${end.y}`
-        );
+      for(const data of ppiAdaptiveGraphCurves(
+        start,end,7
+      )){
+        paths.add(data);
       }
 
       // Respect the chosen attachment side
