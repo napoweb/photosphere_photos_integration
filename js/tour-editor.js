@@ -8192,13 +8192,13 @@
     };
 
 
-    const ppiGlobalRebuildIndex=excluded=>{
+    const ppiGlobalRebuildIndex=(excluded,second=null)=>{
 
       plottedCells.clear();
 
       for(const record of ppiGraphRouteRecords){
 
-        if(record===excluded)continue;
+        if(record===excluded || record===second)continue;
 
         indexPlottedSegments(record.points);
       }
@@ -8399,6 +8399,511 @@
     };
 
 
+    /* PPI GRAPH PORT SWAP V4.5 */
+
+    const ppiPortPairAccept=(before,after)=>{
+
+      if(!before || !after)return false;
+
+      if(![
+        before.crossings,
+        after.crossings,
+        before.length,
+        after.length,
+        before.congestion,
+        after.congestion,
+        before.score,
+        after.score
+      ].every(Number.isFinite)){
+        return false;
+      }
+
+      if(after.crossings>=before.crossings){
+        return false;
+      }
+
+      if(after.length>before.length*1.25+30){
+        return false;
+      }
+
+      if(after.congestion>
+         before.congestion+
+         Math.max(100,before.congestion*.20)){
+        return false;
+      }
+
+      return after.score<before.score;
+    };
+
+
+    const ppiPortReadPath=pathData=>{
+
+      const temporary=el('path',{
+        d:pathData,
+        fill:'none',
+        stroke:'none',
+        visibility:'hidden',
+        'pointer-events':'none'
+      });
+
+      svg.append(temporary);
+
+      try{
+
+        return ppiGlobalRouteSample(temporary);
+
+      }finally{
+
+        temporary.remove();
+      }
+    };
+
+
+    const ppiPortPairEvaluate=(a,b)=>{
+
+      const pa=ppiPortReadPath(a);
+      const pb=ppiPortReadPath(b);
+
+      if(pa.length<2 || pb.length<2){
+        return null;
+      }
+
+      const ea=ppiGraphEvaluatePath(
+        a,rectangles
+      );
+
+      const eb=ppiGraphEvaluatePath(
+        b,rectangles
+      );
+
+      if(!ea || !eb)return null;
+
+      let mutual=0;
+
+      for(const [p,q] of getSegments(pa)){
+
+        for(const [r,s] of getSegments(pb)){
+
+          if(segmentsIntersect(p,q,r,s)){
+            mutual++;
+          }
+        }
+      }
+
+      let shared=0;
+
+      const segments=getSegments(pb);
+
+      for(const [p,q] of getSegments(pa)){
+
+        const midpoint={
+          x:(p.x+q.x)/2,
+          y:(p.y+q.y)/2
+        };
+
+        let nearest=12*12;
+
+        for(const [r,s] of segments){
+
+          nearest=Math.min(
+            nearest,
+            pointSegDistanceSquared(
+              midpoint,r,s
+            )
+          );
+        }
+
+        if(nearest<12*12){
+
+          const deficit=
+            12-Math.sqrt(nearest);
+
+          shared+=deficit*deficit*
+            Math.hypot(
+              q.x-p.x,q.y-p.y
+            )*.045;
+        }
+      }
+
+      return {
+        a:ea,
+        b:eb,
+
+        crossings:
+          ea.crossings+
+          eb.crossings+
+          mutual,
+
+        length:
+          ea.length+eb.length,
+
+        congestion:
+          ea.congestion+
+          eb.congestion+
+          shared,
+
+        score:
+          ea.score+
+          eb.score+
+          mutual*130+
+          shared*.85
+      };
+    };
+
+
+    const ppiPortCandidatePaths=(record,start,end)=>{
+
+      const dx=end.x-start.x;
+      const dy=end.y-start.y;
+
+      const length=Math.hypot(dx,dy);
+
+      if(length<1)return [];
+
+      const nx=-dy/length;
+      const ny=dx/length;
+
+      const mx=(start.x+end.x)/2;
+      const my=(start.y+end.y)/2;
+
+      const paths=new Set();
+
+      for(const bend of [
+        0,-12,12,-28,28,-50,50
+      ]){
+
+        paths.add(
+          `M ${start.x} ${start.y} Q ${
+            mx+nx*bend
+          } ${my+ny*bend} ${end.x} ${end.y}`
+        );
+      }
+
+      const route=detour(
+        start,end,rectangles,false
+      );
+
+      if(route){
+
+        paths.add(
+          pathForPoints(
+            route,rectangles
+          )
+        );
+      }
+
+      const valid=[];
+
+      for(const data of paths){
+
+        const result=ppiGraphEvaluatePath(
+          data,rectangles
+        );
+
+        if(!result)continue;
+
+        if(result.length>
+           record.initialLength*1.35+30){
+          continue;
+        }
+
+        valid.push(result);
+      }
+
+      valid.sort((a,b)=>
+        a.crossings-b.crossings ||
+        a.score-b.score
+      );
+
+      return valid.slice(0,3);
+    };
+
+
+    const ppiPortApply=(record,pathData,start,end)=>{
+
+      record.curve.setAttribute(
+        'd',pathData
+      );
+
+      record.hit.setAttribute(
+        'd',pathData
+      );
+
+      const total=
+        record.curve.getTotalLength();
+
+      const center=
+        record.curve.getPointAtLength(
+          total/2
+        );
+
+      record.button.style.left=center.x+'px';
+      record.button.style.top=center.y+'px';
+
+      record.start={...start};
+      record.end={...end};
+
+      record.points=ppiGlobalRouteSample(
+        record.curve
+      );
+    };
+
+
+    const ppiPortSwap=(a,roleA,b,roleB)=>{
+
+      if(a===b)return false;
+
+      const idA=String(
+        roleA==='start'
+          ? a.link.from
+          : a.link.to
+      );
+
+      const idB=String(
+        roleB==='start'
+          ? b.link.from
+          : b.link.to
+      );
+
+      if(idA!==idB)return false;
+
+      const pointA=a[roleA];
+      const pointB=b[roleB];
+
+      if(Math.hypot(
+        pointA.x-pointB.x,
+        pointA.y-pointB.y
+      )<1)return false;
+
+      ppiGlobalRebuildIndex(a,b);
+
+      const before=ppiPortPairEvaluate(
+        a.curve.getAttribute('d'),
+        b.curve.getAttribute('d')
+      );
+
+      if(!before ||
+         before.crossings===0){
+        return false;
+      }
+
+      const startA=
+        roleA==='start'?pointB:a.start;
+
+      const endA=
+        roleA==='end'?pointB:a.end;
+
+      const startB=
+        roleB==='start'?pointA:b.start;
+
+      const endB=
+        roleB==='end'?pointA:b.end;
+
+      const pathsA=ppiPortCandidatePaths(
+        a,startA,endA
+      );
+
+      const pathsB=ppiPortCandidatePaths(
+        b,startB,endB
+      );
+
+      let best=null;
+
+      for(const ca of pathsA){
+
+        for(const cb of pathsB){
+
+          const result=ppiPortPairEvaluate(
+            ca.pathData,
+            cb.pathData
+          );
+
+          if(!ppiPortPairAccept(
+            before,result
+          ))continue;
+
+          if(!best ||
+             result.crossings<best.crossings ||
+             (
+               result.crossings===best.crossings &&
+               result.score<best.score
+             )){
+
+            best=result;
+          }
+        }
+      }
+
+      if(!best)return false;
+
+      ppiPortApply(
+        a,best.a.pathData,
+        startA,endA
+      );
+
+      ppiPortApply(
+        b,best.b.pathData,
+        startB,endB
+      );
+
+      return true;
+    };
+
+
+    const ppiPortOptimize=()=>{
+
+      if(count>16 ||
+         ppiGraphRouteRecords.length>40 ||
+         ppiGraphRouteRecords.length<2){
+        return;
+      }
+
+      const isCurrent=()=>
+        board.parentNode===container &&
+        active &&
+        active.id===tourId &&
+        !byId('ppi-step-edit').hidden;
+
+      if(!isCurrent())return;
+
+      const before=ppiGlobalCrossingCount();
+
+      const groups=new Map();
+
+      for(const record of ppiGraphRouteRecords){
+
+        for(const [role,id] of [
+          ['start',String(record.link.from)],
+          ['end',String(record.link.to)]
+        ]){
+
+          if(!groups.has(id)){
+            groups.set(id,[]);
+          }
+
+          groups.get(id).push({
+            record,role
+          });
+        }
+      }
+
+      const pairs=[];
+
+      for(const group of groups.values()){
+
+        for(let i=0;i<group.length;i++){
+
+          for(let j=i+1;j<group.length;j++){
+
+            if(group[i].record===
+               group[j].record){
+              continue;
+            }
+
+            pairs.push([
+              group[i],
+              group[j]
+            ]);
+          }
+        }
+      }
+
+      let pass=0;
+      let cursor=0;
+      let changes=0;
+      let totalChanges=0;
+      let attempts=0;
+
+      const maxAttempts=240;
+
+      const finish=()=>{
+
+        ppiGlobalRebuildIndex(null);
+
+        console.info(
+          '[Photo Sphere] Graph V4.5',
+          {
+            connections:
+              ppiGraphRouteRecords.length,
+
+            crossingsBefore:before,
+
+            crossingsAfter:
+              ppiGlobalCrossingCount(),
+
+            acceptedSwaps:totalChanges,
+
+            attemptedSwaps:attempts,
+
+            passes:pass
+          }
+        );
+      };
+
+      const step=()=>{
+
+        if(!isCurrent())return;
+
+        const deadline=performance.now()+8;
+
+        while(cursor<pairs.length &&
+              attempts<maxAttempts){
+
+          const [a,b]=pairs[cursor++];
+
+          attempts++;
+
+          if(ppiPortSwap(
+            a.record,a.role,
+            b.record,b.role
+          )){
+
+            changes++;
+            totalChanges++;
+          }
+
+          if(performance.now()>=deadline){
+            break;
+          }
+        }
+
+        if(attempts>=maxAttempts){
+
+          finish();
+          return;
+        }
+
+        if(cursor<pairs.length){
+
+          requestAnimationFrame(step);
+          return;
+        }
+
+        pass++;
+
+        if(pass>=2 || changes===0){
+
+          finish();
+          return;
+        }
+
+        changes=0;
+        cursor=0;
+
+        requestAnimationFrame(step);
+      };
+
+      if(before===0 || !pairs.length){
+
+        finish();
+        return;
+      }
+
+      requestAnimationFrame(step);
+    };
+
+    /* END PPI GRAPH PORT SWAP V4.5 */
+
     const ppiGlobalOptimize=()=>{
 
       if(ppiGraphRouteRecords.length<2 ||
@@ -8414,7 +8919,10 @@
 
       const before=ppiGlobalCrossingCount();
 
-      if(before===0)return;
+      if(before===0){
+        requestAnimationFrame(ppiPortOptimize);
+        return;
+      }
 
       let pass=0;
       let cursor=0;
@@ -8469,6 +8977,7 @@
             passes:pass
           }
         );
+        requestAnimationFrame(ppiPortOptimize);
       };
 
       const step=()=>{
