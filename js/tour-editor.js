@@ -7480,21 +7480,130 @@
       const x=p.x-(a.x+t*dx),y=p.y-(a.y+t*dy);
       return x*x+y*y;
     };
-    const closePenalty=points=>{
-      if(!plottedCells.size || points.length<3)return 0;
-      let cost=0;
-      const segs=getSegments(points);
-      for(let i=0;i<segs.length;i++){
-        if(i===0 || i===segs.length-1)continue;
-        const mid={x:(segs[i][0].x+segs[i][1].x)/2,y:(segs[i][0].y+segs[i][1].y)/2};
-        let nearest=16*16;
-        visitNearbySegments(mid.x-16,mid.y-16,mid.x+16,mid.y+16,({a,b})=>{
-          nearest=Math.min(nearest,pointSegDistanceSquared(mid,a,b));
-        });
-        if(nearest<16*16)cost+=(16-Math.sqrt(nearest))**2*.045;
+    /* PPI BALANCED GRAPH ROUTING V4.2 */
+
+    const ppiGraphRouteLength=points=>{
+      let length=0;
+
+      for(let i=1;i<points.length;i++){
+        length+=Math.hypot(
+          points[i].x-points[i-1].x,
+          points[i].y-points[i-1].y
+        );
       }
+
+      return length;
+    };
+
+    const ppiGraphResample=(points,spacing=8)=>{
+
+      if(points.length<2)return points.slice();
+
+      const lengths=[0];
+
+      for(let i=1;i<points.length;i++){
+        lengths.push(
+          lengths[i-1]+Math.hypot(
+            points[i].x-points[i-1].x,
+            points[i].y-points[i-1].y
+          )
+        );
+      }
+
+      const total=lengths[lengths.length-1];
+
+      if(total<.001)return points.slice();
+
+      const count=Math.max(
+        2,Math.ceil(total/spacing)+1
+      );
+
+      const result=[];
+      let segment=1;
+
+      for(let i=0;i<count;i++){
+
+        const distance=total*i/(count-1);
+
+        while(segment<lengths.length-1 &&
+              lengths[segment]<distance){
+          segment++;
+        }
+
+        const a=points[segment-1];
+        const b=points[segment];
+
+        const length=
+          lengths[segment]-lengths[segment-1];
+
+        const t=length>0
+          ? (distance-lengths[segment-1])/length
+          : 0;
+
+        result.push({
+          x:a.x+(b.x-a.x)*t,
+          y:a.y+(b.y-a.y)*t
+        });
+      }
+
+      return result;
+    };
+
+    /* END PPI BALANCED GRAPH ROUTING V4.2 */
+
+    const closePenalty=points=>{
+
+      if(!plottedCells.size ||
+         points.length<2)return 0;
+
+      const samples=ppiGraphResample(points,8);
+      const segs=getSegments(samples);
+      const total=ppiGraphRouteLength(samples);
+
+      let cost=0;
+      let travelled=0;
+
+      for(const [a,b] of segs){
+
+        const length=Math.hypot(
+          b.x-a.x,b.y-a.y
+        );
+
+        const distance=travelled+length/2;
+        travelled+=length;
+
+        if(distance<18 ||
+           total-distance<18)continue;
+
+        const mid={
+          x:(a.x+b.x)/2,
+          y:(a.y+b.y)/2
+        };
+
+        let nearest=16*16;
+
+        visitNearbySegments(
+          mid.x-16,mid.y-16,
+          mid.x+16,mid.y+16,
+          ({a,b})=>{
+            nearest=Math.min(
+              nearest,
+              pointSegDistanceSquared(mid,a,b)
+            );
+          }
+        );
+
+        if(nearest<16*16){
+
+          const deficit=16-Math.sqrt(nearest);
+
+          cost+=deficit*deficit*length*.045;
+        }
+      }
+
       return cost;
     };
+
     const crossingPenalty=points=>{
       let intersections=0;
       for(const [a,b] of getSegments(points)){
@@ -7507,13 +7616,33 @@
     const unobstructed=(points,obstacles)=>getSegments(points).every(([a,b])=>!segHits(a,b,obstacles));
     // When the short curved path is blocked, route around buffered card corners.
     // A visibility graph avoids routing through other panorama cards.
-    const detour=(start,end,obstacles)=>{
+    const detour=(start,end,obstacles,balanced=false)=>{
       const nodes=[start,end];
       for(const r of obstacles){
         for(const pad of [10,28])for(const x of [r.x1-pad,r.x2+pad])for(const y of [r.y1-pad,r.y2+pad]){
           if(x>=4&&x<=w-4&&y>=4&&y<=h-4)nodes.push({x,y});
         }
       }
+      if(balanced){
+
+        for(let row=1;row<=5;row++){
+
+          for(let column=1;column<=5;column++){
+
+            const point={
+              x:w*column/6,
+              y:h*row/6
+            };
+
+            if(!obstacles.some(
+              r=>inside(point,r)
+            )){
+              nodes.push(point);
+            }
+          }
+        }
+      }
+
       const size=nodes.length,dist=Array(size).fill(Infinity),done=Array(size).fill(false),prev=Array(size).fill(-1);
       dist[0]=0;
       for(let step=0;step<size;step++){
@@ -7522,15 +7651,24 @@
         if(u<0||!Number.isFinite(dist[u])||u===1)break;
         done[u]=true;
         for(let v=0;v<size;v++){
-          if(u===v||done[v]||segHits(nodes[u],nodes[v],obstacles))continue;
+          if(u===v||done[v]||
+             obstacles.some(r=>inside(nodes[v],r))||
+             segHits(nodes[u],nodes[v],obstacles))continue;
           const length=Math.hypot(nodes[u].x-nodes[v].x,nodes[u].y-nodes[v].y);
           const candidatePoints=Array.from({length:9},(_,i)=>({x:nodes[u].x+(nodes[v].x-nodes[u].x)*i/8,y:nodes[u].y+(nodes[v].y-nodes[u].y)*i/8}));
-          const penalty=crossingPenalty(candidatePoints)*95+closePenalty(candidatePoints)*1.6;
-          const candidate=dist[u]+length+penalty+((v===1)?0:8);
+          const penalty=
+            crossingPenalty(candidatePoints)*
+              (balanced?170:95)+
+            closePenalty(candidatePoints)*
+              (balanced?1.8:1);
+
+          const candidate=
+            dist[u]+length+penalty+
+            ((v===1)?0:12);
           if(candidate<dist[v]){dist[v]=candidate;prev[v]=u;}
         }
       }
-      if(!Number.isFinite(dist[1]))return [start,end];
+      if(!Number.isFinite(dist[1]))return null;
       const route=[];
       for(let i=1;i>=0;i=prev[i]){route.push(nodes[i]);if(i===0)break;}
       return route.reverse();
@@ -7571,6 +7709,73 @@
       const end=points[points.length-1];
       return path+` L ${end.x} ${end.y}`;
     };
+    /* PPI GRAPH ROUTE EVALUATION V4.2 */
+
+    const ppiGraphEvaluatePath=(pathData,obstacles)=>{
+
+      const temporary=el('path',{
+        d:pathData,
+        fill:'none',
+        stroke:'none',
+        visibility:'hidden',
+        'pointer-events':'none'
+      });
+
+      svg.append(temporary);
+
+      try{
+
+        const length=temporary.getTotalLength();
+
+        if(!Number.isFinite(length) ||
+           length<1)return null;
+
+        const count=Math.max(
+          25,Math.ceil(length/5)+1
+        );
+
+        const points=Array.from(
+          {length:count},(_,i)=>{
+
+            const p=temporary.getPointAtLength(
+              length*i/(count-1)
+            );
+
+            return {x:p.x,y:p.y};
+          }
+        );
+
+        if(points.some(p=>
+          !Number.isFinite(p.x) ||
+          !Number.isFinite(p.y) ||
+          p.x<0 || p.y<0 ||
+          p.x>w || p.y>h
+        ))return null;
+
+        if(!unobstructed(
+          points,obstacles
+        ))return null;
+
+        const crossings=crossingPenalty(points);
+        const congestion=closePenalty(points);
+
+        return {
+          pathData,
+          length,
+          crossings,
+          congestion,
+          score:length+
+            crossings*170+
+            congestion*1.8
+        };
+
+      }finally{
+        temporary.remove();
+      }
+    };
+
+    /* END PPI GRAPH ROUTE EVALUATION V4.2 */
+
     const links=active.links.slice();
     const names=new Map(active.images.map(img=>[String(img.id),img.name]));
     let focusedCard=null;
@@ -7589,26 +7794,141 @@
       const ax=aEdge.x,ay=aEdge.y,bx=bEdge.x,by=bEdge.y;
       const startPoint={x:ax,y:ay},endPoint={x:bx,y:by};
       const obstacles=rectangles.filter(r=>r.id!==String(link.from)&&r.id!==String(link.to));
-      // Prefer near-straight strokes between neighbours. Reverse links naturally
-      // curve to opposite sides because their direction normal is reversed.
+      const originalRoute=()=>{
+        // Prefer near-straight strokes between neighbours. Reverse links naturally
+        // curve to opposite sides because their direction normal is reversed.
+        let best=null;
+        const baseBend=Math.min(36,Math.max(7,d*.065))+lane*9;
+        for(const bend of [baseBend,baseBend*.45,0,-baseBend*.45,-baseBend,baseBend*1.6,-baseBend*1.6]){
+          const control={x:(ax+bx)/2+nx*bend,y:(ay+by)/2+ny*bend};
+          const pts=curvePoints(startPoint,control,endPoint);
+          if(!unobstructed(pts,obstacles))continue;
+          const score=crossingPenalty(pts)*150+closePenalty(pts)*2.4+Math.abs(bend-baseBend)*.45;
+          if(!best||score<best.score)best={score,control,pts};
+        }
+        let dPath;
+        if(best){
+          dPath=`M ${ax} ${ay} Q ${best.control.x} ${best.control.y} ${bx} ${by}`;
+
+        }else{
+          const route=detour(startPoint,endPoint,obstacles);
+          dPath=pathForPoints(route||[startPoint,endPoint],obstacles);
+
+        }
+        return dPath;
+      };
+
+      /* PPI GRAPH ROUTE SELECTION V4.2 */
+
+      const safeObstacles=rectangles;
+
       let best=null;
-      const baseBend=Math.min(36,Math.max(7,d*.065))+lane*9;
-      for(const bend of [baseBend,baseBend*.45,0,-baseBend*.45,-baseBend,baseBend*1.6,-baseBend*1.6]){
-        const control={x:(ax+bx)/2+nx*bend,y:(ay+by)/2+ny*bend};
-        const pts=curvePoints(startPoint,control,endPoint);
-        if(!unobstructed(pts,obstacles))continue;
-        const score=crossingPenalty(pts)*150+closePenalty(pts)*2.4+Math.abs(bend-baseBend)*.45;
-        if(!best||score<best.score)best={score,control,pts};
-      }
-      let dPath;
-      if(best){
-        dPath=`M ${ax} ${ay} Q ${best.control.x} ${best.control.y} ${bx} ${by}`;
 
-      }else{
-        const route=detour(startPoint,endPoint,obstacles);
-        dPath=pathForPoints(route,obstacles);
+      const consider=(pathData,preference=0)=>{
 
+        const result=ppiGraphEvaluatePath(
+          pathData,safeObstacles
+        );
+
+        if(!result)return;
+
+        result.score+=preference;
+
+        if(!best ||
+           result.score<best.score-1e-6){
+          best=result;
+        }
+      };
+
+      const baseBend=
+        Math.min(36,Math.max(7,d*.065))+lane*9;
+
+      const bends=[
+        baseBend,
+        baseBend*.45,
+        0,
+        -baseBend*.45,
+        -baseBend,
+        baseBend*1.6,
+        -baseBend*1.6
+      ];
+
+      if(d>330){
+        bends.push(
+          baseBend*2.5,
+          -baseBend*2.5
+        );
       }
+
+      for(const bend of bends){
+
+        const control={
+          x:(ax+bx)/2+nx*bend,
+          y:(ay+by)/2+ny*bend
+        };
+
+        consider(
+          `M ${ax} ${ay} Q ${control.x} ${control.y} ${bx} ${by}`,
+          Math.abs(bend-baseBend)*.45
+        );
+      }
+
+      const needsAlternative=
+        !best ||
+        best.crossings>0 ||
+        best.congestion>35;
+
+      if(needsAlternative){
+
+        const route=detour(
+          startPoint,endPoint,safeObstacles,false
+        );
+
+        if(route){
+          consider(
+            pathForPoints(route,safeObstacles),
+            12
+          );
+        }
+
+        if(count<=24 && (
+          !best ||
+          best.crossings>0 ||
+          best.congestion>35
+        )){
+
+          const alternative=detour(
+            startPoint,endPoint,
+            safeObstacles,true
+          );
+
+          if(alternative){
+            consider(
+              pathForPoints(
+                alternative,safeObstacles
+              ),
+              18
+            );
+          }
+        }
+      }
+
+      // Never silently remove a stored connection.
+      // Keep the established route as a fallback.
+
+      if(!best){
+        console.warn(
+          'Photo Sphere: Graph routing fallback',
+          link.from,link.to
+        );
+      }
+
+      const dPath=best
+        ? best.pathData
+        : originalRoute();
+
+      /* END PPI GRAPH ROUTE SELECTION V4.2 */
+
       const curve=el('path',{d:dPath,fill:'none',stroke:'#147eae','stroke-width':3.5,'marker-end':'url(#ppi-graph-arrow-046)',class:'ppi-tour-edge-visible'});
       svg.append(curve);
       // Score later edges against the real smooth path, not the original
