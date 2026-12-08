@@ -8750,6 +8750,542 @@
     };
 
 
+    /* PPI FREE GRAPH PORTS V4.6 */
+
+    // Generate independent attachment slots on
+    // all four sides of the existing panorama card.
+
+    const ppiFreePortSlots=(p,width,height,occupied)=>{
+
+      const candidates=[];
+
+      for(const delta of [
+        0,-23,23,-46,46,-61,61
+      ]){
+
+        candidates.push(
+          {x:p.x-115,y:p.y+delta,side:'left'},
+          {x:p.x+115,y:p.y+delta,side:'right'}
+        );
+      }
+
+      for(const delta of [
+        0,-23,23,-46,46,-69,69,-89,89
+      ]){
+
+        candidates.push(
+          {x:p.x+delta,y:p.y-88,side:'top'},
+          {x:p.x+delta,y:p.y+88,side:'bottom'}
+        );
+      }
+
+      return candidates.filter(candidate=>{
+
+        if(candidate.x<8 ||
+           candidate.y<8 ||
+           candidate.x>width-8 ||
+           candidate.y>height-8){
+          return false;
+        }
+
+        return occupied.every(point=>
+          Math.hypot(
+            point.x-candidate.x,
+            point.y-candidate.y
+          )>=18
+        );
+      });
+    };
+
+
+    const ppiFreePortAccept=(
+      current,candidate,initialLength
+    )=>{
+
+      if(!current || !candidate)return false;
+
+      if(![
+        current.length,
+        current.crossings,
+        current.congestion,
+        current.score,
+        candidate.length,
+        candidate.crossings,
+        candidate.congestion,
+        candidate.score,
+        initialLength
+      ].every(Number.isFinite)){
+        return false;
+      }
+
+      if(candidate.crossings>=current.crossings){
+        return false;
+      }
+
+      if(candidate.length>
+         initialLength*1.35+30){
+        return false;
+      }
+
+      if(candidate.length>
+         current.length*1.25+30){
+        return false;
+      }
+
+      if(candidate.congestion>
+         current.congestion+
+         Math.max(70,current.congestion*.20)){
+        return false;
+      }
+
+      return candidate.score<current.score;
+    };
+
+
+    const ppiFreePortOccupied=(record,id)=>{
+
+      const occupied=[];
+
+      for(const other of ppiGraphRouteRecords){
+
+        if(other===record)continue;
+
+        if(String(other.link.from)===id){
+          occupied.push(other.start);
+        }
+
+        if(String(other.link.to)===id){
+          occupied.push(other.end);
+        }
+      }
+
+      return occupied;
+    };
+
+
+    const ppiFreePortAlternatives=(
+      record,role
+    )=>{
+
+      const id=String(
+        role==='start'
+          ? record.link.from
+          : record.link.to
+      );
+
+      const center=positions.get(id);
+
+      if(!center)return [];
+
+      const current=record[role];
+
+      const opposite=
+        role==='start'
+          ? record.end
+          : record.start;
+
+      const occupied=ppiFreePortOccupied(
+        record,id
+      );
+
+      const slots=ppiFreePortSlots(
+        center,w,h,occupied
+      );
+
+      const normals={
+        left:{x:-1,y:0},
+        right:{x:1,y:0},
+        top:{x:0,y:-1},
+        bottom:{x:0,y:1}
+      };
+
+      const ranked=[];
+
+      for(const slot of slots){
+
+        if(Math.hypot(
+          slot.x-current.x,
+          slot.y-current.y
+        )<2)continue;
+
+        const normal=normals[slot.side];
+
+        const exit={
+          x:slot.x+normal.x*18,
+          y:slot.y+normal.y*18
+        };
+
+        // Avoid blocked and off-board exits.
+
+        if(exit.x<4 ||
+           exit.y<4 ||
+           exit.x>w-4 ||
+           exit.y>h-4){
+          continue;
+        }
+
+        if(segHits(
+          slot,exit,rectangles
+        )){
+          continue;
+        }
+
+        const distance=Math.hypot(
+          opposite.x-exit.x,
+          opposite.y-exit.y
+        );
+
+        const shift=Math.hypot(
+          current.x-slot.x,
+          current.y-slot.y
+        );
+
+        ranked.push({
+          ...slot,
+          score:distance+shift*.15
+        });
+      }
+
+      ranked.sort((a,b)=>
+        a.score-b.score ||
+        a.x-b.x ||
+        a.y-b.y
+      );
+
+      // Keep at least one candidate from
+      // each usable attachment side.
+
+      const selected=[];
+
+      for(const side of [
+        'left','right','top','bottom'
+      ]){
+
+        const candidate=ranked.find(
+          item=>item.side===side
+        );
+
+        if(candidate){
+          selected.push(candidate);
+        }
+      }
+
+      for(const candidate of ranked){
+
+        if(selected.length>=6)break;
+
+        if(!selected.includes(candidate)){
+          selected.push(candidate);
+        }
+      }
+
+      return selected;
+    };
+
+
+    const ppiFreePortPaths=(
+      start,end,slot,role
+    )=>{
+
+      const dx=end.x-start.x;
+      const dy=end.y-start.y;
+
+      const length=Math.hypot(dx,dy);
+
+      if(length<1)return [];
+
+      const nx=-dy/length;
+      const ny=dx/length;
+
+      const mx=(start.x+end.x)/2;
+      const my=(start.y+end.y)/2;
+
+      const paths=new Set();
+
+      // Prefer simple, smooth connections.
+
+      for(const bend of [
+        0,-14,14,-32,32,-55,55
+      ]){
+
+        paths.add(
+          `M ${start.x} ${start.y} Q ${
+            mx+nx*bend
+          } ${my+ny*bend} ${end.x} ${end.y}`
+        );
+      }
+
+      // Respect the chosen attachment side
+      // by providing an outward lead segment.
+
+      const normals={
+        left:{x:-1,y:0},
+        right:{x:1,y:0},
+        top:{x:0,y:-1},
+        bottom:{x:0,y:1}
+      };
+
+      const normal=normals[slot.side];
+
+      const exit={
+        x:slot.x+normal.x*22,
+        y:slot.y+normal.y*22
+      };
+
+      if(exit.x>=4 &&
+         exit.y>=4 &&
+         exit.x<=w-4 &&
+         exit.y<=h-4 &&
+         !segHits(slot,exit,rectangles)){
+
+        const route=role==='start'
+          ? detour(exit,end,rectangles,false)
+          : detour(start,exit,rectangles,false);
+
+        if(route){
+
+          const points=role==='start'
+            ? [start,...route]
+            : [...route,end];
+
+          paths.add(
+            pathForPoints(points,rectangles)
+          );
+        }
+      }
+
+      return [...paths];
+    };
+
+
+    const ppiFreePortOptimizeOne=record=>{
+
+      ppiGlobalRebuildIndex(record);
+
+      const current=ppiGraphEvaluatePath(
+        record.curve.getAttribute('d'),
+        rectangles
+      );
+
+      if(!current ||
+         current.crossings===0){
+        return false;
+      }
+
+      let best=null;
+
+      for(const role of ['start','end']){
+
+        const candidates=
+          ppiFreePortAlternatives(
+            record,role
+          );
+
+        for(const slot of candidates){
+
+          const start=
+            role==='start'
+              ? {x:slot.x,y:slot.y}
+              : record.start;
+
+          const end=
+            role==='end'
+              ? {x:slot.x,y:slot.y}
+              : record.end;
+
+          for(const data of ppiFreePortPaths(
+            start,end,slot,role
+          )){
+
+            const result=ppiGraphEvaluatePath(
+              data,rectangles
+            );
+
+            if(!ppiFreePortAccept(
+              current,result,
+              record.initialLength
+            )){
+              continue;
+            }
+
+            if(!best ||
+               result.crossings<
+                 best.result.crossings ||
+               (
+                 result.crossings===
+                   best.result.crossings &&
+                 result.score<
+                   best.result.score
+               )){
+
+              best={
+                result,
+                start,
+                end
+              };
+            }
+          }
+        }
+      }
+
+      if(!best)return false;
+
+      // Preserve connection identity and keep
+      // visible and interactive paths synchronized.
+
+      ppiPortApply(
+        record,
+        best.result.pathData,
+        best.start,
+        best.end
+      );
+
+      return true;
+    };
+
+
+    const ppiFreePortOptimize=()=>{
+
+      const isCurrent=()=>
+        board.parentNode===container &&
+        active &&
+        active.id===tourId &&
+        !byId('ppi-step-edit').hidden;
+
+      if(!isCurrent())return;
+
+      // Additional optimization is deliberately
+      // bounded for predictable editor performance.
+
+      if(count>16 ||
+         ppiGraphRouteRecords.length>40 ||
+         ppiGraphRouteRecords.length<2){
+
+        console.info(
+          '[Photo Sphere] Graph V4.6 skipped',
+          {
+            panoramas:count,
+            connections:
+              ppiGraphRouteRecords.length
+          }
+        );
+
+        return;
+      }
+
+      const before=ppiGlobalCrossingCount();
+
+      let pass=0;
+      let cursor=0;
+      let changes=0;
+      let totalChanges=0;
+      let attempts=0;
+      let queue=[];
+
+      const maxAttempts=32;
+
+      const preparePass=()=>{
+
+        queue=ppiGraphRouteRecords.map(record=>{
+
+          ppiGlobalRebuildIndex(record);
+
+          return {
+            record,
+            crossings:crossingPenalty(
+              record.points
+            )
+          };
+        }).filter(
+          item=>item.crossings>0
+        ).sort(
+          (a,b)=>
+            b.crossings-a.crossings ||
+            a.record.index-b.record.index
+        );
+
+        cursor=0;
+        changes=0;
+      };
+
+      const finish=()=>{
+
+        const after=ppiGlobalCrossingCount();
+
+        console.info(
+          '[Photo Sphere] Graph V4.6',
+          {
+            connections:
+              ppiGraphRouteRecords.length,
+            crossingsBefore:before,
+            crossingsAfter:after,
+            acceptedMoves:totalChanges,
+            attemptedMoves:attempts,
+            passes:pass
+          }
+        );
+      };
+
+      const step=()=>{
+
+        if(!isCurrent())return;
+
+        if(cursor<queue.length &&
+           attempts<maxAttempts){
+
+          const record=
+            queue[cursor++].record;
+
+          attempts++;
+
+          if(ppiFreePortOptimizeOne(record)){
+
+            changes++;
+            totalChanges++;
+          }
+
+          requestAnimationFrame(step);
+          return;
+        }
+
+        pass++;
+
+        if(pass>=2 ||
+           attempts>=maxAttempts ||
+           changes===0){
+
+          finish();
+          return;
+        }
+
+        preparePass();
+
+        if(!queue.length){
+
+          finish();
+          return;
+        }
+
+        requestAnimationFrame(step);
+      };
+
+      if(before===0){
+
+        finish();
+        return;
+      }
+
+      preparePass();
+
+      if(queue.length){
+        requestAnimationFrame(step);
+      }else{
+        finish();
+      }
+    };
+
+    /* END PPI FREE GRAPH PORTS V4.6 */
+
     const ppiPortOptimize=()=>{
 
       if(count>16 ||
@@ -8838,6 +9374,7 @@
             passes:pass
           }
         );
+        requestAnimationFrame(ppiFreePortOptimize);
       };
 
       const step=()=>{
