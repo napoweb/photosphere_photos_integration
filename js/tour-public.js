@@ -5048,6 +5048,266 @@
     return best;
   }
 
+  /* PPI MOBILE ANCHOR COLLISION V3.2 */
+
+  function ppiMobileAnchorCollision(
+    rect,point,occupied,w,h
+  ){
+
+    const initial={
+      ...rect,
+      collisionScale:1
+    };
+
+    if(!occupied.length)return initial;
+
+    // Preserve natural clipping at viewport edges.
+    if(rect.x<0 || rect.y<0 ||
+       rect.x+rect.w>w ||
+       rect.y+rect.h>h)return initial;
+
+    const maxX=24;
+    const maxY=40;
+    const gap=6;
+
+    const center=rect.x+rect.w/2;
+    const base=rect.y+rect.h;
+
+    function crosses(a,b,r){
+
+      let lo=0;
+      let hi=1;
+
+      for(const [start,delta,min,max] of [
+        [a.x,b.x-a.x,r.x,r.x+r.w],
+        [a.y,b.y-a.y,r.y,r.y+r.h]
+      ]){
+
+        if(Math.abs(delta)<1e-8){
+          if(start<min || start>max)return false;
+          continue;
+        }
+
+        let t1=(min-start)/delta;
+        let t2=(max-start)/delta;
+
+        if(t1>t2)[t1,t2]=[t2,t1];
+
+        lo=Math.max(lo,t1);
+        hi=Math.min(hi,t2);
+
+        if(lo>hi)return false;
+      }
+
+      return true;
+    }
+
+    function cost(candidate,dx,dy,scale){
+
+      const end={
+        x:candidate.x+candidate.w/2,
+        y:candidate.y+candidate.h
+      };
+
+      let penalty=
+        dx*dx*.9+
+        dy*dy*.65+
+        (1-scale)*(1-scale)*12000;
+
+      for(const other of occupied){
+
+        const overlap=ppiAnchorOverlap(
+          candidate,other,gap
+        );
+
+        penalty+=overlap*2.5;
+
+        if(crosses(point,end,other)){
+          penalty+=1800;
+        }
+
+        if(other.anchorPoint){
+
+          const otherEnd={
+            x:other.x+other.w/2,
+            y:other.y+other.h
+          };
+
+          if(crosses(
+            other.anchorPoint,otherEnd,candidate
+          )){
+            penalty+=1800;
+          }
+
+          if(Math.abs(
+            point.x-other.anchorPoint.x
+          )<Math.max(candidate.w,other.w)){
+
+            const order=
+              point.y-other.anchorPoint.y;
+
+            const labelOrder=
+              end.y-otherEnd.y;
+
+            if(Math.abs(order)>3 &&
+               order*labelOrder<0){
+
+              penalty+=10000+
+                Math.abs(labelOrder)*50;
+            }
+          }
+        }
+      }
+
+      return penalty;
+    }
+
+    let best=initial;
+    let bestCost=cost(initial,0,0,1);
+
+    if(bestCost===0)return best;
+
+    for(const scale of [1,.95,.90,.85]){
+
+      const lw=rect.w*scale;
+      const lh=rect.h*scale;
+
+      for(const dx of [0,-8,8,-16,16,-24,24]){
+
+        for(const dy of [
+          0,-8,8,-16,16,-24,24,-32,32,-40,40
+        ]){
+
+          if(Math.abs(dx)>maxX ||
+             Math.abs(dy)>maxY)continue;
+
+          const candidate={
+            ...rect,
+            x:center-lw/2+dx,
+            y:base-lh+dy,
+            w:lw,
+            h:lh,
+            collisionScale:scale
+          };
+
+          if(candidate.x<0 ||
+             candidate.y<0 ||
+             candidate.x+lw>w ||
+             candidate.y+lh>h)continue;
+
+          if(candidate.y+lh>point.y-4)continue;
+
+          const value=cost(
+            candidate,dx,dy,scale
+          );
+
+          if(value<bestCost-1e-6){
+            best=candidate;
+            bestCost=value;
+          }
+        }
+      }
+    }
+
+    return best;
+  }
+
+
+  function ppiMobileAnchorSmooth(
+    state,rect,target,point,now,reduced
+  ){
+
+    const previous=state.mobileCollision;
+
+    const desired={
+      dx:target.x+target.w/2-
+        (rect.x+rect.w/2),
+
+      dy:target.y+target.h-
+        (rect.y+rect.h),
+
+      scale:target.collisionScale||1,
+      time:now
+    };
+
+    const elapsed=previous
+      ? Math.max(
+          0,Math.min(100,now-previous.time)
+        )
+      : 100;
+
+    const factor=
+      !previous || reduced || state.fresh
+        ? 1
+        : 1-Math.exp(-elapsed/90);
+
+    const interpolate=(a,b)=>
+      a+(b-a)*factor;
+
+    const smooth={
+      dx:previous
+        ? interpolate(previous.dx,desired.dx)
+        : desired.dx,
+
+      dy:previous
+        ? interpolate(previous.dy,desired.dy)
+        : desired.dy,
+
+      scale:previous
+        ? interpolate(previous.scale,desired.scale)
+        : desired.scale,
+
+      time:now
+    };
+
+    smooth.dx=Math.max(
+      -24,Math.min(24,smooth.dx)
+    );
+
+    smooth.dy=Math.max(
+      -40,Math.min(40,smooth.dy)
+    );
+
+    smooth.scale=Math.max(
+      .85,Math.min(1,smooth.scale)
+    );
+
+    const w=rect.w*smooth.scale;
+    const h=rect.h*smooth.scale;
+
+    const result={
+      ...rect,
+      x:rect.x+rect.w/2-w/2+smooth.dx,
+      y:rect.y+rect.h-h+smooth.dy,
+      w,h,
+      collisionScale:smooth.scale
+    };
+
+    if(rect.x<0 || rect.y<0 ||
+       rect.x+rect.w>state.mobileWidth ||
+       rect.y+rect.h>state.mobileHeight){
+
+      state.mobileCollision=null;
+
+      return {...rect,collisionScale:1};
+    }
+
+    if(result.x<0 || result.y<0 ||
+       result.x+w>state.mobileWidth ||
+       result.y+h>state.mobileHeight ||
+       result.y+h>point.y-4){
+
+      state.mobileCollision=desired;
+      return target;
+    }
+
+    state.mobileCollision=smooth;
+
+    return result;
+  }
+
+  /* END PPI MOBILE ANCHOR COLLISION V3.2 */
+
   // =================================================
   // SHARED FRAME UPDATE
   // =================================================
@@ -5390,8 +5650,13 @@
     // Stable ordering prevents unnecessary changes
     // when the camera continues rotating.
 
+    const mobileCollision=view.width<=767;
+
     visible.sort((a,b)=>
       Number(b.state.open)-Number(a.state.open) ||
+      (mobileCollision
+        ? a.point.y-b.point.y
+        : 0) ||
       a.state.index-b.state.index
     );
 
@@ -5415,11 +5680,32 @@
 
       if(state.style!=='town-sign'){
 
-        layout.label=ppiAnchorAvoidCollision(
-          layout.label,occupied,
-          view.width,view.height,
-          top,bottom
-        );
+        if(mobileCollision){
+
+          const natural=layout.label;
+
+          state.mobileWidth=view.width;
+          state.mobileHeight=view.height;
+
+          const target=ppiMobileAnchorCollision(
+            natural,point,occupied,
+            view.width,view.height
+          );
+
+          layout.label=ppiMobileAnchorSmooth(
+            state,natural,target,point,now,reduced
+          );
+
+        }else{
+
+          state.mobileCollision=null;
+
+          layout.label=ppiAnchorAvoidCollision(
+            layout.label,occupied,
+            view.width,view.height,
+            top,bottom
+          );
+        }
       }
 
       /* PPI LABEL EDGE FADE V4.4 */
@@ -5457,9 +5743,16 @@
         state.fadeSince=null;
       }
 
-      occupied.push(layout.label);
+      occupied.push(
+        mobileCollision
+          ? {...layout.label,anchorPoint:point}
+          : layout.label
+      );
 
       const depthScale=state.depthScale||1;
+
+      const labelScale=depthScale*
+        (layout.label.collisionScale||1);
 
       const move=(element,x,y,scale=1)=>{
 
@@ -5483,10 +5776,10 @@
         n.label,
         layout.label.x,
         layout.label.y,
-        depthScale
+        labelScale
       );
 
-      state.renderedDepthScale=depthScale;
+      state.renderedDepthScale=labelScale;
 
       // Preserve the original stroke width as reference.
 
@@ -5561,9 +5854,9 @@
 
         move(
           n.boardPivot,
-          endX-n.boardPivot.offsetWidth*depthScale/2,
-          endY-n.boardPivot.offsetHeight*depthScale/2,
-          depthScale
+          endX-n.boardPivot.offsetWidth*labelScale/2,
+          endY-n.boardPivot.offsetHeight*labelScale/2,
+          labelScale
         );
 
         n.labelLine.setAttribute(
