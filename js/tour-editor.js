@@ -7791,7 +7791,224 @@
     // curves. Sample the complete replacement curve and shorten a corner if
     // the smoothing would cut into another panorama card. Leave the final
     // approach to arrowheads straight so their direction stays precise.
+    /* PPI HARMONIC GRAPH ROUTES V4.9.2 */
+
+    const ppiHarmonicShape=points=>{
+
+      let turns=0;
+      let reversals=0;
+      let sharpness=0;
+      let previousTurn=0;
+
+      for(let i=1;i<points.length-1;i++){
+
+        const a=points[i-1];
+        const b=points[i];
+        const c=points[i+1];
+
+        const ax=b.x-a.x;
+        const ay=b.y-a.y;
+        const bx=c.x-b.x;
+        const by=c.y-b.y;
+
+        const al=Math.hypot(ax,ay);
+        const bl=Math.hypot(bx,by);
+
+        if(al<.001 || bl<.001)continue;
+
+        const angle=Math.atan2(
+          ax*by-ay*bx,
+          ax*bx+ay*by
+        );
+
+        const amount=Math.abs(angle);
+
+        turns+=amount;
+        sharpness+=amount*amount;
+
+        if(amount>.025){
+
+          const direction=Math.sign(angle);
+
+          if(previousTurn &&
+             previousTurn!==direction){
+            reversals++;
+          }
+
+          previousTurn=direction;
+        }
+      }
+
+      return {
+        turns,
+        reversals,
+        sharpness,
+
+        penalty:
+          turns*18+
+          reversals*30+
+          sharpness*65
+      };
+    };
+
+
+    const ppiHarmonicRadius=(lenIn,lenOut)=>
+      Math.min(
+        96,
+        lenIn*.48,
+        lenOut*.48
+      );
+
+
+    const ppiHarmonicSimplify=(
+      points,obstacles,blocked
+    )=>{
+
+      if(points.length<3)return points.slice();
+
+      const result=[points[0]];
+
+      for(let i=1;i<points.length-1;i++){
+
+        const a=result[result.length-1];
+        const b=points[i];
+        const c=points[i+1];
+
+        const oldLength=
+          Math.hypot(b.x-a.x,b.y-a.y)+
+          Math.hypot(c.x-b.x,c.y-b.y);
+
+        const directLength=
+          Math.hypot(c.x-a.x,c.y-a.y);
+
+        const saving=oldLength-directLength;
+
+        // Only remove small unnecessary detours.
+        // Preserve deliberately separated corridors.
+
+        if(saving>=0 &&
+           saving<=45 &&
+           !blocked(a,c,obstacles)){
+
+          // Do not collapse a valid route into
+          // a zero-length segment.
+
+          if(directLength>.001){
+            continue;
+          }
+        }
+
+        result.push(b);
+      }
+
+      result.push(points[points.length-1]);
+
+      return result;
+    };
+
+
+    const ppiHarmonicAccept=(current,candidate)=>{
+
+      if(!current || !candidate)return false;
+
+      const fields=[
+        'crossings',
+        'endpointCrossings',
+        'length',
+        'congestion',
+        'shapePenalty',
+        'score'
+      ];
+
+      if(!fields.every(key=>
+        Number.isFinite(current[key]) &&
+        Number.isFinite(candidate[key])
+      ))return false;
+
+      if(candidate.crossings>
+         current.crossings)return false;
+
+      if(candidate.endpointCrossings>
+         current.endpointCrossings)return false;
+
+      if(candidate.score>=
+         current.score-1)return false;
+
+      // Preserve the established improvement rules
+      // when the overall crossing count decreases.
+
+      if(candidate.crossings<
+         current.crossings)return true;
+
+      // Equal crossing count: require visibly
+      // better geometry and no new congestion.
+
+      if(candidate.length>
+         current.length*1.08+8)return false;
+
+      if(candidate.shapePenalty>
+         current.shapePenalty+2)return false;
+
+      if(candidate.congestion>
+         current.congestion+10)return false;
+
+      return (
+        candidate.endpointCrossings<
+          current.endpointCrossings ||
+        candidate.shapePenalty<
+          current.shapePenalty-8 ||
+        candidate.length<
+          current.length-8
+      );
+    };
+
+
+    const ppiHarmonicEndpointCrossings=points=>{
+
+      if(points.length<2)return 0;
+
+      let crossings=0;
+      let travelled=0;
+
+      const total=ppiGraphRouteLength(points);
+
+      for(const [a,b] of getSegments(points)){
+
+        const length=Math.hypot(
+          b.x-a.x,b.y-a.y
+        );
+
+        const distance=travelled+length/2;
+
+        travelled+=length;
+
+        if(distance>75 &&
+           total-distance>75)continue;
+
+        visitNearbySegments(
+          Math.min(a.x,b.x),
+          Math.min(a.y,b.y),
+          Math.max(a.x,b.x),
+          Math.max(a.y,b.y),
+          segment=>{
+
+            if(segmentsIntersect(
+              a,b,segment.a,segment.b
+            )){
+              crossings++;
+            }
+          }
+        );
+      }
+
+      return crossings;
+    };
+
+    /* END PPI HARMONIC GRAPH ROUTES V4.9.2 */
+
     const pathForPoints=(points,obstacles)=>{
+      points=ppiHarmonicSimplify(points,obstacles,segHits);
+
       if(points.length<3)return `M ${points[0].x} ${points[0].y} L ${points[1].x} ${points[1].y}`;
       let path=`M ${points[0].x} ${points[0].y}`;
       for(let i=1;i<points.length-1;i++){
@@ -7804,9 +8021,7 @@
         // Do not smooth nearly collinear waypoints or U-turns.
         const dot=vi.x*vo.x+vi.y*vo.y;
         if(dot>.995||dot<-.95){path+=` L ${p.x} ${p.y}`;continue;}
-        const maxRadius=Math.min(48,lenIn*.43,lenOut*.43,
-          i===1?lenIn*.38:48,
-          i===points.length-2?Math.max(0,lenOut-18):48);
+        const maxRadius=ppiHarmonicRadius(lenIn,lenOut);
         let radius=maxRadius,entry,leave,ok=false;
         while(radius>=1.5){
           entry={x:p.x-vi.x*radius,y:p.y-vi.y*radius};
@@ -7941,15 +8156,26 @@
         const crossings=crossingPenalty(points);
         const congestion=closePenalty(points);
 
+        const shapePenalty=
+          ppiGraphShapePenalty(points)+
+          ppiHarmonicShape(points).penalty;
+
+        const endpointCrossings=
+          ppiHarmonicEndpointCrossings(points);
+
         return {
           pathData,
           length,
           crossings,
           congestion,
+          shapePenalty,
+          endpointCrossings,
+
           score:length+
             crossings*95+
+            endpointCrossings*65+
             congestion*.85+
-            ppiGraphShapePenalty(points)
+            shapePenalty
         };
 
       }finally{
@@ -8364,7 +8590,7 @@
 
       // The global crossing count must decrease.
 
-      if(candidate.crossings>=current.crossings){
+      if(candidate.crossings>current.crossings){
         return false;
       }
 
@@ -8378,7 +8604,7 @@
         return false;
       }
 
-      return candidate.score<current.score;
+      return ppiHarmonicAccept(current,candidate);
     };
 
 
@@ -8552,7 +8778,7 @@
         return false;
       }
 
-      if(after.crossings>=before.crossings){
+      if(after.crossings>before.crossings){
         return false;
       }
 
@@ -8566,7 +8792,7 @@
         return false;
       }
 
-      return after.score<before.score;
+      return ppiHarmonicAccept(before,after);
     };
 
 
@@ -8613,6 +8839,21 @@
       if(!ea || !eb)return null;
 
       let mutual=0;
+      let mutualEndpoints=0;
+
+      const totalA=ppiGraphRouteLength(pa);
+      const totalB=ppiGraphRouteLength(pb);
+
+      const nearEndpoint=(p,points)=>{
+
+        const first=points[0];
+        const last=points[points.length-1];
+
+        return Math.min(
+          Math.hypot(p.x-first.x,p.y-first.y),
+          Math.hypot(p.x-last.x,p.y-last.y)
+        )<=75;
+      };
 
       for(const [p,q] of getSegments(pa)){
 
@@ -8620,6 +8861,16 @@
 
           if(segmentsIntersect(p,q,r,s)){
             mutual++;
+
+            const midpoint={
+              x:(p.x+q.x)/2,
+              y:(p.y+q.y)/2
+            };
+
+            if(nearEndpoint(midpoint,pa) ||
+               nearEndpoint(midpoint,pb)){
+              mutualEndpoints++;
+            }
           }
         }
       }
@@ -8671,6 +8922,15 @@
         length:
           ea.length+eb.length,
 
+        shapePenalty:
+          ea.shapePenalty+
+          eb.shapePenalty,
+
+        endpointCrossings:
+          ea.endpointCrossings+
+          eb.endpointCrossings+
+          mutualEndpoints,
+
         congestion:
           ea.congestion+
           eb.congestion+
@@ -8680,6 +8940,7 @@
           ea.score+
           eb.score+
           mutual*130+
+          mutualEndpoints*65+
           shared*.85
       };
     };
@@ -8952,7 +9213,7 @@
         return false;
       }
 
-      if(candidate.crossings>=current.crossings){
+      if(candidate.crossings>current.crossings){
         return false;
       }
 
@@ -8972,7 +9233,7 @@
         return false;
       }
 
-      return candidate.score<current.score;
+      return ppiHarmonicAccept(current,candidate);
     };
 
 
@@ -9396,6 +9657,32 @@
     };
 
 
+    const ppiHarmonicSimplePaths=(start,end)=>{
+
+      const dx=end.x-start.x;
+      const dy=end.y-start.y;
+
+      const length=Math.hypot(dx,dy);
+
+      if(length<1)return [];
+
+      const nx=-dy/length;
+      const ny=dx/length;
+
+      const mx=(start.x+end.x)/2;
+      const my=(start.y+end.y)/2;
+
+      return [
+        `M ${start.x} ${start.y} L ${end.x} ${end.y}`,
+
+        ...[-18,18,-36,36].map(bend=>
+          `M ${start.x} ${start.y} Q ${
+            mx+nx*bend
+          } ${my+ny*bend} ${end.x} ${end.y}`
+        )
+      ];
+    };
+
     const ppiFreePortOptimizeOne=record=>{
 
       ppiGlobalRebuildIndex(record);
@@ -9405,12 +9692,58 @@
         rectangles
       );
 
-      if(!current ||
-         current.crossings===0){
-        return false;
-      }
+      if(!current)return false;
+
+      if(current.crossings===0 &&
+         current.shapePenalty<65)return false;
 
       let best=null;
+
+      // Cheap geometric alternatives first.
+
+      for(const data of ppiHarmonicSimplePaths(
+        record.start,record.end
+      )){
+
+        const result=ppiGraphEvaluatePath(
+          data,rectangles
+        );
+
+        if(!ppiFreePortAccept(
+          current,result,record.initialLength
+        ))continue;
+
+        if(!best ||
+           result.crossings<best.result.crossings ||
+           (
+             result.crossings===best.result.crossings &&
+             result.score<best.result.score
+           )){
+
+          best={
+            result,
+            start:record.start,
+            end:record.end
+          };
+        }
+      }
+
+      // No expensive attachment search for
+      // an already crossing-free connection.
+
+      if(current.crossings===0){
+
+        if(!best)return false;
+
+        ppiPortApply(
+          record,
+          best.result.pathData,
+          best.start,
+          best.end
+        );
+
+        return true;
+      }
 
       // Try alternative corridors with the
       // existing attachment points first.
@@ -9536,7 +9869,7 @@
          ppiGraphRouteRecords.length<2){
 
         console.info(
-          '[Photo Sphere] Graph V4.7 skipped',
+          '[Photo Sphere] Graph V4.9.2 skipped',
           {
             panoramas:count,
             connections:
@@ -9573,13 +9906,20 @@
             record,
             crossings:crossingPenalty(
               record.points
-            )
+            ),
+
+            shapePenalty:
+              ppiGraphShapePenalty(record.points)+
+              ppiHarmonicShape(record.points).penalty
           };
         }).filter(
-          item=>item.crossings>0
+          item=>
+            item.crossings>0 ||
+            item.shapePenalty>=65
         ).sort(
           (a,b)=>
             b.crossings-a.crossings ||
+            b.shapePenalty-a.shapePenalty ||
             a.record.index-b.record.index
         );
 
@@ -9592,7 +9932,7 @@
         const after=ppiGlobalCrossingCount();
 
         console.info(
-          '[Photo Sphere] Graph V4.7',
+          '[Photo Sphere] Graph V4.9.2',
           {
             connections:
               ppiGraphRouteRecords.length,
@@ -9692,11 +10032,7 @@
         ppiGraphScheduleWork(step);
       };
 
-      if(before===0){
 
-        finish();
-        return;
-      }
 
       preparePass();
 
