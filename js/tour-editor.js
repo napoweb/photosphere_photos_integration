@@ -7962,6 +7962,135 @@
     const links=active.links.slice();
     const names=new Map(active.images.map(img=>[String(img.id),img.name]));
     let focusedCard=null;
+    /* PPI GRAPH PERFORMANCE V4.8 */
+
+    const ppiGraphEdgesByCard=new Map();
+
+    const ppiGraphHoverStats={
+      calls:0,
+      changedEdges:0,
+      maxMs:0,
+      deferredFrames:0
+    };
+
+    let ppiGraphInteractionAt=-Infinity;
+
+    const ppiGraphInteractionDelay=140;
+
+    const ppiGraphMarkInteraction=()=>{
+      ppiGraphInteractionAt=performance.now();
+    };
+
+    const ppiGraphInteractionPending=now=>
+      now-ppiGraphInteractionAt<
+        ppiGraphInteractionDelay;
+
+    board.addEventListener(
+      'pointermove',
+      ppiGraphMarkInteraction,
+      {passive:true}
+    );
+
+    board.addEventListener(
+      'pointerdown',
+      ppiGraphMarkInteraction,
+      {passive:true}
+    );
+
+    board.addEventListener(
+      'pointerover',
+      ppiGraphMarkInteraction,
+      {passive:true}
+    );
+
+    board.addEventListener(
+      'pointerout',
+      ppiGraphMarkInteraction,
+      {passive:true}
+    );
+
+    board.addEventListener(
+      'keydown',
+      ppiGraphMarkInteraction
+    );
+
+    const ppiGraphScheduleWork=callback=>{
+
+      const run=()=>{
+
+        if(board.parentNode!==container ||
+           !active ||
+           active.id!==tourId ||
+           byId('ppi-step-edit').hidden){
+          return;
+        }
+
+        if(ppiGraphInteractionPending(
+          performance.now()
+        )){
+
+          ppiGraphHoverStats.deferredFrames++;
+
+          requestAnimationFrame(run);
+          return;
+        }
+
+        callback();
+      };
+
+      requestAnimationFrame(run);
+    };
+
+    const ppiGraphRegisterEdge=(path,from,to)=>{
+
+      for(const id of new Set([
+        String(from),
+        String(to)
+      ])){
+
+        if(!ppiGraphEdgesByCard.has(id)){
+
+          ppiGraphEdgesByCard.set(
+            id,new Set()
+          );
+        }
+
+        ppiGraphEdgesByCard.get(id).add(path);
+      }
+    };
+
+    const ppiGraphFocusChanges=(
+      index,previous,next
+    )=>{
+
+      const oldEdges=
+        index.get(previous)||new Set();
+
+      const newEdges=
+        index.get(next)||new Set();
+
+      const remove=[];
+      const add=[];
+
+      for(const edge of oldEdges){
+
+        if(!newEdges.has(edge)){
+          remove.push(edge);
+        }
+      }
+
+      for(const edge of newEdges){
+
+        if(!oldEdges.has(edge)){
+          add.push(edge);
+        }
+      }
+
+      return {remove,add};
+    };
+
+    /* END PPI GRAPH PERFORMANCE V4.8 */
+
     const ppiGraphRouteRecords=[];
 
     const ppiGraphStartedAt=performance.now();
@@ -8129,6 +8258,9 @@
       indexPlottedSegments(samples);
       curve.dataset.from=String(link.from);
       curve.dataset.to=String(link.to);
+      ppiGraphRegisterEdge(
+        curve,link.from,link.to
+      );
       curve.classList.toggle('ppi-edge-related',focusedCard===curve.dataset.from||focusedCard===curve.dataset.to);
       // Wide invisible hit stroke: only the hovered connection reveals its delete control.
       const hit=el('path',{d:dPath,fill:'none',stroke:'transparent','stroke-width':19,'pointer-events':'stroke'});
@@ -9484,7 +9616,20 @@
 
             longestSearchMs:Math.round(
               longestSearchMs
-            )
+            ),
+
+            deferredFrames:
+              ppiGraphHoverStats.deferredFrames,
+
+            hoverCalls:
+              ppiGraphHoverStats.calls,
+
+            hoverChangedEdges:
+              ppiGraphHoverStats.changedEdges,
+
+            hoverMaxJsMs:Math.round(
+              ppiGraphHoverStats.maxMs*100
+            )/100
           }
         );
       };
@@ -9522,7 +9667,7 @@
             totalChanges++;
           }
 
-          requestAnimationFrame(step);
+          ppiGraphScheduleWork(step);
           return;
         }
 
@@ -9544,7 +9689,7 @@
           return;
         }
 
-        requestAnimationFrame(step);
+        ppiGraphScheduleWork(step);
       };
 
       if(before===0){
@@ -9556,7 +9701,7 @@
       preparePass();
 
       if(queue.length){
-        requestAnimationFrame(step);
+        ppiGraphScheduleWork(step);
       }else{
         finish();
       }
@@ -9652,7 +9797,7 @@
             passes:pass
           }
         );
-        requestAnimationFrame(ppiFreePortOptimize);
+        ppiGraphScheduleWork(ppiFreePortOptimize);
       };
 
       const step=()=>{
@@ -9690,7 +9835,7 @@
 
         if(cursor<pairs.length){
 
-          requestAnimationFrame(step);
+          ppiGraphScheduleWork(step);
           return;
         }
 
@@ -9705,7 +9850,7 @@
         changes=0;
         cursor=0;
 
-        requestAnimationFrame(step);
+        ppiGraphScheduleWork(step);
       };
 
       if(before===0 || !pairs.length){
@@ -9714,7 +9859,7 @@
         return;
       }
 
-      requestAnimationFrame(step);
+      ppiGraphScheduleWork(step);
     };
 
     /* END PPI GRAPH PORT SWAP V4.5 */
@@ -9735,7 +9880,7 @@
       const before=ppiGlobalCrossingCount();
 
       if(before===0){
-        requestAnimationFrame(ppiPortOptimize);
+        ppiGraphScheduleWork(ppiPortOptimize);
         return;
       }
 
@@ -9792,7 +9937,7 @@
             passes:pass
           }
         );
-        requestAnimationFrame(ppiPortOptimize);
+        ppiGraphScheduleWork(ppiPortOptimize);
       };
 
       const step=()=>{
@@ -9818,7 +9963,7 @@
 
         if(cursor<queue.length){
 
-          requestAnimationFrame(step);
+          ppiGraphScheduleWork(step);
           return;
         }
 
@@ -9838,13 +9983,13 @@
           return;
         }
 
-        requestAnimationFrame(step);
+        ppiGraphScheduleWork(step);
       };
 
       preparePass();
 
       if(queue.length){
-        requestAnimationFrame(step);
+        ppiGraphScheduleWork(step);
       }
     };
 
@@ -9852,21 +9997,130 @@
 
     board.prepend(svg);
     const focusConnections=id=>{
+
+      if(id===focusedCard)return;
+
+      ppiGraphMarkInteraction();
+
+      const started=performance.now();
+
+      const previous=focusedCard;
+
+      const changes=ppiGraphFocusChanges(
+        ppiGraphEdgesByCard,
+        previous,id
+      );
+
       focusedCard=id;
-      const focused=id!==null;
-      svg.classList.toggle('ppi-arrows-card-focused',focused);
-      for(const path of svg.querySelectorAll('.ppi-tour-edge-visible')){
-        path.classList.toggle('ppi-edge-related',focused&&(path.dataset.from===id||path.dataset.to===id));
+
+      for(const path of changes.remove){
+
+        path.classList.remove(
+          'ppi-edge-related'
+        );
       }
+
+      for(const path of changes.add){
+
+        path.classList.add(
+          'ppi-edge-related'
+        );
+      }
+
+      if((previous===null)!==(id===null)){
+
+        svg.classList.toggle(
+          'ppi-arrows-card-focused',
+          id!==null
+        );
+      }
+
+      ppiGraphHoverStats.calls++;
+
+      ppiGraphHoverStats.changedEdges+=
+        changes.remove.length+
+        changes.add.length;
+
+      ppiGraphHoverStats.maxMs=Math.max(
+        ppiGraphHoverStats.maxMs,
+        performance.now()-started
+      );
     };
+    let ppiGraphHoverReportTimer=null;
+
+    board.addEventListener(
+      'pointerleave',
+      ()=>{
+
+        clearTimeout(
+          ppiGraphHoverReportTimer
+        );
+
+        ppiGraphHoverReportTimer=setTimeout(
+          ()=>{
+
+            if(board.parentNode!==container){
+              return;
+            }
+
+            console.info(
+              '[Photo Sphere] Graph V4.8 Hover',
+              {
+                calls:
+                  ppiGraphHoverStats.calls,
+
+                changedEdges:
+                  ppiGraphHoverStats.changedEdges,
+
+                deferredFrames:
+                  ppiGraphHoverStats.deferredFrames,
+
+                maxJsMs:Math.round(
+                  ppiGraphHoverStats.maxMs*100
+                )/100
+              }
+            );
+          },
+          200
+        );
+      },
+      {passive:true}
+    );
+
     const startId=ppiStartSelectedId();
     active.images.forEach(img=>{
       const p=positions.get(String(img.id));
       const card=node('div',undefined,'ppi-tour-graph-card');
       card.classList.toggle('ppi-tour-start-selected', Number(img.id) === startId);
       const imageId=String(img.id);
+      card.dataset.ppiGraphImageId=imageId;
       card.addEventListener('mouseenter',()=>focusConnections(imageId));
-      card.addEventListener('mouseleave',()=>focusConnections(null));
+      card.addEventListener('mouseleave',event=>{
+
+        const next=event.relatedTarget;
+
+        const nextCard=
+          next instanceof Element
+            ? next.closest(
+                '.ppi-tour-graph-card'
+              )
+            : null;
+
+        if(nextCard &&
+           board.contains(nextCard)){
+
+          const nextId=
+            nextCard.dataset.ppiGraphImageId;
+
+          if(nextId!==undefined){
+
+            focusConnections(nextId);
+            return;
+          }
+        }
+
+        focusConnections(null);
+      });
       card.addEventListener('focusin',()=>focusConnections(imageId));
       card.addEventListener('focusout',()=>{
         requestAnimationFrame(()=>{if(!card.contains(document.activeElement))focusConnections(null);});
@@ -9908,13 +10162,13 @@
         nextLink++;
       } while(nextLink<links.length&&performance.now()<deadline);
       if(nextLink<links.length){
-        requestAnimationFrame(drawConnectionBatch);
+        ppiGraphScheduleWork(drawConnectionBatch);
       }else{
-        requestAnimationFrame(ppiGlobalOptimize);
+        ppiGraphScheduleWork(ppiGlobalOptimize);
       }
     };
     // Let the editor and cards paint before starting the first batch of arrows.
-    if(links.length)requestAnimationFrame(()=>requestAnimationFrame(drawConnectionBatch));
+    if(links.length)requestAnimationFrame(()=>ppiGraphScheduleWork(drawConnectionBatch));
   }
   function render(drawGraph=true) {
     ppiRefreshGraphInformation();
