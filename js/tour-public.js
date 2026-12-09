@@ -8505,12 +8505,22 @@
     clearCinemaTimer();
     cancelStartZoom(false);autoReady=false;stopAutoRotation();
     stopGyro();stopGyroHint();sphere?.destroy();clearTimeout(messageTimer);clearTimeout(preloadTimer);
-    for(const entry of neighbourCache.values())disposePrepared(entry);neighbourCache.clear();
+    /* PPI PRELOAD CLEANUP FIX V4.14.2 */
+
     for(const entry of neighbourCache.values()){
-      entry.image.onload=null;entry.image.onerror=null;
-      if(entry.status==='loading')entry.image.src='';
+      entry.image.onload=null;
+      entry.image.onerror=null;
+
+      if(entry.status==='loading'){
+        entry.image.src='';
+      }
+
+      disposePrepared(entry);
     }
+
     neighbourCache.clear();
+
+    /* END PPI PRELOAD CLEANUP FIX V4.14.2 */
     window.removeEventListener('keydown',onKeyDown,true);window.removeEventListener('keyup',onKeyUp,true);
     if(movementFrame)cancelAnimationFrame(movementFrame);
   },{once:true});
