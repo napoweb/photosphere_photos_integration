@@ -1259,6 +1259,25 @@
     previewDialog.hidden = true; previewDialog.style.display = 'none';
     byId('ppi-preview-image').removeAttribute('src'); previewImageId = null;
     sphereRoot.hidden = true; sphereRoot.style.display = 'none';
+
+    ppiGraphResizeSchedule();
+
+    if(
+      active &&
+      !document.hidden &&
+      !byId('ppi-step-edit').hidden &&
+      byId('ppi-tour-graph').getClientRects().length
+    ){
+
+      if(ppiGraphTaskCanReuse()){
+
+        ppiGraphTaskResumeActive();
+
+      }else{
+
+        ppiGraphTaskRestoreView();
+      }
+    }
   }
   async function openSphereImage(id) {
     ppiHighlightDrawerReset();
@@ -4059,7 +4078,6 @@
     });
   }
   function setSetupStep(step) {
-    if(step!=='edit'){ppiGraphTaskCancelActive();}
     ppiRefreshGraphInformation();
     const share=step==='share',
           design=step==='design',
@@ -4075,11 +4093,19 @@
     byId('ppi-step-share').hidden=!share;
     byId('ppi-step-design').hidden=!design;
     byId('ppi-step-edit').hidden=share||design||highlights;
+
+    if(share||design||highlights){
+
+      ppiGraphTaskPauseActive();
+    }
     byId('ppi-tour-save').hidden=share||design||highlights;
     byId('ppi-design-save').hidden=!design;
     if(design)renderDesign();
     if(highlights)ppiRenderHighlightInformation();
-    if(!share && !design && !highlights && active) (highlights ? undefined : renderGraph());
+    if(!share && !design && !highlights && active){
+
+      ppiGraphTaskRestoreView();
+    }
     for(const tab of root.querySelectorAll('.ppi-setup-tab')) {
       if (tab.dataset.step===step) tab.setAttribute('aria-current','step');
       else tab.removeAttribute('aria-current');
@@ -7564,16 +7590,156 @@
 
   /* PPI GRAPH TASK LIFECYCLE V4.15B1 */
 
+  /* PPI GRAPH TASK PAUSE RESUME V4.15B1.1 */
+
   let ppiGraphActiveTaskScope=null;
 
   const ppiGraphTaskScopeCreate=()=>({
 
     cancelled:false,
 
+    paused:false,
+
     timers:new Set(),
 
-    frames:new Set()
+    frames:new Set(),
+
+    jobs:new Set(),
+
+    snapshot:null,
+
+    board:null
   });
+
+  const ppiGraphTaskScopeCurrent=scope=>
+    Boolean(
+
+      scope &&
+
+      !scope.cancelled &&
+
+      ppiGraphActiveTaskScope===scope
+    );
+
+  const ppiGraphTaskDisarm=(scope,job)=>{
+
+    // Invalidate queued native callbacks before
+    // removing their browser handles.
+
+    job.generation++;
+
+    if(job.handle===null)return;
+
+    if(job.kind==='timer'){
+
+      clearTimeout(job.handle);
+
+      scope.timers.delete(job.handle);
+
+    }else{
+
+      cancelAnimationFrame(job.handle);
+
+      scope.frames.delete(job.handle);
+    }
+
+    job.handle=null;
+  };
+
+  const ppiGraphTaskArm=(scope,job)=>{
+
+    if(
+      !ppiGraphTaskScopeCurrent(scope) ||
+      scope.paused ||
+      !scope.jobs.has(job) ||
+      job.handle!==null
+    ){
+      return;
+    }
+
+    const generation=++job.generation;
+
+    const run=timestamp=>{
+
+      if(
+        generation!==job.generation ||
+        !ppiGraphTaskScopeCurrent(scope) ||
+        scope.paused ||
+        !scope.jobs.has(job)
+      ){
+        return;
+      }
+
+      if(job.kind==='timer'){
+
+        scope.timers.delete(job.handle);
+
+      }else{
+
+        scope.frames.delete(job.handle);
+      }
+
+      job.handle=null;
+
+      scope.jobs.delete(job);
+
+      job.callback(timestamp);
+    };
+
+    if(job.kind==='timer'){
+
+      job.handle=setTimeout(
+        run,
+        job.delay
+      );
+
+      scope.timers.add(job.handle);
+
+    }else{
+
+      job.handle=requestAnimationFrame(run);
+
+      scope.frames.add(job.handle);
+    }
+  };
+
+  const ppiGraphTaskScopePause=scope=>{
+
+    if(
+      !ppiGraphTaskScopeCurrent(scope) ||
+      scope.paused
+    ){
+      return false;
+    }
+
+    scope.paused=true;
+
+    for(const job of scope.jobs){
+
+      ppiGraphTaskDisarm(scope,job);
+    }
+
+    return true;
+  };
+
+  const ppiGraphTaskScopeResume=scope=>{
+
+    if(
+      !ppiGraphTaskScopeCurrent(scope) ||
+      !scope.paused
+    ){
+      return false;
+    }
+
+    scope.paused=false;
+
+    for(const job of scope.jobs){
+
+      ppiGraphTaskArm(scope,job);
+    }
+
+    return true;
+  };
 
   const ppiGraphTaskScopeCancel=scope=>{
 
@@ -7583,18 +7749,18 @@
 
     scope.cancelled=true;
 
-    for(const id of scope.timers){
+    for(const job of scope.jobs){
 
-      clearTimeout(id);
+      ppiGraphTaskDisarm(scope,job);
     }
 
-    for(const id of scope.frames){
-
-      cancelAnimationFrame(id);
-    }
+    scope.jobs.clear();
 
     scope.timers.clear();
     scope.frames.clear();
+
+    scope.snapshot=null;
+    scope.board=null;
   };
 
   const ppiGraphTaskCancelActive=()=>{
@@ -7605,16 +7771,15 @@
 
     if(!scope)return;
 
-    const timers=scope.timers.size;
-    const frames=scope.frames.size;
+    const jobs=scope.jobs.size;
 
     ppiGraphTaskScopeCancel(scope);
 
-    if(timers || frames){
+    if(jobs){
 
       console.info(
         '[Photo Sphere] Graph tasks cancelled',
-        {timers,frames}
+        {jobs}
       );
     }
   };
@@ -7630,62 +7795,177 @@
     return scope;
   };
 
-  const ppiGraphTaskScopeCurrent=scope=>
-    Boolean(
-
-      scope &&
-
-      !scope.cancelled &&
-
-      ppiGraphActiveTaskScope===scope
-    );
-
-  const ppiGraphTaskTimeout=(
-    scope,callback,delay=0
+  const ppiGraphTaskEnqueue=(
+    scope,callback,kind,delay=0
   )=>{
 
     if(!ppiGraphTaskScopeCurrent(scope)){
       return null;
     }
 
-    const id=setTimeout(()=>{
+    const job={
 
-      scope.timers.delete(id);
+      callback,
 
-      if(!ppiGraphTaskScopeCurrent(scope)){
-        return;
-      }
+      kind,
 
-      callback();
+      delay,
 
-    },delay);
+      generation:0,
 
-    scope.timers.add(id);
+      handle:null
+    };
 
-    return id;
+    scope.jobs.add(job);
+
+    ppiGraphTaskArm(scope,job);
+
+    return job;
   };
 
-  const ppiGraphTaskFrame=(scope,callback)=>{
+  const ppiGraphTaskTimeout=(
+    scope,callback,delay=0
+  )=>
+    ppiGraphTaskEnqueue(
+      scope,callback,'timer',delay
+    );
 
-    if(!ppiGraphTaskScopeCurrent(scope)){
+  const ppiGraphTaskFrame=(scope,callback)=>
+    ppiGraphTaskEnqueue(
+      scope,callback,'frame'
+    );
+
+  const ppiGraphTaskSnapshot=()=>{
+
+    if(!active)return null;
+
+    const container=byId('ppi-tour-graph');
+
+    if(
+      !container ||
+      !container.isConnected ||
+      !container.getClientRects().length ||
+      container.clientWidth<=0
+    ){
       return null;
     }
 
-    const id=requestAnimationFrame(timestamp=>{
+    const mobile=window.matchMedia(
+      '(max-width:700px)'
+    ).matches;
 
-      scope.frames.delete(id);
+    return JSON.stringify({
 
-      if(!ppiGraphTaskScopeCurrent(scope)){
-        return;
+      id:String(active.id),
+
+      mobile,
+
+      width:mobile
+        ? 0
+        : Math.max(
+            540,
+            Math.round(container.clientWidth-16)
+          ),
+
+      images:active.images,
+
+      links:active.links,
+
+      display:active.display??null
+    });
+  };
+
+  const ppiGraphTaskRemember=()=>{
+
+    const scope=ppiGraphActiveTaskScope;
+
+    if(!ppiGraphTaskScopeCurrent(scope)){
+      return;
+    }
+
+    const container=byId('ppi-tour-graph');
+
+    scope.board=container?.querySelector(
+      '.ppi-tour-board'
+    )??null;
+
+    scope.snapshot=ppiGraphTaskSnapshot();
+  };
+
+  const ppiGraphTaskCanReuse=()=>{
+
+    const scope=ppiGraphActiveTaskScope;
+
+    if(
+      !ppiGraphTaskScopeCurrent(scope) ||
+      !scope.board ||
+      scope.board.parentNode!==
+        byId('ppi-tour-graph') ||
+      !scope.snapshot
+    ){
+      return false;
+    }
+
+    return (
+      scope.snapshot===ppiGraphTaskSnapshot()
+    );
+  };
+
+  const ppiGraphTaskPauseActive=()=>{
+
+    const scope=ppiGraphActiveTaskScope;
+
+    if(ppiGraphTaskScopePause(scope)){
+
+      console.info(
+        '[Photo Sphere] Graph tasks paused',
+        {pendingJobs:scope.jobs.size}
+      );
+    }
+  };
+
+  const ppiGraphTaskResumeActive=()=>{
+
+    const scope=ppiGraphActiveTaskScope;
+
+    if(ppiGraphTaskScopeResume(scope)){
+
+      console.info(
+        '[Photo Sphere] Graph tasks resumed',
+        {pendingJobs:scope.jobs.size}
+      );
+    }
+  };
+
+  const ppiGraphTaskRestoreView=()=>{
+
+    if(!active)return;
+
+    if(ppiGraphTaskCanReuse()){
+
+      ppiGraphResizeRecord();
+
+      ppiRefreshGraphInformation();
+
+      if(
+        !document.hidden &&
+        previewDialog.hidden
+      ){
+
+        ppiGraphTaskResumeActive();
       }
 
-      callback(timestamp);
-    });
+      console.info(
+        '[Photo Sphere] Existing graph retained'
+      );
 
-    scope.frames.add(id);
+      return;
+    }
 
-    return id;
+    renderGraph();
   };
+
+  /* END PPI GRAPH TASK PAUSE RESUME V4.15B1.1 */
 
   /* END PPI GRAPH TASK LIFECYCLE V4.15B1 */
 
@@ -7856,8 +8136,6 @@
       // preview is visible. Retry after a delay.
 
       if(!previewDialog.hidden){
-
-        ppiGraphResizeSchedule();
 
         return;
       }
@@ -12802,6 +13080,16 @@
     }
 
     /* END PPI FINAL GRAPH RESTORE V4.14.4 */
+
+    ppiGraphTaskRemember();
+
+    if(
+      document.hidden ||
+      !previewDialog.hidden
+    ){
+
+      ppiGraphTaskPauseActive();
+    }
   }
   function render(drawGraph=true) {
     ppiRefreshGraphInformation();
@@ -12817,7 +13105,18 @@
     selectOptions(byId('ppi-tour-to'),active.images);
     // Saving display settings calls render() while this tab is hidden.
     // A hidden graph has clientWidth=0 and would overlap all panorama cards.
-    if (drawGraph && !byId('ppi-step-edit').hidden) renderGraph();
+    if (drawGraph && !byId('ppi-step-edit').hidden){
+
+      renderGraph();
+
+    }else if(
+      !drawGraph &&
+      !byId('ppi-step-edit').hidden &&
+      ppiGraphTaskCanReuse()
+    ){
+
+      ppiGraphTaskRemember();
+    }
     if (!byId('ppi-step-highlights').hidden) {
       ppiRenderHighlightInformation();
     }
@@ -15630,6 +15929,102 @@
   ppiGraphResizeConnect();
 
   /* END PPI RESPONSIVE GRAPH EVENTS V4.15A3 */
+
+  /* PPI GRAPH PAUSE EVENTS V4.15B1.1 */
+
+  let ppiGraphPauseObserver=null;
+
+  const ppiGraphPauseSync=()=>{
+
+    if(
+      document.hidden ||
+      !previewDialog.hidden ||
+      byId('ppi-step-edit').hidden ||
+      !byId('ppi-tour-graph').getClientRects().length
+    ){
+
+      ppiGraphTaskPauseActive();
+
+      return;
+    }
+
+    if(
+      active &&
+      ppiGraphActiveTaskScope?.paused
+    ){
+
+      ppiGraphTaskRestoreView();
+    }
+  };
+
+  const ppiGraphPauseConnect=()=>{
+
+    ppiGraphPauseObserver?.disconnect();
+
+    ppiGraphPauseObserver=null;
+
+    if(typeof MutationObserver!=='function'){
+      return;
+    }
+
+    ppiGraphPauseObserver=
+      new MutationObserver(ppiGraphPauseSync);
+
+    ppiGraphPauseObserver.observe(
+      previewDialog,
+      {
+        attributes:true,
+        attributeFilter:['hidden']
+      }
+    );
+
+    ppiGraphPauseObserver.observe(
+      byId('ppi-step-edit'),
+      {
+        attributes:true,
+        attributeFilter:['hidden']
+      }
+    );
+
+    ppiGraphPauseObserver.observe(
+      byId('ppi-tour-editor'),
+      {
+        attributes:true,
+        attributeFilter:['hidden','style']
+      }
+    );
+  };
+
+  document.addEventListener(
+    'visibilitychange',
+    ppiGraphPauseSync
+  );
+
+  window.addEventListener(
+    'pagehide',
+    ()=>{
+
+      ppiGraphTaskPauseActive();
+
+      ppiGraphPauseObserver?.disconnect();
+
+      ppiGraphPauseObserver=null;
+    }
+  );
+
+  window.addEventListener(
+    'pageshow',
+    ()=>{
+
+      ppiGraphPauseConnect();
+
+      ppiGraphPauseSync();
+    }
+  );
+
+  ppiGraphPauseConnect();
+
+  /* END PPI GRAPH PAUSE EVENTS V4.15B1.1 */
   show('overview');
   refresh().catch(e=>notify('Touren konnten nicht geladen werden: '+e.message,true));
   setManagementMode('tours');
