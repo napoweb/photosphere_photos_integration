@@ -7277,6 +7277,147 @@
 
   /* END PPI GRAPH PANORAMA INFORMATION V1 */
 
+  /* PPI FINAL GRAPH CACHE V4.14.4 */
+
+  const ppiFinalGraphCache=new Map();
+
+  const ppiFinalGraphMaxLayouts=8;
+  const ppiFinalGraphMaxRoutes=320;
+  const ppiFinalGraphMaxChars=524288;
+
+  const ppiFinalGraphStats={
+    hits:0,
+    misses:0,
+    stores:0,
+    evictions:0
+  };
+
+  const ppiFinalGraphKey=(
+    tourId,width,height,positions,links
+  )=>JSON.stringify([
+    'V4.14.4',
+    String(tourId),
+    width,
+    height,
+    Array.from(
+      positions,
+      ([id,p])=>[String(id),p.x,p.y]
+    ),
+    links.map(link=>[
+      String(link.from),
+      String(link.to)
+    ])
+  ]);
+
+  const ppiFinalGraphUsage=()=>{
+
+    let routes=0;
+    let chars=0;
+
+    for(const entry of ppiFinalGraphCache.values()){
+      routes+=entry.routes.length;
+      chars+=entry.chars;
+    }
+
+    return {
+      layouts:ppiFinalGraphCache.size,
+      routes,
+      chars
+    };
+  };
+
+  const ppiFinalGraphRead=key=>{
+
+    const entry=ppiFinalGraphCache.get(key);
+
+    if(!entry){
+      ppiFinalGraphStats.misses++;
+      return null;
+    }
+
+    ppiFinalGraphStats.hits++;
+
+    ppiFinalGraphCache.delete(key);
+    ppiFinalGraphCache.set(key,entry);
+
+    return entry.routes.map(route=>({...route}));
+  };
+
+  const ppiFinalGraphStore=(key,routes)=>{
+
+    if(typeof key!=='string' ||
+       !Array.isArray(routes) ||
+       !routes.length ||
+       routes.length>ppiFinalGraphMaxRoutes){
+      return false;
+    }
+
+    if(!routes.every((route,index)=>
+      route &&
+      route.index===index &&
+      typeof route.from==='string' &&
+      typeof route.to==='string' &&
+      typeof route.path==='string' &&
+      route.path.length>0 &&
+      route.path.length<=16384 &&
+      /^M\s/i.test(route.path) &&
+      !/NaN|Infinity|undefined/i.test(route.path)
+    )){
+      return false;
+    }
+
+    const stored=routes.map(route=>({
+      index:route.index,
+      from:route.from,
+      to:route.to,
+      path:route.path
+    }));
+
+    const chars=key.length+
+      JSON.stringify(stored).length;
+
+    if(chars>ppiFinalGraphMaxChars)return false;
+
+    ppiFinalGraphCache.delete(key);
+
+    while(ppiFinalGraphCache.size){
+
+      const usage=ppiFinalGraphUsage();
+
+      if(
+        usage.layouts<ppiFinalGraphMaxLayouts &&
+        usage.routes+stored.length<=ppiFinalGraphMaxRoutes &&
+        usage.chars+chars<=ppiFinalGraphMaxChars
+      ){
+        break;
+      }
+
+      const oldest=ppiFinalGraphCache.keys().next();
+
+      if(oldest.done)break;
+
+      ppiFinalGraphCache.delete(oldest.value);
+
+      ppiFinalGraphStats.evictions++;
+    }
+
+    ppiFinalGraphCache.set(
+      key,
+      {routes:stored,chars}
+    );
+
+    ppiFinalGraphStats.stores++;
+
+    return true;
+  };
+
+  const ppiFinalGraphReport=()=>({
+    ...ppiFinalGraphUsage(),
+    ...ppiFinalGraphStats
+  });
+
+  /* END PPI FINAL GRAPH CACHE V4.14.4 */
+
   function renderGraph() {
     const container=byId('ppi-tour-graph'); container.replaceChildren();
     if(window.matchMedia('(max-width:700px)').matches){renderMobileGraph(container);return;}
@@ -8328,6 +8469,102 @@
     /* END PPI GRAPH ROUTE EVALUATION V4.2 */
 
     const links=active.links.slice();
+
+    const ppiFinalGraphSignature=ppiFinalGraphKey(
+      active.id,w,h,positions,links
+    );
+
+    let ppiFinalGraphCached=null;
+
+    if(links.length &&
+       links.length<=ppiFinalGraphMaxRoutes &&
+       count<=24){
+
+      const cached=ppiFinalGraphRead(
+        ppiFinalGraphSignature
+      );
+
+      if(
+        cached &&
+        cached.length===links.length &&
+        cached.every((route,index)=>
+          route.index===index &&
+          route.from===String(links[index].from) &&
+          route.to===String(links[index].to)
+        )
+      ){
+        ppiFinalGraphCached=cached;
+      }
+    }
+
+    let ppiFinalGraphCompleted=false;
+    let ppiFinalGraphCacheable=true;
+
+    const ppiFinalGraphComplete=reason=>{
+
+      if(ppiFinalGraphCompleted)return;
+
+      if(!ppiGraphWorkCurrent())return;
+
+      ppiFinalGraphCompleted=true;
+
+      if(ppiFinalGraphCached)return;
+
+      if(!ppiFinalGraphCacheable ||
+         count>24 ||
+         !links.length ||
+         links.length>ppiFinalGraphMaxRoutes ||
+         ppiGraphRouteRecords.length!==links.length){
+        return;
+      }
+
+      const currentPositions=new Map();
+
+      for(const img of active.images){
+
+        const id=String(img.id);
+        const point=positions.get(id);
+
+        if(!point)return;
+
+        currentPositions.set(id,point);
+      }
+
+      const currentSignature=ppiFinalGraphKey(
+        active.id,
+        Math.max(540,Math.round(container.clientWidth-16)),
+        h,
+        currentPositions,
+        active.links
+      );
+
+      if(currentSignature!==ppiFinalGraphSignature){
+        return;
+      }
+
+      const routes=ppiGraphRouteRecords.map(record=>({
+
+        index:record.index,
+        from:String(record.link.from),
+        to:String(record.link.to),
+        path:record.curve.getAttribute('d')
+      }));
+
+      if(ppiFinalGraphStore(
+        ppiFinalGraphSignature,routes
+      )){
+
+        console.info(
+          '[Photo Sphere] Final graph cache STORE',
+          {
+            reason,
+            tourId:active.id,
+            connections:routes.length,
+            ...ppiFinalGraphReport()
+          }
+        );
+      }
+    };
     const names=new Map(active.images.map(img=>[String(img.id),img.name]));
     let focusedCard=null;
     /* PPI GRAPH PERFORMANCE V4.8 */
@@ -8683,140 +8920,149 @@
       const ax=aEdge.x,ay=aEdge.y,bx=bEdge.x,by=bEdge.y;
       const startPoint={x:ax,y:ay},endPoint={x:bx,y:by};
       const obstacles=rectangles.filter(r=>r.id!==String(link.from)&&r.id!==String(link.to));
-      const originalRoute=()=>{
-        // Prefer near-straight strokes between neighbours. Reverse links naturally
-        // curve to opposite sides because their direction normal is reversed.
-        let best=null;
-        const baseBend=Math.min(36,Math.max(7,d*.065))+lane*9;
-        for(const bend of [baseBend,baseBend*.45,0,-baseBend*.45,-baseBend,baseBend*1.6,-baseBend*1.6]){
-          const control={x:(ax+bx)/2+nx*bend,y:(ay+by)/2+ny*bend};
-          const pts=curvePoints(startPoint,control,endPoint);
-          if(!unobstructed(pts,obstacles))continue;
-          const score=crossingPenalty(pts)*150+closePenalty(pts)*2.4+Math.abs(bend-baseBend)*.45;
-          if(!best||score<best.score)best={score,control,pts};
-        }
-        let dPath;
-        if(best){
-          dPath=`M ${ax} ${ay} Q ${best.control.x} ${best.control.y} ${bx} ${by}`;
+      let dPath;
 
-        }else{
-          const route=detour(startPoint,endPoint,obstacles);
-          dPath=pathForPoints(route||[startPoint,endPoint],obstacles);
+      const cachedRoute=ppiFinalGraphCached?.[index];
 
-        }
-        return dPath;
-      };
+      if(cachedRoute){
+        dPath=cachedRoute.path;
+      }else{
+        const originalRoute=()=>{
+          // Prefer near-straight strokes between neighbours. Reverse links naturally
+          // curve to opposite sides because their direction normal is reversed.
+          let best=null;
+          const baseBend=Math.min(36,Math.max(7,d*.065))+lane*9;
+          for(const bend of [baseBend,baseBend*.45,0,-baseBend*.45,-baseBend,baseBend*1.6,-baseBend*1.6]){
+            const control={x:(ax+bx)/2+nx*bend,y:(ay+by)/2+ny*bend};
+            const pts=curvePoints(startPoint,control,endPoint);
+            if(!unobstructed(pts,obstacles))continue;
+            const score=crossingPenalty(pts)*150+closePenalty(pts)*2.4+Math.abs(bend-baseBend)*.45;
+            if(!best||score<best.score)best={score,control,pts};
+          }
+          let dPath;
+          if(best){
+            dPath=`M ${ax} ${ay} Q ${best.control.x} ${best.control.y} ${bx} ${by}`;
 
-      /* PPI GRAPH ROUTE SELECTION V4.2 */
+          }else{
+            const route=detour(startPoint,endPoint,obstacles);
+            dPath=pathForPoints(route||[startPoint,endPoint],obstacles);
 
-      const safeObstacles=rectangles;
-
-      let best=null;
-
-      const consider=(pathData,preference=0)=>{
-
-        const result=ppiGraphEvaluatePath(
-          pathData,safeObstacles
-        );
-
-        if(!result)return;
-
-        result.score+=preference;
-
-        if(!best ||
-           result.score<best.score-1e-6){
-          best=result;
-        }
-      };
-
-      const baseBend=
-        Math.min(36,Math.max(7,d*.065))+lane*9;
-
-      const bends=[
-        baseBend,
-        baseBend*.45,
-        0,
-        -baseBend*.45,
-        -baseBend,
-        baseBend*1.6,
-        -baseBend*1.6
-      ];
-
-      if(d>330){
-        bends.push(
-          baseBend*1.9,
-          -baseBend*1.9
-        );
-      }
-
-      for(const bend of bends){
-
-        const control={
-          x:(ax+bx)/2+nx*bend,
-          y:(ay+by)/2+ny*bend
+          }
+          return dPath;
         };
 
-        consider(
-          `M ${ax} ${ay} Q ${control.x} ${control.y} ${bx} ${by}`,
-          Math.abs(bend-baseBend)*.45
-        );
-      }
+        /* PPI GRAPH ROUTE SELECTION V4.2 */
 
-      const needsAlternative=
-        !best ||
-        best.crossings>0 ||
-        best.congestion>65;
+        const safeObstacles=rectangles;
 
-      if(needsAlternative){
+        let best=null;
 
-        const route=detour(
-          startPoint,endPoint,safeObstacles,false
-        );
+        const consider=(pathData,preference=0)=>{
 
-        if(route){
-          consider(
-            pathForPoints(route,safeObstacles),
-            24
+          const result=ppiGraphEvaluatePath(
+            pathData,safeObstacles
+          );
+
+          if(!result)return;
+
+          result.score+=preference;
+
+          if(!best ||
+             result.score<best.score-1e-6){
+            best=result;
+          }
+        };
+
+        const baseBend=
+          Math.min(36,Math.max(7,d*.065))+lane*9;
+
+        const bends=[
+          baseBend,
+          baseBend*.45,
+          0,
+          -baseBend*.45,
+          -baseBend,
+          baseBend*1.6,
+          -baseBend*1.6
+        ];
+
+        if(d>330){
+          bends.push(
+            baseBend*1.9,
+            -baseBend*1.9
           );
         }
 
-        if(count<=24 && (
+        for(const bend of bends){
+
+          const control={
+            x:(ax+bx)/2+nx*bend,
+            y:(ay+by)/2+ny*bend
+          };
+
+          consider(
+            `M ${ax} ${ay} Q ${control.x} ${control.y} ${bx} ${by}`,
+            Math.abs(bend-baseBend)*.45
+          );
+        }
+
+        const needsAlternative=
           !best ||
           best.crossings>0 ||
-          best.congestion>65
-        )){
+          best.congestion>65;
 
-          const alternative=detour(
-            startPoint,endPoint,
-            safeObstacles,true
+        if(needsAlternative){
+
+          const route=detour(
+            startPoint,endPoint,safeObstacles,false
           );
 
-          if(alternative){
+          if(route){
             consider(
-              pathForPoints(
-                alternative,safeObstacles
-              ),
-              18
+              pathForPoints(route,safeObstacles),
+              24
             );
           }
+
+          if(count<=24 && (
+            !best ||
+            best.crossings>0 ||
+            best.congestion>65
+          )){
+
+            const alternative=detour(
+              startPoint,endPoint,
+              safeObstacles,true
+            );
+
+            if(alternative){
+              consider(
+                pathForPoints(
+                  alternative,safeObstacles
+                ),
+                18
+              );
+            }
+          }
         }
+
+        // Never silently remove a stored connection.
+        // Keep the established route as a fallback.
+
+        if(!best){
+          ppiFinalGraphCacheable=false;
+          console.warn(
+            'Photo Sphere: Graph routing fallback',
+            link.from,link.to
+          );
+        }
+
+        dPath=best
+          ? best.pathData
+          : originalRoute();
+
+        /* END PPI GRAPH ROUTE SELECTION V4.2 */
       }
-
-      // Never silently remove a stored connection.
-      // Keep the established route as a fallback.
-
-      if(!best){
-        console.warn(
-          'Photo Sphere: Graph routing fallback',
-          link.from,link.to
-        );
-      }
-
-      const dPath=best
-        ? best.pathData
-        : originalRoute();
-
-      /* END PPI GRAPH ROUTE SELECTION V4.2 */
 
       const curve=el('path',{d:dPath,fill:'none',stroke:'#147eae','stroke-width':3.5,'marker-end':'url(#ppi-graph-arrow-046)',class:'ppi-tour-edge-visible'});
       svg.append(curve);
@@ -10350,6 +10596,7 @@
               ppiGraphRouteRecords.length
           }
         );
+        ppiFinalGraphComplete('free-port-skipped');
 
         return;
       }
@@ -10447,6 +10694,7 @@
             )/100
           }
         );
+        ppiFinalGraphComplete('optimized');
       };
 
       const step=()=>{
@@ -10525,6 +10773,7 @@
       if(count>16 ||
          ppiGraphRouteRecords.length>40 ||
          ppiGraphRouteRecords.length<2){
+        ppiFinalGraphComplete('port-skipped');
         return;
       }
 
@@ -10688,7 +10937,10 @@
 
       if(ppiGraphRouteRecords.length<2 ||
          ppiGraphRouteRecords.length>60 ||
-         count>24)return;
+         count>24){
+        ppiFinalGraphComplete('global-skipped');
+        return;
+      }
 
       for(const record of ppiGraphRouteRecords){
 
@@ -10810,6 +11062,8 @@
 
       if(queue.length){
         ppiGraphScheduleWork(step);
+      }else{
+        finish();
       }
     };
 
@@ -11022,8 +11276,48 @@
         ppiGlobalOptimize
       );
     };
-    // Let the editor and cards paint before starting the first batch of arrows.
-    if(links.length)requestAnimationFrame(()=>ppiGraphScheduleWork(drawConnectionBatch));
+    /* PPI FINAL GRAPH RESTORE V4.14.4 */
+
+    if(ppiFinalGraphCached){
+
+      const started=performance.now();
+
+      for(let index=0;index<links.length;index++){
+        drawConnection(links[index],index);
+      }
+
+      ppiFinalGraphCompleted=true;
+
+      console.info(
+        '[Photo Sphere] Final graph cache HIT',
+        {
+          tourId:active.id,
+          connections:ppiGraphRouteRecords.length,
+          restoreMs:Math.round(
+            (performance.now()-started)*100
+          )/100,
+          ...ppiFinalGraphReport()
+        }
+      );
+
+    }else if(links.length){
+
+      console.info(
+        '[Photo Sphere] Final graph cache MISS',
+        {
+          tourId:active.id,
+          connections:links.length,
+          ...ppiFinalGraphReport()
+        }
+      );
+
+      // Keep the original scheduler for cold graphs.
+      requestAnimationFrame(
+        ()=>ppiGraphScheduleWork(drawConnectionBatch)
+      );
+    }
+
+    /* END PPI FINAL GRAPH RESTORE V4.14.4 */
   }
   function render(drawGraph=true) {
     ppiRefreshGraphInformation();
