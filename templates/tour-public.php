@@ -1095,8 +1095,8 @@
   #ppi-public-tour #ppi-public-topbar > .ppi-public-tourname,
   #ppi-public-tour #ppi-public-topbar > .ppi-public-toolbar {
     transition:
-      opacity .60s ease-in-out,
-      transform .60s ease-in-out,
+      opacity .15s ease-in-out,
+      transform .15s ease-in-out,
       visibility 0s;
   }
 

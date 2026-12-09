@@ -3981,7 +3981,7 @@
 
       setCinemaVisible(true);
 
-    },150);
+    },100);
   }
 
   function ppiCinemaHoverLeave(event){
