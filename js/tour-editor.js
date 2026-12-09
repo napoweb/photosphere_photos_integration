@@ -1120,6 +1120,51 @@
 
   const ppiGraphDeleteHandlers=new WeakMap();
 
+  /* PPI INCREMENTAL GRAPH ADD V4.14.4D2 */
+
+  const ppiGraphAddHandlers=new WeakMap();
+
+  const ppiGraphTryIncrementalAdd=link=>{
+
+    const container=byId('ppi-tour-graph');
+
+    if(!container ||
+       !active ||
+       byId('ppi-step-edit').hidden ||
+       window.matchMedia('(max-width:700px)').matches){
+      return false;
+    }
+
+    const board=container.querySelector(
+      '.ppi-tour-board'
+    );
+
+    if(!board ||
+       board.parentNode!==container){
+      return false;
+    }
+
+    const handler=ppiGraphAddHandlers.get(board);
+
+    if(!handler)return false;
+
+    try{
+
+      return handler(link)===true;
+
+    }catch(error){
+
+      console.warn(
+        '[Photo Sphere] Incremental add fallback',
+        error
+      );
+
+      return false;
+    }
+  };
+
+  /* END PPI INCREMENTAL GRAPH ADD V4.14.4D2 */
+
   const ppiGraphTryIncrementalDelete=link=>{
 
     const container=byId('ppi-tour-graph');
@@ -1542,8 +1587,12 @@
       byId('ppi-preview-status').textContent='Zu diesem Ziel gibt es bereits eine Verbindung. Bitte zuerst entfernen.';
       return;
     }
-    active.links.push({from,to,yaw:pendingPoint.yaw,pitch:pendingPoint.pitch});
-    clearPlacement(); sphere?.refreshMarkers();render();
+    const newLink={from,to,yaw:pendingPoint.yaw,pitch:pendingPoint.pitch};
+    active.links.push(newLink);
+    clearPlacement();
+    sphere?.refreshMarkers();
+    const graphUpdated=ppiGraphTryIncrementalAdd(newLink);
+    render(!graphUpdated);
     notify('Wechselpunkt gesetzt. Bitte „Änderungen speichern“ drücken.');
     byId('ppi-preview-status').textContent='Wechselpunkt gespeichert (Entwurf).';
   });
@@ -9151,7 +9200,7 @@
 
     const ppiGraphStartedAt=performance.now();
 
-    const drawConnection=(link,index)=>{
+    const drawConnection=(link,index,preparedRoute=null)=>{
       const a=positions.get(String(link.from)),b=positions.get(String(link.to));
       if(!a||!b)return;
       const dx=b.x-a.x,dy=b.y-a.y,d=Math.hypot(dx,dy);if(d<1)return;
@@ -9161,8 +9210,8 @@
       const sequence=pairKeys.get(directionKey)||[index];
       const lane=sequence.indexOf(index);
       const offset=18+lane*11;
-      const aEdge=attachmentSlots.get(index+':from')||anchorOnCard(a,b,n,offset);
-      const bEdge=attachmentSlots.get(index+':to')||anchorOnCard(b,a,n,offset);
+      const aEdge=preparedRoute?.start||attachmentSlots.get(index+':from')||anchorOnCard(a,b,n,offset);
+      const bEdge=preparedRoute?.end||attachmentSlots.get(index+':to')||anchorOnCard(b,a,n,offset);
       const ax=aEdge.x,ay=aEdge.y,bx=bEdge.x,by=bEdge.y;
       const startPoint={x:ax,y:ay},endPoint={x:bx,y:by};
       const obstacles=rectangles.filter(r=>r.id!==String(link.from)&&r.id!==String(link.to));
@@ -9170,7 +9219,9 @@
 
       const cachedRoute=ppiFinalGraphCached?.[index];
 
-      if(cachedRoute){
+      if(preparedRoute){
+        dPath=preparedRoute.path;
+      }else if(cachedRoute){
         dPath=cachedRoute.path;
       }else{
         const originalRoute=()=>{
@@ -11529,6 +11580,230 @@
         ppiGlobalOptimize
       );
     };
+    /* PPI INCREMENTAL GRAPH PORTS V4.14.4D2 */
+
+    const ppiIncrementalPortCandidates=(id,otherId)=>{
+
+      const p=positions.get(String(id));
+      const other=positions.get(String(otherId));
+
+      if(!p || !other)return [];
+
+      const occupied=[];
+
+      for(const record of ppiGraphRouteRecords){
+
+        if(String(record.link.from)===String(id)){
+          occupied.push(record.start);
+        }
+
+        if(String(record.link.to)===String(id)){
+          occupied.push(record.end);
+        }
+      }
+
+      const length=Math.hypot(
+        other.x-p.x,
+        other.y-p.y
+      )||1;
+
+      const ux=(other.x-p.x)/length;
+      const uy=(other.y-p.y)/length;
+
+      const candidates=[];
+
+      for(const direction of ppiGraphPortDirections){
+
+        const alignment=
+          direction.x*ux+
+          direction.y*uy;
+
+        for(const offset of [
+          0,-24,24,-48,48,-66,66
+        ]){
+
+          const point={
+
+            x:p.x+direction.x*115+
+              direction.y*offset,
+
+            y:p.y+direction.y*88+
+              direction.x*offset
+          };
+
+          const exit={
+
+            x:point.x+direction.x*20,
+
+            y:point.y+direction.y*20
+          };
+
+          if(
+            point.x<0 || point.x>w ||
+            point.y<0 || point.y>h ||
+            exit.x<4 || exit.x>w-4 ||
+            exit.y<4 || exit.y>h-4
+          ){
+            continue;
+          }
+
+          if(
+            rectangles.some(rect=>
+              rect.id!==String(id) &&
+              inside(exit,rect)
+            )
+          ){
+            continue;
+          }
+
+          const nearest=occupied.length
+
+            ? Math.min(
+                ...occupied.map(port=>
+                  Math.hypot(
+                    point.x-port.x,
+                    point.y-port.y
+                  )
+                )
+              )
+
+            : Infinity;
+
+          // Never use an existing occupied port.
+
+          if(nearest<18)continue;
+
+          const score=
+            Math.hypot(
+              exit.x-other.x,
+              exit.y-other.y
+            )+
+            (1-alignment)*65+
+            Math.abs(offset)*.16+
+            Math.max(0,42-nearest)*2;
+
+          candidates.push({
+            point,exit,score
+          });
+        }
+      }
+
+      candidates.sort(
+        (a,b)=>a.score-b.score
+      );
+
+      return candidates.slice(0,6);
+    };
+
+    const ppiIncrementalChooseRoute=link=>{
+
+      const starts=ppiIncrementalPortCandidates(
+        link.from,link.to
+      );
+
+      const ends=ppiIncrementalPortCandidates(
+        link.to,link.from
+      );
+
+      let best=null;
+
+      const combinations=[];
+
+      for(const start of starts){
+
+        for(const end of ends){
+
+          combinations.push({
+            start,end,
+            score:start.score+end.score
+          });
+        }
+      }
+
+      combinations.sort(
+        (a,b)=>a.score-b.score
+      );
+
+      for(const candidate of combinations.slice(0,12)){
+
+        const start=candidate.start.point;
+        const end=candidate.end.point;
+
+        const paths=ppiAdaptiveGraphCurves(
+          start,end,7
+        );
+
+        for(const pathData of paths){
+
+          const result=ppiGraphEvaluatePath(
+            pathData,rectangles
+          );
+
+          if(!result)continue;
+
+          const score=
+            result.score+
+            candidate.score*.08;
+
+          if(!best || score<best.score){
+
+            best={
+              start,end,
+              path:pathData,
+              score,
+              crossings:result.crossings
+            };
+          }
+        }
+      }
+
+      if(!best || best.crossings>0){
+
+        for(const candidate of combinations.slice(0,4)){
+
+          const start=candidate.start.point;
+          const end=candidate.end.point;
+
+          const points=detour(
+            candidate.start.exit,
+            candidate.end.exit,
+            rectangles,true
+          );
+
+          if(!points || !points.length)continue;
+
+          const pathData=pathForPoints(
+            [start,...points,end],
+            rectangles
+          );
+
+          const result=ppiGraphEvaluatePath(
+            pathData,rectangles
+          );
+
+          if(!result)continue;
+
+          const score=
+            result.score+
+            candidate.score*.08;
+
+          if(!best || score<best.score){
+
+            best={
+              start,end,
+              path:pathData,
+              score,
+              crossings:result.crossings
+            };
+          }
+        }
+      }
+
+      return best;
+    };
+
+    /* END PPI INCREMENTAL GRAPH PORTS V4.14.4D2 */
+
     /* PPI LIVE GRAPH DELETE V4.14.4D1 */
 
     ppiGraphDeleteHandlers.set(board,removedLink=>{
@@ -11689,6 +11964,197 @@
 
     /* END PPI LIVE GRAPH DELETE V4.14.4D1 */
 
+    /* PPI LIVE GRAPH ADD V4.14.4D2 */
+
+    ppiGraphAddHandlers.set(board,newLink=>{
+
+      if(!ppiGraphWorkCurrent())return false;
+
+      if(!ppiFinalGraphCompleted)return false;
+
+      if(ppiGraphRouteRecords.length!==links.length){
+        return false;
+      }
+
+      if(String(active.id)!==String(tourId)){
+        return false;
+      }
+
+      if(
+        Math.max(
+          540,
+          Math.round(container.clientWidth-16)
+        )!==w
+      ){
+        return false;
+      }
+
+      if(
+        JSON.stringify(
+          active.images.map(img=>String(img.id))
+        )!==JSON.stringify([...positions.keys()])
+      ){
+        return false;
+      }
+
+      if(
+        active.links.length!==links.length+1 ||
+        active.links[links.length]!==newLink ||
+        !links.every(
+          (link,i)=>link===active.links[i]
+        )
+      ){
+        return false;
+      }
+
+      if(
+        String(newLink.from)===String(newLink.to) ||
+        !positions.has(String(newLink.from)) ||
+        !positions.has(String(newLink.to))
+      ){
+        return false;
+      }
+
+      if(
+        links.some(link=>
+          String(link.from)===String(newLink.from) &&
+          String(link.to)===String(newLink.to)
+        )
+      ){
+        return false;
+      }
+
+      if(
+        !ppiGraphRouteRecords.every(
+          (record,i)=>
+            record.index===i &&
+            record.link===links[i] &&
+            record.curve.parentNode===svg &&
+            record.hit.parentNode===svg &&
+            record.button.parentNode===board
+        )
+      ){
+        return false;
+      }
+
+      const started=performance.now();
+
+      // Rebuild the spatial index using the actual
+      // optimized paths, not original candidate paths.
+
+      ppiGlobalRebuildIndex(null);
+
+      const preparedRoute=ppiIncrementalChooseRoute(
+        newLink
+      );
+
+      if(!preparedRoute){
+
+        console.warn(
+          '[Photo Sphere] Incremental graph ADD fallback',
+          {reason:'no-valid-route'}
+        );
+
+        return false;
+      }
+
+      const oldSignature=ppiFinalGraphSignature;
+
+      const index=links.length;
+
+      // Preserve current visible SVG paths.
+      // Only the new connection will be drawn.
+
+      ppiFinalGraphCached=null;
+      ppiFinalGraphCompleted=false;
+
+      links.push(newLink);
+
+      pairKeys.clear();
+
+      links.forEach((link,i)=>{
+
+        const key=
+          String(link.from)+'>'+
+          String(link.to);
+
+        if(!pairKeys.has(key)){
+          pairKeys.set(key,[]);
+        }
+
+        pairKeys.get(key).push(i);
+      });
+
+      attachmentSlots.set(
+        index+':from',
+        preparedRoute.start
+      );
+
+      attachmentSlots.set(
+        index+':to',
+        preparedRoute.end
+      );
+
+      drawConnection(
+        newLink,index,preparedRoute
+      );
+
+      if(
+        ppiGraphRouteRecords.length!==links.length
+      ){
+        return false;
+      }
+
+      const record=ppiGraphRouteRecords[index];
+
+      if(
+        !record ||
+        record.link!==newLink ||
+        record.curve.getAttribute('d')!==
+          preparedRoute.path
+      ){
+        return false;
+      }
+
+      nextLink=links.length;
+
+      ppiFinalGraphCache.delete(
+        oldSignature
+      );
+
+      ppiFinalGraphSignature=ppiFinalGraphKey(
+        active.id,w,h,positions,links
+      );
+
+      ppiGlobalRebuildIndex(null);
+
+      // Store the complete visible layout immediately.
+      // Existing paths have not been modified.
+
+      ppiFinalGraphComplete(
+        'incremental-add'
+      );
+
+      console.info(
+        '[Photo Sphere] Incremental graph ADD',
+        {
+          from:String(newLink.from),
+          to:String(newLink.to),
+          retainedConnections:index,
+          connections:links.length,
+          retainedCards:count,
+          crossings:preparedRoute.crossings,
+          durationMs:Math.round(
+            (performance.now()-started)*100
+          )/100
+        }
+      );
+
+      return true;
+    });
+
+    /* END PPI LIVE GRAPH ADD V4.14.4D2 */
+
     /* PPI FINAL GRAPH RESTORE V4.14.4 */
 
     if(ppiFinalGraphCached){
@@ -11731,6 +12197,10 @@
       requestAnimationFrame(
         ()=>ppiGraphScheduleWork(drawConnectionBatch)
       );
+    }
+
+    if(!links.length){
+      ppiFinalGraphCompleted=true;
     }
 
     /* END PPI FINAL GRAPH RESTORE V4.14.4 */
@@ -14254,7 +14724,10 @@
     const from=Number(byId('ppi-tour-from').value),to=Number(byId('ppi-tour-to').value);
     if(!from||!to||from===to){notify('Bitte zwei unterschiedliche Panoramen wählen.',true);return;}
     if(active.links.some(x=>x.from===from&&x.to===to)){notify('Diese Verbindung existiert bereits.',true);return;}
-    active.links.push({from,to,yaw:0,pitch:-0.10});render();notify('Verbindung hinzugefügt. Bitte Änderungen speichern.');
+    const newLink={from,to,yaw:0,pitch:-0.10};
+    active.links.push(newLink);
+    const graphUpdated=ppiGraphTryIncrementalAdd(newLink);
+    render(!graphUpdated);notify('Verbindung hinzugefügt. Bitte Änderungen speichern.');
   });
   byId('ppi-tour-save').addEventListener('click',async()=>{
     if(!active)return;
