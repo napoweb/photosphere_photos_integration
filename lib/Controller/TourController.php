@@ -295,7 +295,42 @@ final class TourController extends Controller {
     }
 
     /** Never include a password hash in a response, even for the tour owner. */
+    /* PPI TOUR CONTENT REVISION V4.15DF2 */
+
+    private function tourContentRevision(array $tour): string {
+        return hash(
+            'sha256',
+            json_encode([
+                'id' => $tour['id'] ?? '',
+                'name' => $tour['name'] ?? '',
+                'images' => $tour['images'] ?? [],
+                'links' => $tour['links'] ?? [],
+                'display' => $tour['display'] ?? null,
+                'nonce' => $tour['contentRevisionNonce'] ?? '',
+            ], JSON_THROW_ON_ERROR |
+                JSON_UNESCAPED_UNICODE |
+                JSON_UNESCAPED_SLASHES)
+        );
+    }
+
+    private function tourRevisionMatches(
+        array $tour,
+        mixed $expected
+    ): bool {
+        return is_string($expected)
+            && preg_match('/^[a-f0-9]{64}$/D', $expected) === 1
+            && hash_equals(
+                $this->tourContentRevision($tour),
+                $expected
+            );
+    }
+
+    /* END PPI TOUR CONTENT REVISION V4.15DF2 */
+
     private function publicRecord(array $tour): array {
+        $tour['contentRevision'] = $this->tourContentRevision($tour);
+        unset($tour['contentRevisionNonce']);
+
         $tour['sharePasswordProtected'] = !empty($tour['sharePasswordHash']);
         $tour['shareExpiryTimezone'] = $this->shareExpiryZone($this->userId() ?? '')->getName();
         unset($tour['sharePasswordHash']);
@@ -3024,6 +3059,29 @@ final class TourController extends Controller {
                 $tours = $this->records($uid);
                 foreach ($tours as &$tour) {
                     if ($tour['id'] !== $id) { continue; }
+
+                    /* PPI TOUR REVISION CHECK V4.15DF2 */
+
+                    $expected = $this->request->getParam(
+                        'expectedRevision',
+                        null
+                    );
+
+                    if (!$this->tourRevisionMatches($tour, $expected)) {
+                        return new JSONResponse([
+                            'success' => false,
+                            'conflict' => true,
+                            'message' =>
+                                'Diese Tour wurde zwischenzeitlich geändert. '
+                                . 'Lokale Änderungen wurden nicht gespeichert. '
+                                . 'Bitte Eingaben sichern und die Tour neu laden.',
+                        ], 409, [
+                            'Cache-Control' => 'private, no-store',
+                        ]);
+                    }
+
+                    /* END PPI TOUR REVISION CHECK V4.15DF2 */
+
                     $name = trim((string)$this->request->getParam('name', $tour['name']));
                     if ($name === '' || mb_strlen($name) > 100) { return $this->error('Ungültiger Tourname'); }
                     $rawImages = $this->request->getParam('images', '[]');
@@ -3244,6 +3302,7 @@ final class TourController extends Controller {
                     $tour['images'] = array_values($verified);
                     $tour['links'] = array_values($verifiedLinks);
                     $tour['modified'] = gmdate('c');
+                    $tour['contentRevisionNonce'] = bin2hex(random_bytes(16));
                     $this->persist($uid, $tours);
                     $this->queuePanoramas($uid, $tour['images']);
                     return new JSONResponse(['success' => true, 'tour' => $this->publicRecord($tour)]);

@@ -1693,6 +1693,13 @@
     ppiTourAutoMessage(active ? 'Gespeichert ✓' : '');
   }
   function ppiTourAutoSchedule() {
+    if(active && ppiTourConflictedSessions.has(active)){
+
+      ppiTourAutoMessage(ppiTourConflictMessage,true);
+
+      return;
+    }
+
     if (!active || !ppiTourAutoId || String(active.id)!==ppiTourAutoId || ppiTourAutoManual) return;
     if (ppiTourAutoSignature(ppiTourAutoValues())===ppiTourAutoLast) return;
     if (ppiTourAutoTimer!==null) clearTimeout(ppiTourAutoTimer);
@@ -1700,6 +1707,13 @@
     ppiTourAutoMessage('Speichere …');
   }
   async function ppiTourAutoFlush() {
+    if(active && ppiTourConflictedSessions.has(active)){
+
+      ppiTourAutoMessage(ppiTourConflictMessage,true);
+
+      return;
+    }
+
     if (ppiTourAutoBusy || ppiTourAutoManual || !active || String(active.id)!==ppiTourAutoId) return;
     const values=ppiTourAutoValues();
     const signature=ppiTourAutoSignature(values);
@@ -1869,7 +1883,68 @@
     el.classList.toggle('ppi-notice-error', error);
     el.classList.toggle('ppi-notice-success', !error);
   }
+  /* PPI CLIENT REVISION CONTROL V4.15DF2 */
+
+  const ppiTourConfirmedRevisions=new WeakMap();
+
+  const ppiTourConflictedSessions=new WeakSet();
+
+  const ppiValidTourRevision=value=>
+    typeof value==='string' &&
+    /^[a-f0-9]{64}$/.test(value);
+
+  const ppiGetTourRevision=tour=>
+    ppiTourConfirmedRevisions.get(tour) ??
+    tour?.contentRevision ??
+    null;
+
+  const ppiTourConflictMessage=
+    'Speicherkonflikt: Diese Tour wurde zwischenzeitlich geändert. '+
+    'Bitte lokale Eingaben sichern und die Tour neu laden.';
+
+  /* END PPI CLIENT REVISION CONTROL V4.15DF2 */
+
   async function request(url, method = 'GET', data = null) {
+
+    const requestSession=active;
+
+    const contentSave=Boolean(
+      requestSession &&
+      method==='POST' &&
+      url===`${api}/${encodeURIComponent(requestSession.id)}`
+    );
+
+    const shareSave=Boolean(
+      requestSession &&
+      method==='POST' &&
+      url.startsWith(
+        `${api}/${encodeURIComponent(requestSession.id)}/share`
+      )
+    );
+
+    const expectedRevision=contentSave || shareSave
+      ? ppiGetTourRevision(requestSession)
+      : null;
+
+    if(contentSave){
+
+      if(ppiTourConflictedSessions.has(requestSession)){
+
+        throw new Error(ppiTourConflictMessage);
+      }
+
+      if(!ppiValidTourRevision(expectedRevision)){
+
+        throw new Error(
+          'Speicherrevision fehlt. Bitte die Seite neu laden.'
+        );
+      }
+
+      data={
+        ...data,
+        expectedRevision
+      };
+    }
     const headers = {'Accept':'application/json'};
     const token = window.OC?.requestToken || document.querySelector('head[data-requesttoken]')?.dataset.requesttoken;
     if (token) headers.requesttoken = token;
@@ -1919,9 +1994,68 @@
 
       error.status = response.status;
       error.busy = result?.busy === true;
+      error.conflict = result?.conflict === true;
+
+      if(contentSave && error.conflict){
+
+        ppiTourConflictedSessions.add(requestSession);
+
+        if(active===requestSession){
+
+          ppiTourAutoFailed=true;
+
+          if(ppiTourAutoTimer!==null){
+
+            clearTimeout(ppiTourAutoTimer);
+            ppiTourAutoTimer=null;
+          }
+
+          ppiTourAutoMessage(
+            ppiTourConflictMessage,
+            true
+          );
+        }
+      }
 
       throw error;
     }
+    if(contentSave){
+
+      if(
+        !result?.tour ||
+        String(result.tour.id)!==String(requestSession.id) ||
+        !ppiValidTourRevision(result.tour.contentRevision)
+      ){
+
+        ppiTourConflictedSessions.add(requestSession);
+
+        throw new Error(
+          'Speicherung nicht sicher bestätigt. Bitte Tourstand prüfen.'
+        );
+      }
+
+      if(active===requestSession){
+
+        ppiTourConfirmedRevisions.set(
+          requestSession,
+          result.tour.contentRevision
+        );
+
+      }else{
+
+        throw new Error(
+          'Die ursprüngliche Bearbeitungssitzung ist nicht mehr aktiv.'
+        );
+      }
+    }
+
+    if(shareSave && active!==requestSession){
+
+      throw new Error(
+        'Die Freigabe wurde verarbeitet. Die Tour ist nicht mehr aktiv.'
+      );
+    }
+
     return result;
   }
   function tourPublicUrl(tour) {
@@ -7210,10 +7344,64 @@
       list.append(card);
     }
   }
+  /* PPI SHARE RESPONSE ISOLATION V4.15DF2 */
+
+  function ppiApplyTourShareResponse(tour){
+
+    if(
+      !active ||
+      !tour ||
+      String(active.id)!==String(tour.id)
+    ){
+
+      throw new Error('Tour-Sitzung nicht mehr aktiv.');
+    }
+
+    const revision=ppiGetTourRevision(active);
+
+    if(
+      !ppiValidTourRevision(tour.contentRevision) ||
+      tour.contentRevision!==revision
+    ){
+
+      ppiTourConflictedSessions.add(active);
+
+      ppiTourAutoFailed=true;
+
+      ppiTourAutoMessage(
+        ppiTourConflictMessage,
+        true
+      );
+    }
+
+    // Only copy sharing metadata. Preserve the local
+    // graph, name, display and revision of the draft.
+
+    for(const key of [
+      'publicToken',
+      'shareExpiresOn',
+      'shareExpiryTimezone',
+      'sharePasswordProtected',
+      'shareLinks'
+    ]){
+
+      if(Object.prototype.hasOwnProperty.call(tour,key)){
+
+        active[key]=clone(tour[key]);
+
+      }else{
+
+        delete active[key];
+      }
+    }
+  }
+
+  /* END PPI SHARE RESPONSE ISOLATION V4.15DF2 */
+
   async function extraAction(linkId,action,fields={}){
     try{
       const response=await request(`${api}/${encodeURIComponent(active.id)}/share/links/${encodeURIComponent(linkId)}`,'POST',{action,...fields});
-      active=clone(response.tour);updateShareUi();await refresh();notify(action==='revoke'?'Freigabelink widerrufen.':'Freigabelink aktualisiert.');
+      ppiApplyTourShareResponse(response.tour);updateShareUi();await refresh();notify(action==='revoke'?'Freigabelink widerrufen.':'Freigabelink aktualisiert.');
     }catch(e){notify('Freigabelink konnte nicht geändert werden: '+e.message,true);}
   }
   byId('ppi-extra-create').addEventListener('click',async()=>{
@@ -7225,7 +7413,7 @@
     if(!confirm('Neuen öffentlichen Link anlegen? Jeder mit diesem Link kann die gespeicherten Panoramen der Tour ansehen.'))return;
     try{
       const response=await request(`${api}/${encodeURIComponent(active.id)}/share/links`,'POST',{name,expiresOn,password});
-      active=clone(response.tour);
+      ppiApplyTourShareResponse(response.tour);
       byId('ppi-extra-name').value='';byId('ppi-extra-expiry').value='';byId('ppi-extra-password').value='';
       updateShareUi();await refresh();notify('Zusätzlicher Freigabelink erstellt.');
     }catch(e){notify('Freigabelink konnte nicht erstellt werden: '+e.message,true);}
@@ -7257,12 +7445,31 @@
     if (!confirm('Ein öffentlicher Link erlaubt jedem mit diesem Link Zugriff auf alle Bilder dieser Tour. Fortfahren?')) return;
     try {
       // Save current editor state first; only validated images can be published.
+      const publishSession=active;
+
+      const publishSnapshot=ppiManualSaveSnapshot();
+
       const saved = await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
         name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links)});
+      if(
+        active!==publishSession ||
+        ppiManualSaveSnapshot()!==publishSnapshot
+      ){
+
+        throw new Error(
+          'Tour wurde während der Speicherung geändert. '+
+          'Bitte erneut speichern und freigeben.'
+        );
+      }
+
       active=clone(saved.tour);
+
+      render();
+
+      ppiTourAutoReset();
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share`,'POST',
         {enabled:'1',expiresOn:byId('ppi-share-expiry').value});
-      active=clone(data.tour);updateShareUi();await refresh();
+      ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();
       if (data.url) byId('ppi-share-link').value=data.url;
       notify('Öffentlicher Testlink erstellt. Jeder mit dem Link kann die Bilder dieser Tour ansehen.');
     } catch(e){notify('Freigabe fehlgeschlagen: '+e.message,true);}
@@ -7271,7 +7478,7 @@
     if (!active || !confirm('Öffentlichen Link wirklich deaktivieren?'))return;
     try {
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share`,'POST',{enabled:'0'});
-      active=clone(data.tour);updateShareUi();await refresh();notify('Freigabe deaktiviert. Der bisherige Link ist ungültig.');
+      ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();notify('Freigabe deaktiviert. Der bisherige Link ist ungültig.');
     }catch(e){notify('Freigabe konnte nicht deaktiviert werden: '+e.message,true);}
   });
   byId('ppi-share-expiry-save').addEventListener('click',async()=>{
@@ -7279,7 +7486,7 @@
     try{
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share`,'POST',
         {enabled:'1',expiresOn:byId('ppi-share-expiry').value});
-      active=clone(data.tour);updateShareUi();await refresh();notify('Ablaufdatum gespeichert.');
+      ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();notify('Ablaufdatum gespeichert.');
     }catch(e){notify('Ablaufdatum konnte nicht gespeichert werden: '+e.message,true);}
   });
   byId('ppi-share-rotate').addEventListener('click',async()=>{
@@ -7287,7 +7494,7 @@
     try{
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share`,'POST',
         {enabled:'1',rotate:'1',expiresOn:byId('ppi-share-expiry').value});
-      active=clone(data.tour);updateShareUi();await refresh();notify('Neuer Link erstellt. Alter Token widerrufen.');
+      ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();notify('Neuer Link erstellt. Alter Token widerrufen.');
     }catch(e){notify('Token konnte nicht erneuert werden: '+e.message,true);}
   });
   byId('ppi-share-custom-save').addEventListener('click',async()=>{
@@ -7301,7 +7508,7 @@
     try{
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share`,'POST',
         {enabled:'1',customToken:wanted,expiresOn:byId('ppi-share-expiry').value});
-      active=clone(data.tour);updateShareUi();await refresh();notify('Wunsch-Token übernommen. Der alte Link ist ungültig.');
+      ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();notify('Wunsch-Token übernommen. Der alte Link ist ungültig.');
     }catch(e){notify('Wunsch-Token konnte nicht gespeichert werden: '+e.message,true);}
   });
   byId('ppi-share-password-save').addEventListener('click',async()=>{
@@ -7311,7 +7518,7 @@
     try{
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share/password`,'POST',
         {action:'set',password:field.value});
-      field.value='';active=clone(data.tour);updateShareUi();await refresh();
+      field.value='';ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();
       notify('Passwortschutz gespeichert. Bereits entsperrte Besucher müssen sich neu anmelden.');
     }catch(e){notify('Passwort konnte nicht gespeichert werden: '+e.message,true);}
   });
@@ -7319,7 +7526,7 @@
     if(!active?.publicToken || !confirm('Passwortschutz wirklich entfernen? Jeder mit dem Link kann die Tour dann ohne Passwort öffnen.'))return;
     try{
       const data=await request(`${api}/${encodeURIComponent(active.id)}/share/password`,'POST',{action:'remove'});
-      byId('ppi-share-password').value='';active=clone(data.tour);updateShareUi();await refresh();
+      byId('ppi-share-password').value='';ppiApplyTourShareResponse(data.tour);updateShareUi();await refresh();
       notify('Passwortschutz entfernt. Der Link ist jetzt ohne Passwort erreichbar.');
     }catch(e){notify('Passwortschutz konnte nicht entfernt werden: '+e.message,true);}
   });
