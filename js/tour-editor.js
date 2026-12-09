@@ -7765,7 +7765,7 @@
   const ppiFinalGraphKey=(
     tourId,width,height,positions,links
   )=>JSON.stringify([
-    'V4.18.7',
+    'V4.18.8',
     String(tourId),
     width,
     height,
@@ -7974,7 +7974,7 @@
   /* PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
 
   const ppiPersistentGraphFormat=
-    'routing-v4.18.7-1';
+    'routing-v4.18.8-1';
 
   const ppiPersistentGraphDatabase=
     'photosphere-editor-graph-cache';
@@ -8061,7 +8061,7 @@
     if(
       !Array.isArray(signature) ||
       signature.length!==6 ||
-      signature[0]!=='V4.18.7' ||
+      signature[0]!=='V4.18.8' ||
       typeof signature[1]!=='string' ||
       !signature[1] ||
       !Number.isFinite(signature[2]) ||
@@ -10105,6 +10105,88 @@
 
   /* END PPI GRAPH EVENT LIFECYCLE V4.15B2.2 */
 
+  /* PPI GRAPH IDLE OPTIMIZATION V4.18.8 */
+
+  const ppiGraphIdleDelay=3000;
+
+  const ppiGraphIdleAllowed=(
+    panoramas,connections
+  )=>
+    panoramas>=2 &&
+    panoramas<=24 &&
+    connections>=2 &&
+    connections<=60;
+
+  const ppiGraphIdleSignature=tour=>
+    JSON.stringify([
+      String(tour.id),
+      tour.images.map(image=>String(image.id)),
+      tour.links.map(link=>[
+        String(link.from),
+        String(link.to)
+      ])
+    ]);
+
+  const ppiGraphIdleCancel=scope=>{
+
+    if(!scope || !scope.ppiIdleJob)return;
+
+    const job=scope.ppiIdleJob;
+
+    scope.ppiIdleJob=null;
+
+    ppiGraphTaskDisarm(scope,job);
+
+    scope.jobs.delete(job);
+  };
+
+  const ppiGraphIdleSchedule=(
+    scope,tour,run
+  )=>{
+
+    if(
+      !ppiGraphTaskScopeCurrent(scope) ||
+      !tour
+    )return false;
+
+    ppiGraphIdleCancel(scope);
+
+    if(!ppiGraphIdleAllowed(
+      tour.images.length,
+      tour.links.length
+    ))return false;
+
+    const tourId=String(tour.id);
+
+    const signature=
+      ppiGraphIdleSignature(tour);
+
+    scope.ppiIdleJob=
+      ppiGraphTaskTimeout(
+        scope,
+        ()=>{
+
+          scope.ppiIdleJob=null;
+
+          if(
+            !ppiGraphTaskScopeCurrent(scope) ||
+            !active ||
+            String(active.id)!==tourId ||
+            ppiGraphIdleSignature(active)!==
+              signature
+          )return;
+
+          run(signature);
+
+        },
+        ppiGraphIdleDelay
+      );
+
+    return Boolean(scope.ppiIdleJob);
+  };
+
+  /* END PPI GRAPH IDLE OPTIMIZATION V4.18.8 */
+
   /* PPI RESPONSIVE GRAPH V4.15A3 */
 
   const ppiGraphResizeDelay=350;
@@ -10354,7 +10436,7 @@
 
   /* END PPI RESPONSIVE GRAPH V4.15A3 */
 
-  function renderGraph() {
+  function renderGraph(forceOptimization=false) {
     const ppiGraphTaskScope=ppiGraphTaskScopeBegin();
     ppiGraphResizeRecord();
     const container=byId('ppi-tour-graph'); container.replaceChildren();
@@ -11418,9 +11500,11 @@
        links.length<=ppiFinalGraphMaxRoutes &&
        count<=24){
 
-      const cached=ppiFinalGraphRead(
-        ppiFinalGraphSignature
-      );
+      const cached=forceOptimization
+        ? null
+        : ppiFinalGraphRead(
+            ppiFinalGraphSignature
+          );
 
       if(
         cached &&
@@ -11473,6 +11557,75 @@
 
         return;
       }
+
+      /* PPI GRAPH IDLE COMPLETION V4.18.8 */
+
+      if(
+        reason==='incremental-add' ||
+        reason==='incremental-delete'
+      ){
+
+        // First complete the visible incremental
+        // graph and its internal attachment indexes.
+
+        ppiFinalGraphCompleted=true;
+
+        if(!ppiGraphSynchronizeIndexes()){
+
+          ppiFinalGraphReject(
+            'graph-index-inconsistent'
+          );
+
+          return;
+        }
+
+        // A provisional graph must never become
+        // the persistent final layout.
+
+        ppiGraphIdleSchedule(
+          ppiGraphTaskScope,
+          active,
+          signature=>{
+
+            ppiGraphScheduleWork(()=>{
+
+              if(
+                !ppiGraphWorkCurrent() ||
+                !active ||
+                ppiGraphIdleSignature(active)!==
+                  signature
+              )return;
+
+              console.info(
+                '[Photo Sphere] Idle optimization START V4.18.8',
+                {
+                  tourId:String(active.id),
+                  connections:active.links.length,
+                  delay:ppiGraphIdleDelay
+                }
+              );
+
+              renderGraph(true);
+            });
+          }
+        );
+
+        console.info(
+          '[Photo Sphere] Provisional graph V4.18.8',
+          {
+            reason,
+            tourId:String(active.id),
+            connections:active.links.length,
+            scheduled:Boolean(
+              ppiGraphTaskScope.ppiIdleJob
+            )
+          }
+        );
+
+        return;
+      }
+
+      /* END PPI GRAPH IDLE COMPLETION V4.18.8 */
 
       ppiActiveGraphRefine(reason);
 
