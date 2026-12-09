@@ -7560,7 +7560,259 @@
 
   /* END PPI FINAL GRAPH CACHE V4.14.4 */
 
+  /* PPI RESPONSIVE GRAPH V4.15A3 */
+
+  const ppiGraphResizeDelay=350;
+
+  let ppiGraphResizeTimer=null;
+  let ppiGraphResizeObserver=null;
+  let ppiGraphResizeRendered=null;
+  let ppiGraphResizePending=null;
+  let ppiGraphResizePaused=false;
+
+  const ppiGraphResizeMeasure=()=>{
+
+    const container=byId('ppi-tour-graph');
+    const step=byId('ppi-step-edit');
+
+    if(
+      !active ||
+      !container ||
+      !step ||
+      step.hidden ||
+      document.hidden ||
+      !container.isConnected ||
+      !container.getClientRects().length ||
+      container.clientWidth<=0
+    ){
+      return null;
+    }
+
+    const mobile=window.matchMedia(
+      '(max-width:700px)'
+    ).matches;
+
+    return {
+
+      tourId:String(active.id),
+
+      mobile,
+
+      width:mobile
+        ? 0
+        : Math.max(
+            540,
+            Math.round(
+              container.clientWidth-16
+            )
+          )
+    };
+  };
+
+  const ppiGraphResizeSame=(a,b)=>
+    Boolean(
+      a &&
+      b &&
+      a.tourId===b.tourId &&
+      a.mobile===b.mobile &&
+      a.width===b.width
+    );
+
+  const ppiGraphResizeCancel=()=>{
+
+    if(ppiGraphResizeTimer!==null){
+
+      clearTimeout(
+        ppiGraphResizeTimer
+      );
+
+      ppiGraphResizeTimer=null;
+    }
+
+    ppiGraphResizePending=null;
+  };
+
+  const ppiGraphResizeRecord=()=>{
+
+    ppiGraphResizeCancel();
+
+    ppiGraphResizeRendered=
+      ppiGraphResizeMeasure();
+  };
+
+  const ppiGraphResizeSchedule=()=>{
+
+    if(ppiGraphResizePaused)return;
+
+    const measured=
+      ppiGraphResizeMeasure();
+
+    if(
+      !measured ||
+      ppiGraphResizeSame(
+        measured,
+        ppiGraphResizeRendered
+      )
+    ){
+
+      ppiGraphResizeCancel();
+
+      return;
+    }
+
+    // Ignore height-only observer callbacks and
+    // repeated notifications for the same width.
+
+    if(
+      ppiGraphResizeTimer!==null &&
+      ppiGraphResizeSame(
+        measured,
+        ppiGraphResizePending
+      )
+    ){
+      return;
+    }
+
+    ppiGraphResizeCancel();
+
+    ppiGraphResizePending=measured;
+
+    const session=active;
+
+    ppiGraphResizeTimer=setTimeout(()=>{
+
+      ppiGraphResizeTimer=null;
+
+      const expected=
+        ppiGraphResizePending;
+
+      ppiGraphResizePending=null;
+
+      if(
+        ppiGraphResizePaused ||
+        active!==session
+      ){
+        return;
+      }
+
+      const current=
+        ppiGraphResizeMeasure();
+
+      if(
+        !current ||
+        ppiGraphResizeSame(
+          current,
+          ppiGraphResizeRendered
+        )
+      ){
+        return;
+      }
+
+      // Another size change occurred without an
+      // observer notification. Debounce again.
+
+      if(
+        !ppiGraphResizeSame(
+          current,
+          expected
+        )
+      ){
+
+        ppiGraphResizeSchedule();
+
+        return;
+      }
+
+      // Avoid replacing the graph while a panorama
+      // preview is visible. Retry after a delay.
+
+      if(!previewDialog.hidden){
+
+        ppiGraphResizeSchedule();
+
+        return;
+      }
+
+      const previous=
+        ppiGraphResizeRendered;
+
+      renderGraph();
+
+      console.info(
+        '[Photo Sphere] Responsive graph update',
+        {
+
+          tourId:current.tourId,
+
+          previousWidth:
+            previous?.width??null,
+
+          width:current.width,
+
+          mobile:current.mobile
+        }
+      );
+
+    },ppiGraphResizeDelay);
+  };
+
+  const ppiGraphResizeConnect=()=>{
+
+    if(ppiGraphResizeObserver){
+
+      ppiGraphResizeObserver.disconnect();
+
+      ppiGraphResizeObserver=null;
+    }
+
+    const container=byId(
+      'ppi-tour-graph'
+    );
+
+    if(
+      container &&
+      typeof ResizeObserver==='function'
+    ){
+
+      ppiGraphResizeObserver=
+        new ResizeObserver(()=>{
+
+          ppiGraphResizeSchedule();
+        });
+
+      ppiGraphResizeObserver.observe(
+        container
+      );
+    }
+  };
+
+  const ppiGraphResizePageHide=()=>{
+
+    ppiGraphResizePaused=true;
+
+    ppiGraphResizeCancel();
+
+    if(ppiGraphResizeObserver){
+
+      ppiGraphResizeObserver.disconnect();
+
+      ppiGraphResizeObserver=null;
+    }
+  };
+
+  const ppiGraphResizePageShow=()=>{
+
+    ppiGraphResizePaused=false;
+
+    ppiGraphResizeConnect();
+
+    ppiGraphResizeSchedule();
+  };
+
+  /* END PPI RESPONSIVE GRAPH V4.15A3 */
+
   function renderGraph() {
+    ppiGraphResizeRecord();
     const container=byId('ppi-tour-graph'); container.replaceChildren();
     if(window.matchMedia('(max-width:700px)').matches){renderMobileGraph(container);return;}
     if (!active.images.length) {
@@ -15208,11 +15460,41 @@
     try{await request(`${api}/${encodeURIComponent(active.id)}`,'DELETE');active=null;await refresh();show('overview');notify('Tour gelöscht.');}
     catch(e){notify(e.message,true);}
   });
-  let mobileGraphState=window.matchMedia('(max-width:700px)').matches;
-  window.addEventListener('resize',()=>{
-    const next=window.matchMedia('(max-width:700px)').matches;
-    if(next!==mobileGraphState){mobileGraphState=next;if(active&&!byId('ppi-step-edit').hidden)renderGraph();}
-  });
+  /* PPI RESPONSIVE GRAPH EVENTS V4.15A3 */
+
+  window.addEventListener(
+    'resize',
+    ppiGraphResizeSchedule
+  );
+
+  document.addEventListener(
+    'visibilitychange',
+    ()=>{
+
+      if(document.hidden){
+
+        ppiGraphResizeCancel();
+
+      }else{
+
+        ppiGraphResizeSchedule();
+      }
+    }
+  );
+
+  window.addEventListener(
+    'pagehide',
+    ppiGraphResizePageHide
+  );
+
+  window.addEventListener(
+    'pageshow',
+    ppiGraphResizePageShow
+  );
+
+  ppiGraphResizeConnect();
+
+  /* END PPI RESPONSIVE GRAPH EVENTS V4.15A3 */
   show('overview');
   refresh().catch(e=>notify('Touren konnten nicht geladen werden: '+e.message,true));
   setManagementMode('tours');
