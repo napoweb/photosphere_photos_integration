@@ -4059,6 +4059,7 @@
     });
   }
   function setSetupStep(step) {
+    if(step!=='edit'){ppiGraphTaskCancelActive();}
     ppiRefreshGraphInformation();
     const share=step==='share',
           design=step==='design',
@@ -6943,6 +6944,7 @@
   });
   root.querySelectorAll('.ppi-setup-tab:not(:disabled)').forEach(tab=>tab.addEventListener('click',()=>setSetupStep(tab.dataset.step)));
   async function openTour(tour,step='edit') {
+    ppiGraphTaskCancelActive();
     ppiStartPickMode=false;
     ppiStartUpdatePickButton();
     active=clone(tour);
@@ -7560,6 +7562,133 @@
 
   /* END PPI FINAL GRAPH CACHE V4.14.4 */
 
+  /* PPI GRAPH TASK LIFECYCLE V4.15B1 */
+
+  let ppiGraphActiveTaskScope=null;
+
+  const ppiGraphTaskScopeCreate=()=>({
+
+    cancelled:false,
+
+    timers:new Set(),
+
+    frames:new Set()
+  });
+
+  const ppiGraphTaskScopeCancel=scope=>{
+
+    if(!scope || scope.cancelled){
+      return;
+    }
+
+    scope.cancelled=true;
+
+    for(const id of scope.timers){
+
+      clearTimeout(id);
+    }
+
+    for(const id of scope.frames){
+
+      cancelAnimationFrame(id);
+    }
+
+    scope.timers.clear();
+    scope.frames.clear();
+  };
+
+  const ppiGraphTaskCancelActive=()=>{
+
+    const scope=ppiGraphActiveTaskScope;
+
+    ppiGraphActiveTaskScope=null;
+
+    if(!scope)return;
+
+    const timers=scope.timers.size;
+    const frames=scope.frames.size;
+
+    ppiGraphTaskScopeCancel(scope);
+
+    if(timers || frames){
+
+      console.info(
+        '[Photo Sphere] Graph tasks cancelled',
+        {timers,frames}
+      );
+    }
+  };
+
+  const ppiGraphTaskScopeBegin=()=>{
+
+    ppiGraphTaskCancelActive();
+
+    const scope=ppiGraphTaskScopeCreate();
+
+    ppiGraphActiveTaskScope=scope;
+
+    return scope;
+  };
+
+  const ppiGraphTaskScopeCurrent=scope=>
+    Boolean(
+
+      scope &&
+
+      !scope.cancelled &&
+
+      ppiGraphActiveTaskScope===scope
+    );
+
+  const ppiGraphTaskTimeout=(
+    scope,callback,delay=0
+  )=>{
+
+    if(!ppiGraphTaskScopeCurrent(scope)){
+      return null;
+    }
+
+    const id=setTimeout(()=>{
+
+      scope.timers.delete(id);
+
+      if(!ppiGraphTaskScopeCurrent(scope)){
+        return;
+      }
+
+      callback();
+
+    },delay);
+
+    scope.timers.add(id);
+
+    return id;
+  };
+
+  const ppiGraphTaskFrame=(scope,callback)=>{
+
+    if(!ppiGraphTaskScopeCurrent(scope)){
+      return null;
+    }
+
+    const id=requestAnimationFrame(timestamp=>{
+
+      scope.frames.delete(id);
+
+      if(!ppiGraphTaskScopeCurrent(scope)){
+        return;
+      }
+
+      callback(timestamp);
+    });
+
+    scope.frames.add(id);
+
+    return id;
+  };
+
+  /* END PPI GRAPH TASK LIFECYCLE V4.15B1 */
+
   /* PPI RESPONSIVE GRAPH V4.15A3 */
 
   const ppiGraphResizeDelay=350;
@@ -7812,6 +7941,7 @@
   /* END PPI RESPONSIVE GRAPH V4.15A3 */
 
   function renderGraph() {
+    const ppiGraphTaskScope=ppiGraphTaskScopeBegin();
     ppiGraphResizeRecord();
     const container=byId('ppi-tour-graph'); container.replaceChildren();
     if(window.matchMedia('(max-width:700px)').matches){renderMobileGraph(container);return;}
@@ -9205,6 +9335,7 @@
       );
 
     const ppiGraphWorkCurrent=()=>
+      ppiGraphTaskScopeCurrent(ppiGraphTaskScope) &&
       board.parentNode===container &&
       Boolean(active) &&
       active.id===tourId &&
@@ -9318,11 +9449,11 @@
 
         if(delay>0){
 
-          setTimeout(
+          ppiGraphTaskTimeout(ppiGraphTaskScope,
             ()=>{
               if(!ppiGraphWorkCurrent())return;
 
-              requestAnimationFrame(run);
+              ppiGraphTaskFrame(ppiGraphTaskScope,run);
             },
             delay
           );
@@ -9380,11 +9511,11 @@
       // Avoid chaining all expensive callbacks
       // directly into the rendering phase.
 
-      setTimeout(
+      ppiGraphTaskTimeout(ppiGraphTaskScope,
         ()=>{
           if(!ppiGraphWorkCurrent())return;
 
-          requestAnimationFrame(run);
+          ppiGraphTaskFrame(ppiGraphTaskScope,run);
         },
         0
       );
@@ -12657,9 +12788,13 @@
       );
 
       // Keep the original scheduler for cold graphs.
-      requestAnimationFrame(
-        ()=>ppiGraphScheduleWork(drawConnectionBatch)
-      );
+      if(links.length){
+
+        ppiGraphTaskFrame(
+          ppiGraphTaskScope,
+          ()=>ppiGraphScheduleWork(drawConnectionBatch)
+        );
+      }
     }
 
     if(!links.length){
@@ -15173,7 +15308,7 @@
     const name=prompt('Wie soll die neue Tour heißen?');if(name===null)return;
     try{const data=await request(api,'POST',{name});await refresh();openTour(data.tour);notify('Tour erstellt. Jetzt Panoramen hinzufügen.');}catch(e){notify(e.message,true);}
   });
-  byId('ppi-tour-back').addEventListener('click',()=>{active=null;show('overview');refresh().catch(e=>notify(e.message,true));});
+  byId('ppi-tour-back').addEventListener('click',()=>{ppiGraphTaskCancelActive();active=null;show('overview');refresh().catch(e=>notify(e.message,true));});
   byId('ppi-tour-add').addEventListener('click',event=>{
     event.preventDefault();
     // Always start a new picker session with panoramas not yet in this tour.
