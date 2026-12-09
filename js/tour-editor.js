@@ -1220,8 +1220,9 @@
     active.links = active.links.filter(item => item !== link);
 
     const graphUpdated=ppiGraphTryIncrementalDelete(link);
-
-    render(!graphUpdated);
+    const snapshotUpdated=
+      ppiGraphTaskCommitIncremental(graphUpdated);
+    render(!graphUpdated || !snapshotUpdated);
 
     if (fromPreview) {
       sphere?.refreshMarkers();
@@ -1611,7 +1612,9 @@
     clearPlacement();
     sphere?.refreshMarkers();
     const graphUpdated=ppiGraphTryIncrementalAdd(newLink);
-    render(!graphUpdated);
+    const snapshotUpdated=
+      ppiGraphTaskCommitIncremental(graphUpdated);
+    render(!graphUpdated || !snapshotUpdated);
     notify('Wechselpunkt gesetzt. Bitte „Änderungen speichern“ drücken.');
     byId('ppi-preview-status').textContent='Wechselpunkt gespeichert (Entwurf).';
   });
@@ -7969,6 +7972,146 @@
 
   /* END PPI GRAPH TASK LIFECYCLE V4.15B1 */
 
+  /* PPI GRAPH SNAPSHOT COMMIT V4.15B2.1 */
+
+  const ppiGraphTaskCommitIncremental=(
+    graphUpdated
+  )=>{
+
+    if(graphUpdated!==true){
+      return false;
+    }
+
+    const scope=ppiGraphActiveTaskScope;
+
+    if(
+      !ppiGraphTaskScopeCurrent(scope) ||
+      !scope.board ||
+      !scope.snapshot ||
+      !active
+    ){
+      return false;
+    }
+
+    const container=byId('ppi-tour-graph');
+
+    if(
+      !container ||
+      scope.board.parentNode!==container ||
+      container.querySelector(
+        '.ppi-tour-board'
+      )!==scope.board
+    ){
+      return false;
+    }
+
+    const current=ppiGraphTaskSnapshot();
+
+    if(!current){
+      return false;
+    }
+
+    let before;
+    let after;
+
+    try{
+
+      before=JSON.parse(scope.snapshot);
+
+      after=JSON.parse(current);
+
+    }catch(error){
+
+      return false;
+    }
+
+    if(
+      !before ||
+      !after ||
+      before.id!==after.id ||
+      before.mobile ||
+      after.mobile ||
+      before.width!==after.width ||
+      JSON.stringify(before.images)!==
+        JSON.stringify(after.images) ||
+      JSON.stringify(before.display)!==
+        JSON.stringify(after.display)
+    ){
+      return false;
+    }
+
+    if(
+      !Array.isArray(before.links) ||
+      !Array.isArray(after.links)
+    ){
+      return false;
+    }
+
+    const difference=
+      after.links.length-before.links.length;
+
+    if(Math.abs(difference)!==1){
+      return false;
+    }
+
+    const oldLinks=before.links.map(
+      link=>JSON.stringify(link)
+    );
+
+    const newLinks=after.links.map(
+      link=>JSON.stringify(link)
+    );
+
+    const longer=
+      difference===1?newLinks:oldLinks;
+
+    const shorter=
+      difference===1?oldLinks:newLinks;
+
+    let cursor=0;
+    let skipped=0;
+
+    for(const entry of longer){
+
+      if(
+        cursor<shorter.length &&
+        entry===shorter[cursor]
+      ){
+
+        cursor++;
+
+      }else{
+
+        skipped++;
+      }
+    }
+
+    if(
+      skipped!==1 ||
+      cursor!==shorter.length
+    ){
+      return false;
+    }
+
+    scope.snapshot=current;
+
+    console.info(
+      '[Photo Sphere] Graph snapshot updated',
+      {
+        tourId:after.id,
+        action:difference===1
+          ? 'incremental-add'
+          : 'incremental-delete',
+        previousLinks:before.links.length,
+        links:after.links.length
+      }
+    );
+
+    return true;
+  };
+
+  /* END PPI GRAPH SNAPSHOT COMMIT V4.15B2.1 */
+
   /* PPI RESPONSIVE GRAPH V4.15A3 */
 
   const ppiGraphResizeDelay=350;
@@ -13108,14 +13251,6 @@
     if (drawGraph && !byId('ppi-step-edit').hidden){
 
       renderGraph();
-
-    }else if(
-      !drawGraph &&
-      !byId('ppi-step-edit').hidden &&
-      ppiGraphTaskCanReuse()
-    ){
-
-      ppiGraphTaskRemember();
     }
     if (!byId('ppi-step-highlights').hidden) {
       ppiRenderHighlightInformation();
@@ -15624,7 +15759,9 @@
     const newLink={from,to,yaw:0,pitch:-0.10};
     active.links.push(newLink);
     const graphUpdated=ppiGraphTryIncrementalAdd(newLink);
-    render(!graphUpdated);notify('Verbindung hinzugefügt. Bitte Änderungen speichern.');
+    const snapshotUpdated=
+      ppiGraphTaskCommitIncremental(graphUpdated);
+    render(!graphUpdated || !snapshotUpdated);notify('Verbindung hinzugefügt. Bitte Änderungen speichern.');
   });
   /* PPI MANUAL SAVE SAFETY V4.15A2 */
 
