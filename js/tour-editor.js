@@ -7332,6 +7332,51 @@
 
     if(!entry){
       ppiFinalGraphStats.misses++;
+
+      const requested=JSON.parse(key);
+
+      const alternatives=[];
+
+      for(const existing of ppiFinalGraphCache.keys()){
+
+        const stored=JSON.parse(existing);
+
+        if(stored[1]!==requested[1])continue;
+
+        alternatives.push({
+
+          widthChanged:stored[2]!==requested[2],
+
+          heightChanged:stored[3]!==requested[3],
+
+          positionsChanged:
+            JSON.stringify(stored[4])!==
+            JSON.stringify(requested[4]),
+
+          connectionsChanged:
+            JSON.stringify(stored[5])!==
+            JSON.stringify(requested[5]),
+
+          storedWidth:stored[2],
+
+          requestedWidth:requested[2],
+
+          storedConnections:stored[5].length,
+
+          requestedConnections:requested[5].length
+        });
+      }
+
+      console.info(
+        '[Photo Sphere] Final graph cache LOOKUP MISS',
+        {
+          tourId:requested[1],
+          signature:key,
+          alternatives,
+          cachedLayouts:ppiFinalGraphCache.size
+        }
+      );
+
       return null;
     }
 
@@ -8498,23 +8543,77 @@
     }
 
     let ppiFinalGraphCompleted=false;
-    let ppiFinalGraphCacheable=true;
+    /* PPI FINAL GRAPH CACHE FIX V4.14.4C */
+
+    let ppiFinalGraphFallbacks=0;
+
+    const ppiFinalGraphReject=(reason,details={})=>{
+
+      console.warn(
+        '[Photo Sphere] Final graph cache REJECT',
+        {
+          reason,
+          tourId:active?.id,
+          width:w,
+          height:h,
+          panoramas:count,
+          connections:links.length,
+          initialFallbacks:ppiFinalGraphFallbacks,
+          ...details
+        }
+      );
+
+      return false;
+    };
+
+    /* END PPI FINAL GRAPH CACHE FIX V4.14.4C */
 
     const ppiFinalGraphComplete=reason=>{
 
       if(ppiFinalGraphCompleted)return;
 
-      if(!ppiGraphWorkCurrent())return;
+      if(!ppiGraphWorkCurrent()){
+
+        ppiFinalGraphReject(
+          'graph-no-longer-current'
+        );
+
+        return;
+      }
 
       ppiFinalGraphCompleted=true;
 
       if(ppiFinalGraphCached)return;
 
-      if(!ppiFinalGraphCacheable ||
-         count>24 ||
-         !links.length ||
-         links.length>ppiFinalGraphMaxRoutes ||
-         ppiGraphRouteRecords.length!==links.length){
+      if(count>24){
+
+        ppiFinalGraphReject(
+          'panorama-limit'
+        );
+
+        return;
+      }
+
+      if(!links.length ||
+         links.length>ppiFinalGraphMaxRoutes){
+
+        ppiFinalGraphReject(
+          'connection-limit'
+        );
+
+        return;
+      }
+
+      if(ppiGraphRouteRecords.length!==links.length){
+
+        ppiFinalGraphReject(
+          'incomplete-route-count',
+          {
+            expected:links.length,
+            actual:ppiGraphRouteRecords.length
+          }
+        );
+
         return;
       }
 
@@ -8525,30 +8624,116 @@
         const id=String(img.id);
         const point=positions.get(id);
 
-        if(!point)return;
+        if(!point){
+
+          ppiFinalGraphReject(
+            'panorama-changed',
+            {panoramaId:id}
+          );
+
+          return;
+        }
 
         currentPositions.set(id,point);
       }
 
+      const currentWidth=Math.max(
+        540,
+        Math.round(container.clientWidth-16)
+      );
+
       const currentSignature=ppiFinalGraphKey(
         active.id,
-        Math.max(540,Math.round(container.clientWidth-16)),
+        currentWidth,
         h,
         currentPositions,
         active.links
       );
 
       if(currentSignature!==ppiFinalGraphSignature){
+
+        ppiFinalGraphReject(
+          'layout-changed-during-optimization',
+          {
+            originalWidth:w,
+            currentWidth,
+            originalSignature:ppiFinalGraphSignature,
+            currentSignature
+          }
+        );
+
         return;
       }
 
-      const routes=ppiGraphRouteRecords.map(record=>({
+      const routes=[];
 
-        index:record.index,
-        from:String(record.link.from),
-        to:String(record.link.to),
-        path:record.curve.getAttribute('d')
-      }));
+      for(const record of ppiGraphRouteRecords){
+
+        const path=record.curve.getAttribute('d');
+
+        const hitPath=record.hit.getAttribute('d');
+
+        if(!path || path!==hitPath){
+
+          ppiFinalGraphReject(
+            'inconsistent-visible-and-hit-path',
+            {index:record.index}
+          );
+
+          return;
+        }
+
+        let length;
+
+        try{
+          length=record.curve.getTotalLength();
+        }catch(error){
+
+          ppiFinalGraphReject(
+            'svg-measurement-failed',
+            {index:record.index}
+          );
+
+          return;
+        }
+
+        if(!Number.isFinite(length) ||
+           length<1){
+
+          ppiFinalGraphReject(
+            'invalid-final-path-length',
+            {index:record.index}
+          );
+
+          return;
+        }
+
+        const expected=links[record.index];
+
+        if(
+          !expected ||
+          String(expected.from)!==
+            String(record.link.from) ||
+          String(expected.to)!==
+            String(record.link.to)
+        ){
+
+          ppiFinalGraphReject(
+            'connection-identity-changed',
+            {index:record.index}
+          );
+
+          return;
+        }
+
+        routes.push({
+
+          index:record.index,
+          from:String(record.link.from),
+          to:String(record.link.to),
+          path
+        });
+      }
 
       if(ppiFinalGraphStore(
         ppiFinalGraphSignature,routes
@@ -8559,7 +8744,21 @@
           {
             reason,
             tourId:active.id,
+            width:w,
+            height:h,
             connections:routes.length,
+            initialFallbacks:ppiFinalGraphFallbacks,
+            signature:ppiFinalGraphSignature,
+            ...ppiFinalGraphReport()
+          }
+        );
+
+      }else{
+
+        ppiFinalGraphReject(
+          'cache-storage-validation-failed',
+          {
+            routes:routes.length,
             ...ppiFinalGraphReport()
           }
         );
@@ -9050,7 +9249,7 @@
         // Keep the established route as a fallback.
 
         if(!best){
-          ppiFinalGraphCacheable=false;
+          ppiFinalGraphFallbacks++;
           console.warn(
             'Photo Sphere: Graph routing fallback',
             link.from,link.to
@@ -11293,6 +11492,9 @@
         {
           tourId:active.id,
           connections:ppiGraphRouteRecords.length,
+          width:w,
+          height:h,
+          signature:ppiFinalGraphSignature,
           restoreMs:Math.round(
             (performance.now()-started)*100
           )/100,
@@ -13846,7 +14048,38 @@
     await ppiTourAutoWait();
     try { const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
       name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links)});
-      active=clone(result.tour);await refresh();render();ppiTourAutoReset();notify('Tour erfolgreich gespeichert.');
+      const ppiSaveGraphBefore=JSON.stringify([
+        String(active.id),
+        active.images.map(img=>String(img.id)),
+        active.links.map(link=>[
+          String(link.from),String(link.to)
+        ])
+      ]);
+
+      active=clone(result.tour);
+
+      const ppiSaveGraphAfter=JSON.stringify([
+        String(active.id),
+        active.images.map(img=>String(img.id)),
+        active.links.map(link=>[
+          String(link.from),String(link.to)
+        ])
+      ]);
+
+      console.info(
+        '[Photo Sphere] Final graph cache SAVE',
+        {
+          topologyUnchanged:
+            ppiSaveGraphBefore===ppiSaveGraphAfter,
+          before:ppiSaveGraphBefore,
+          after:ppiSaveGraphAfter
+        }
+      );
+
+      await refresh();
+      render();
+      ppiTourAutoReset();
+      notify('Tour erfolgreich gespeichert.');
     }catch(e){notify(e.message,true);}
     finally {ppiTourAutoManual=false;ppiTourAutoSchedule();}
   });
