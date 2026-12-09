@@ -7765,7 +7765,7 @@
   const ppiFinalGraphKey=(
     tourId,width,height,positions,links
   )=>JSON.stringify([
-    'V4.18.5',
+    'V4.18.6',
     String(tourId),
     width,
     height,
@@ -7974,7 +7974,7 @@
   /* PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
 
   const ppiPersistentGraphFormat=
-    'routing-v4.18.5-1';
+    'routing-v4.18.6-1';
 
   const ppiPersistentGraphDatabase=
     'photosphere-editor-graph-cache';
@@ -8061,7 +8061,7 @@
     if(
       !Array.isArray(signature) ||
       signature.length!==6 ||
-      signature[0]!=='V4.18.5' ||
+      signature[0]!=='V4.18.6' ||
       typeof signature[1]!=='string' ||
       !signature[1] ||
       !Number.isFinite(signature[2]) ||
@@ -14421,6 +14421,48 @@
 
     /* PPI BALANCED PAIR SEARCH V4.18.5 */
 
+    /* PPI RECIPROCAL PRIORITY V4.18.6 */
+
+    const ppiReciprocalNewConflicts=(before,after)=>
+      [...after].filter(
+        item=>!before.has(item)
+      );
+
+    const ppiReciprocalBetter=(candidate,current)=>{
+
+      if(!candidate)return false;
+
+      if(!current)return true;
+
+      const a=candidate.newConflicts??0;
+      const b=current.newConflicts??0;
+
+      if(a!==b)return a<b;
+
+      return candidate.score<current.score;
+    };
+
+    const ppiReciprocalCanImprove=(
+      candidate,current
+    )=>{
+
+      if(!current)return true;
+
+      if(
+        candidate.newConflicts<
+        current.newConflicts
+      )return true;
+
+      if(
+        candidate.newConflicts>
+        current.newConflicts
+      )return false;
+
+      return candidate.score<current.score;
+    };
+
+    /* END PPI RECIPROCAL PRIORITY V4.18.6 */
+
     const ppiBalancedPairSearch=(
       streamA,streamB,evaluate,compare,limit
     )=>{
@@ -14483,12 +14525,11 @@
 
             compared++;
 
-            const result=compare(a,b);
+            const result=compare(a,b,best);
 
-            if(
-              result &&
-              (!best || result.score<best.score)
-            ){
+            if(ppiReciprocalBetter(
+              result,best
+            )){
 
               best=result;
             }
@@ -14497,6 +14538,8 @@
           options[side].push(candidate);
 
           options[side].sort((a,b)=>
+            (a.newConflicts??0)-
+              (b.newConflicts??0) ||
             a.conflicts.size-b.conflicts.size ||
             a.result.score-b.result.score
           );
@@ -14547,7 +14590,11 @@
         occupiedPorts:0,
         mutualCrossing:0,
         newActiveConflicts:0,
-        insufficientClearance:0
+        insufficientClearance:0,
+        protectedPairRejected:0,
+        inferiorCombinations:0,
+        clearanceChecks:0,
+        introducedConflicts:0
       };
 
       const conflicts=(record,points,others)=>{
@@ -14813,21 +14860,55 @@
                 ? beforeA
                 : beforeB;
 
-              if(!ppiReciprocalNoNewConflicts(
-                before,newConflicts
-              )){
+              const introduced=
+                ppiReciprocalNewConflicts(
+                  before,newConflicts
+                );
+
+              // Never damage an already uncrossed
+              // reciprocal connection.
+              for(const other of introduced){
+
+                if(ppiReciprocalPair(
+                  record.link,other.link
+                )){
+
+                  stats.protectedPairRejected++;
+                  return null;
+                }
+              }
+
+              // Other active conflicts are ranked,
+              // rather than rejected unconditionally.
+
+              if(introduced.length){
 
                 stats.newActiveConflicts++;
-                return null;
               }
 
               return {
                 start,end,result,points,
-                conflicts:newConflicts
+                conflicts:newConflicts,
+                newConflicts:introduced.length
               };
             };
 
-            const compare=(ca,cb)=>{
+            const compare=(ca,cb,best)=>{
+
+              const newConflicts=
+                ca.newConflicts+cb.newConflicts;
+
+              // Strict preference for fewer new
+              // conflicts among active connections.
+
+              if(
+                best &&
+                newConflicts>best.newConflicts
+              ){
+
+                stats.inferiorCombinations++;
+                return null;
+              }
 
               if(!ppiReciprocalPortsCompatible(
                 ca,cb
@@ -14837,6 +14918,32 @@
                 return null;
               }
 
+              // Clearance penalties are non-negative.
+              // This is a lower bound for final score.
+
+              const baseScore=
+                ca.result.score+
+                cb.result.score+
+                (
+                  ca.conflicts.size+
+                  cb.conflicts.size
+                )*350;
+
+              if(!ppiReciprocalCanImprove(
+                {
+                  newConflicts,
+                  score:baseScore
+                },
+                best
+              )){
+
+                stats.inferiorCombinations++;
+                return null;
+              }
+
+              // Reciprocal routes may never
+              // cross one another.
+
               if(ppiActivePathsConflict(
                 ca.points,cb.points
               )){
@@ -14844,6 +14951,8 @@
                 stats.mutualCrossing++;
                 return null;
               }
+
+              stats.clearanceChecks++;
 
               const clearance=ppiReciprocalClearance(
                 ca.points,cb.points
@@ -14856,15 +14965,12 @@
               }
 
               const score=
-                ca.result.score+
-                cb.result.score+
-                clearance.penalty*15+
-                (
-                  ca.conflicts.size+
-                  cb.conflicts.size
-                )*350;
+                baseScore+
+                clearance.penalty*15;
 
-              return {ca,cb,score};
+              return {
+                ca,cb,score,newConflicts
+              };
             };
 
             const search=ppiBalancedPairSearch(
@@ -14880,7 +14986,7 @@
             const best=search.best;
 
             console.info(
-              '[Photo Sphere] Reciprocal search V4.18.5',
+              '[Photo Sphere] Reciprocal search V4.18.6',
               {
                 from:String(a.link.from),
                 to:String(a.link.to),
@@ -14889,7 +14995,9 @@
                 validA:search.valid[0],
                 validB:search.valid[1],
                 compared:search.compared,
-                solutionFound:!!best
+                solutionFound:!!best,
+                selectedNewConflicts:
+                  best?best.newConflicts:null
               }
             );
 
@@ -14927,16 +15035,28 @@
                 a.points,b.points
               ))throw Error('Mutual crossing');
 
+              const actualA=conflicts(
+                a,a.points,others
+              );
+
+              const actualB=conflicts(
+                b,b.points,others
+              );
+
               if(
                 !ppiReciprocalNoNewConflicts(
-                  beforeA,
-                  conflicts(a,a.points,others)
+                  best.ca.conflicts,
+                  actualA
                 ) ||
                 !ppiReciprocalNoNewConflicts(
-                  beforeB,
-                  conflicts(b,b.points,others)
+                  best.cb.conflicts,
+                  actualB
                 )
-              )throw Error('New active conflict');
+              )throw Error('Unexpected active conflict');
+
+              if(!ppiReciprocalPortsCompatible(
+                a,b
+              ))throw Error('Port clearance changed');
 
               for(const pair of protectedPairs){
 
@@ -14945,6 +15065,14 @@
                   pair.other.points
                 ))throw Error('Protected pair changed');
               }
+
+              stats.introducedConflicts+=
+                ppiReciprocalNewConflicts(
+                  beforeA,actualA
+                ).length+
+                ppiReciprocalNewConflicts(
+                  beforeB,actualB
+                ).length;
 
               repaired++;
 
@@ -14976,7 +15104,7 @@
       }
 
       console.info(
-        '[Photo Sphere] Reciprocal corridors V4.18.5',
+        '[Photo Sphere] Reciprocal corridors V4.18.6',
         {
           reason,
           repaired,
