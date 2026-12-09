@@ -1705,6 +1705,16 @@
     const signature=ppiTourAutoSignature(values);
     if (signature===ppiTourAutoLast) return;
     const id=ppiTourAutoId;
+
+    const session=active;
+
+    const sessionCurrent=()=>
+      Boolean(
+        active &&
+        active===session &&
+        String(active.id)===id &&
+        ppiTourAutoId===id
+      );
     ppiTourAutoBusy=true;
     try {
       ppiTourAutoMessage('Speichere …');
@@ -1712,6 +1722,8 @@
         name:values.name,images:JSON.stringify(values.images),
         links:JSON.stringify(values.links),display:JSON.stringify(values.display)
       });
+      if(!sessionCurrent())return;
+
       if (!result?.tour ||
           String(result.tour.id) !== id) {
         throw new Error(
@@ -1804,7 +1816,7 @@
           );
         }
       }
-      if (active && String(active.id)===id) {
+      if(sessionCurrent()) {
         ppiTourAutoLast=signature;
         ppiTourAutoFailed=false;
         // Do not replace active: user might have clicked again during request.
@@ -1814,15 +1826,18 @@
         ppiTourAutoMessage('Gespeichert ✓');
       }
     } catch(error) {
+
+      if(!sessionCurrent())return;
+
       ppiTourAutoFailed=true;
-      if (active && String(active.id)===id)
+      if(sessionCurrent())
         ppiTourAutoMessage(
           'Nicht gespeichert: '+error.message,
           true
         );
     } finally {
       ppiTourAutoBusy=false;
-      if (!ppiTourAutoFailed && active && String(active.id)===id &&
+      if (!ppiTourAutoFailed && active && ppiTourAutoId===String(active.id) &&
           ppiTourAutoSignature(ppiTourAutoValues())!==ppiTourAutoLast) ppiTourAutoSchedule();
     }
   }
@@ -6942,9 +6957,23 @@
   byId('ppi-design-save').addEventListener('click',async()=>{
     if(!active)return;
     if(ppiTourAutoManual)return;
+    const session=active;
+
+    const id=String(active.id);
+
+    const sameSession=()=>
+      Boolean(
+        active &&
+        active===session &&
+        String(active.id)===id
+      );
+
     ppiTourAutoManual=true;
-    await ppiTourAutoWait();
     try{
+
+      await ppiTourAutoWait();
+
+      if(!sameSession())return;
       if(descriptionField.value.trim().length>300){notify('Beschreibung: maximal 300 Zeichen. Bitte vorhandenen Text kürzen.',true);descriptionField.focus();return;}
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
       const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
@@ -6956,10 +6985,98 @@
       showHighlights:byId('ppi-design-highlights').checked,
       showLandingHighlights:byId('ppi-design-landing-highlights-hidden').checked,showFullscreen:true,
         watermarkEnabled:byId('ppi-design-watermark-enabled').checked,watermarkId:byId('ppi-design-watermark-id').value};
-      const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
+      const snapshot=JSON.stringify({
+        tour:active,
+        values:ppiTourAutoValues(),
+        name:byId('ppi-tour-name').value,
+        intro:byId('ppi-design-intro').value
+      });
+
+      const sentImages=clone(active.images);
+
+      const sentLinks=clone(active.links);
+
+      const result=await request(`${api}/${encodeURIComponent(id)}`,'POST',{
         name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links),display:JSON.stringify(display)});
-      active=clone(result.tour);await refresh();render();ppiTourAutoReset();notify('Darstellung erfolgreich gespeichert.');
-    }catch(e){notify('Darstellung konnte nicht gespeichert werden: '+e.message,true);}
+      if(!sameSession())return;
+
+      if(
+        !result?.tour ||
+        String(result.tour.id)!==id ||
+        !Array.isArray(result.tour.images) ||
+        !Array.isArray(result.tour.links)
+      ){
+        throw new Error(
+          'Server hat die Darstellung nicht bestätigt.'
+        );
+      }
+
+      const currentSnapshot=JSON.stringify({
+        tour:active,
+        values:ppiTourAutoValues(),
+        name:byId('ppi-tour-name').value,
+        intro:byId('ppi-design-intro').value
+      });
+
+      if(currentSnapshot!==snapshot){
+
+        active.name=result.tour.name;
+
+        active.display={
+          ...active.display,
+          introText:result.tour.display?.introText || ''
+        };
+
+        ppiTourAutoLast=ppiTourAutoSignature({
+          name:result.tour.name,
+          images:sentImages,
+          links:sentLinks,
+          display:result.tour.display
+        });
+
+        ppiTourAutoFailed=false;
+
+        ppiTourAutoMessage(
+          'Neuere Änderungen vorhanden.'
+        );
+
+        notify(
+          'Darstellung gespeichert. Neuere Eingaben bleiben erhalten.'
+        );
+
+        return;
+      }
+
+      active=clone(result.tour);
+
+      render();
+
+      ppiTourAutoReset();
+
+      notify('Darstellung erfolgreich gespeichert.');
+
+      try{
+
+        await refresh();
+
+      }catch(error){
+
+        console.warn(
+          '[Photo Sphere] Tourübersicht konnte nicht aktualisiert werden.'
+        );
+      }
+    }catch(e){
+
+      if(sameSession()){
+
+        ppiTourAutoFailed=true;
+
+        notify(
+          'Darstellung konnte nicht gespeichert werden: '+e.message,
+          true
+        );
+      }
+    }
     finally {ppiTourAutoManual=false;ppiTourAutoSchedule();}
   });
   root.querySelectorAll('.ppi-setup-tab:not(:disabled)').forEach(tab=>tab.addEventListener('click',()=>setSetupStep(tab.dataset.step)));
@@ -7559,7 +7676,10 @@
       ppiGraphDeletedTours.has(
         ppiGraphTabTourId(key)
       ) ||
-      ppiGraphTabInvalidatedKeys.has(key)
+      (
+        ppiPersistentGraphHydrating &&
+        ppiGraphTabInvalidatedKeys.has(key)
+      )
     ){
       return false;
     }
@@ -7624,6 +7744,11 @@
       key,
       {routes:stored,chars}
     );
+
+    if(!ppiPersistentGraphHydrating){
+
+      ppiGraphTabInvalidatedKeys.delete(key);
+    }
 
     ppiFinalGraphStats.stores++;
 
@@ -8304,9 +8429,6 @@
       !ppiGraphTabWritesBlocked &&
       !ppiGraphDeletedTours.has(
         String(entry.tourId)
-      ) &&
-      !ppiGraphTabInvalidatedKeys.has(
-        entry.key
       )
     );
   };
@@ -9061,7 +9183,10 @@
 
                 for(const entry of entries){
 
-                  if(!ppiGraphTabStoreAllowed(entry)){
+                  if(
+                    !ppiGraphTabStoreAllowed(entry) ||
+                    ppiGraphTabInvalidatedKeys.has(entry.key)
+                  ){
                     continue;
                   }
 
@@ -17554,15 +17679,17 @@
         // The server saved the previous snapshot.
         // Never replace newer local edits with it.
 
+        active.name=result.tour.name;
+
         const acknowledged={
 
-          name,
+          name:result.tour.name,
 
           images:values.images,
 
           links:values.links,
 
-          display:values.display
+          display:result.tour.display
         };
 
         // Preserve the dirty-state comparison.
