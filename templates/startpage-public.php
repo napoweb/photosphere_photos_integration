@@ -104,7 +104,9 @@ $dividerColor = $light($headerBg) ? 'rgba(0,0,0,.30)' : 'rgba(255,255,255,.60)';
    <div class="ppi-public-start-grid-container">
    <div class="ppi-public-start-grid">
     <?php foreach ($_['tours'] ?? [] as $tour): ?>
-     <a class="ppi-public-start-card" href="<?php p($tour['url']); ?>">
+     <a class="ppi-public-start-card"
+         id="ppi-tour-card-<?php p(hash('sha256', $tour['url'])); ?>"
+         href="<?php p($tour['navigationUrl'] ?? $tour['url']); ?>">
       <div class="ppi-public-start-card-image">
        <?php if (!empty($tour['image'])): ?>
         <img src="<?php p($tour['image']); ?>" alt="" loading="lazy" decoding="async">

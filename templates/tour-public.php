@@ -21,6 +21,12 @@
         <input id="ppi-tour-public-password" autofocus name="password" type="password" required autocomplete="current-password" maxlength="128" />
         <button type="submit">Tour entsperren</button>
       </form>
+      <?php if (!empty($_['startPageReturnUrl'])): ?>
+        <a class="ppi-public-password-return"
+           href="<?php p($_['startPageReturnUrl']); ?>">
+          Zurück zur Startseite
+        </a>
+      <?php endif; ?>
     </div>
   </section>
   <?php endif; ?>
@@ -156,6 +162,26 @@
 
 
     <div class="ppi-public-overlay ppi-public-top" id="ppi-public-topbar">
+      <?php if (!empty($_['startPageReturnUrl'])): ?>
+      <a id="ppi-public-return-home"
+         class="ppi-public-return-home"
+         href="<?php p($_['startPageReturnUrl']); ?>"
+         title="Zurück zur Startseite"
+         aria-label="Zurück zur Startseite">
+        <svg viewBox="0 0 24 24"
+             width="22" height="22"
+             fill="none" stroke="currentColor"
+             stroke-width="1.8"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true"
+             focusable="false">
+          <path d="M3 10.5 12 3l9 7.5"/>
+          <path d="M5 9v12h14V9"/>
+          <path d="M9 21v-7h6v7"/>
+        </svg>
+      </a>
+      <?php endif; ?>
       <div class="ppi-public-tourname"><span class="ppi-tour-icon" aria-hidden="true">◎</span><span id="ppi-public-title">360°-Tour</span></div>
       <div class="ppi-public-toolbar">
         <button type="button" id="ppi-public-help" title="Bedienung" aria-label="Bedienhinweise anzeigen"><span class="ppi-toolbar-glyph" aria-hidden="true">?</span></button>
@@ -261,6 +287,26 @@
     <div id="ppi-public-gyro" hidden>
       <button id="ppi-public-gyro-grip" type="button" aria-label="Gyroskop-Steuerung öffnen" aria-expanded="false"></button>
       <div class="ppi-public-gyro-panel">
+        <?php if (!empty($_['startPageReturnUrl'])): ?>
+        <a id="ppi-public-mobile-home"
+           class="ppi-public-return-home"
+           href="<?php p($_['startPageReturnUrl']); ?>"
+           title="Zurück zur Startseite"
+           aria-label="Zurück zur Startseite">
+          <svg viewBox="0 0 24 24"
+             width="22" height="22"
+             fill="none" stroke="currentColor"
+             stroke-width="1.8"
+             stroke-linecap="round"
+             stroke-linejoin="round"
+             aria-hidden="true"
+             focusable="false">
+          <path d="M3 10.5 12 3l9 7.5"/>
+          <path d="M5 9v12h14V9"/>
+          <path d="M9 21v-7h6v7"/>
+        </svg>
+        </a>
+        <?php endif; ?>
 
         <button type="button" id="ppi-public-gyro-switch" title="Gyroskop einschalten" aria-label="Gyroskop einschalten"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(-25 12 12)"/><path d="M3 8a9 9 0 0 0 2 10M21 16a9 9 0 0 0-2-10"/></svg></button>
         <button type="button" id="ppi-public-mobile-autorotate"
@@ -5119,5 +5165,106 @@
 }
 
 /* END PPI LANDING PIN BALANCED SHADOW V17 */
+
+
+
+/* PPI STARTPAGE RETURN DESIGN V4.19 */
+
+#ppi-public-tour a.ppi-public-return-home {
+    display:flex!important;
+    align-items:center!important;
+    justify-content:center!important;
+    box-sizing:border-box!important;
+    color:#fff!important;
+    text-decoration:none!important;
+    background:rgba(7,20,31,.47)!important;
+    border:1px solid rgba(255,255,255,.23)!important;
+    border-radius:13px!important;
+    backdrop-filter:blur(9px);
+    box-shadow:0 2px 6px rgba(0,0,0,.15);
+    padding:0!important;
+    cursor:pointer;
+    touch-action:manipulation;
+}
+
+#ppi-public-tour #ppi-public-return-home {
+    width:44px!important;
+    height:44px!important;
+    min-width:44px!important;
+    min-height:44px!important;
+    flex:0 0 44px!important;
+    transition:
+        opacity .60s ease-in-out,
+        transform .60s ease-in-out,
+        visibility 0s;
+}
+
+#ppi-public-tour a.ppi-public-return-home:hover,
+#ppi-public-tour a.ppi-public-return-home:focus-visible {
+    background:rgba(255,255,255,.20)!important;
+}
+
+#ppi-public-tour a.ppi-public-return-home:focus-visible {
+    outline:2px solid #fff;
+    outline-offset:2px;
+}
+
+#ppi-public-tour a.ppi-public-return-home svg {
+    display:block;
+    pointer-events:none;
+}
+
+#ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+    > #ppi-public-return-home {
+    opacity:0;
+    visibility:hidden;
+    pointer-events:none!important;
+    transform:translateY(-12px);
+    transition:
+        opacity .60s ease-in-out,
+        transform .60s ease-in-out,
+        visibility 0s linear .60s;
+}
+
+#ppi-public-tour #ppi-public-mobile-home {
+    display:none!important;
+}
+
+#ppi-public-tour .ppi-public-password-return {
+    display:inline-flex;
+    margin-top:16px;
+    color:inherit!important;
+    text-decoration:underline!important;
+}
+
+@media(pointer:coarse) {
+
+    #ppi-public-tour #ppi-public-return-home {
+        display:none!important;
+    }
+
+    #ppi-public-tour #ppi-public-mobile-home {
+        display:flex!important;
+        width:100%!important;
+        min-width:0!important;
+        height:35px!important;
+        min-height:35px!important;
+        margin:0!important;
+        flex:0 0 auto!important;
+        border-radius:9px!important;
+    }
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    #ppi-public-tour #ppi-public-return-home,
+    #ppi-public-tour #ppi-public-topbar.ppi-cinema-hidden
+        > #ppi-public-return-home {
+        transition:none!important;
+        transform:none!important;
+    }
+}
+
+/* END PPI STARTPAGE RETURN DESIGN V4.19 */
 
 </style>

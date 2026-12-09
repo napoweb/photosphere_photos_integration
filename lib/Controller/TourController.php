@@ -489,6 +489,92 @@ final class TourController extends Controller {
         return null;
     }
 
+    /* PPI STARTPAGE RETURN NAVIGATION V4.19 */
+
+    private function startPageReturnToken(
+        string $tourToken,
+        array $found
+    ): ?string {
+        $origin = $this->request->getParam('ppi_from_startpage', '');
+
+        if (!is_string($origin) ||
+            !preg_match('/^[a-f0-9]{48}$/D', $origin)) {
+            return null;
+        }
+
+        $start = $this->findPublicStartPage($origin);
+
+        if ($start === null ||
+            $start['owner'] !== $found['owner'] ||
+            !$this->startPageUnlocked($origin, $start['page'])) {
+            return null;
+        }
+
+        $tourId = (string)$found['tour']['id'];
+
+        if (!in_array(
+            $tourId,
+            $start['page']['tourIds'] ?? [],
+            true
+        )) {
+            return null;
+        }
+
+        foreach ($this->records($start['owner']) as $tour) {
+            if (($tour['id'] ?? null) !== $tourId) {
+                continue;
+            }
+
+            return $this->startPagePreferredTourToken(
+                $start['owner'],
+                $tour,
+                $start['page']
+            ) === $tourToken ? $origin : null;
+        }
+
+        return null;
+    }
+
+    private function withStartPageOrigin(
+        string $url,
+        ?string $origin
+    ): string {
+        if ($origin === null ||
+            !preg_match('/^[a-f0-9]{48}$/D', $origin)) {
+            return $url;
+        }
+
+        return $url .
+            (str_contains($url, '?') ? '&' : '?') .
+            'ppi_from_startpage=' .
+            rawurlencode($origin);
+    }
+
+    private function startPageReturnUrl(
+        string $tourToken,
+        ?string $origin
+    ): string {
+        if ($origin === null) {
+            return '';
+        }
+
+        $pageUrl = $this->urlGenerator->linkToRoute(
+            self::APP_ID . '.tour.publicStartPage',
+            ['token' => $origin]
+        );
+
+        $tourUrl = $this->urlGenerator->linkToRoute(
+            self::APP_ID . '.tour.publicView',
+            ['token' => $tourToken]
+        );
+
+        return $pageUrl .
+            '#ppi-tour-card-' .
+            hash('sha256', $tourUrl);
+    }
+
+    /* END PPI STARTPAGE RETURN NAVIGATION V4.19 */
+
     private function startPageUnlocked(string $token, array $page): bool {
         if (empty($page['sharePasswordHash'])) { return true; }
         $actual = $this->session->get('ppi_startpage_unlock_' . hash('sha256', $token));
@@ -1518,6 +1604,13 @@ final class TourController extends Controller {
                     'name' => mb_substr((string)$tour['name'], 0, 100),
                     'description' => mb_substr(trim(preg_replace('/\s+/u', ' ', (string)($tourData['display']['introText'] ?? '')) ?? ''), 0, 135),
                     'url' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicView', ['token' => $tourToken]),
+                    'navigationUrl' => $this->withStartPageOrigin(
+                        $this->urlGenerator->linkToRoute(
+                            self::APP_ID . '.tour.publicView',
+                            ['token' => $tourToken]
+                        ),
+                        $token
+                    ),
                     'image' => (!$locked || $pageGranted) && $imageId > 0 && $this->image($found['owner'], $imageId) !== null
                         ? $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicThumbnail',
                             ['token' => $tourToken, 'fileId' => $imageId]) : '',
@@ -2505,6 +2598,12 @@ final class TourController extends Controller {
     public function publicUnlock(string $token): Response {
         $path = $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicView', ['token' => $token]);
         $found = $this->publicTour($token);
+        if ($found !== null) {
+            $path = $this->withStartPageOrigin(
+                $path,
+                $this->startPageReturnToken($token, $found)
+            );
+        }
         if ($found === null || empty($found['tour']['sharePasswordHash'])) {
             return new RedirectResponse($path, 303);
         }
@@ -2605,6 +2704,16 @@ final class TourController extends Controller {
         }
         $found = $this->publicTour($token);
         $tour = $found['tour'];
+
+        $origin = $this->startPageReturnToken(
+            $token,
+            $found
+        );
+
+        $returnUrl = $this->startPageReturnUrl(
+            $token,
+            $origin
+        );
         $mode = $this->globalOptions($found['owner'])['socialPreview'];
         if ($mode !== 'off') {
             $protected = !empty($tour['sharePasswordHash']);
@@ -2643,9 +2752,17 @@ final class TourController extends Controller {
             $this->session->remove($errorKey);
             $response = new TemplateResponse(self::APP_ID, 'tour-public', [
                 'invalid' => false, 'passwordRequired' => true, 'passwordError' => $passwordError,
-                'unlockUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicUnlock', ['token' => $token]),
+                'unlockUrl' => $this->withStartPageOrigin(
+                    $this->urlGenerator->linkToRoute(
+                        self::APP_ID . '.tour.publicUnlock',
+                        ['token' => $token]
+                    ),
+                    $origin
+                ),
+                'startPageReturnUrl' => $returnUrl,
             ], 'guest');
             $response->addHeader('Cache-Control', 'no-store');
+        $response->addHeader('Referrer-Policy', 'no-referrer');
             return $response;
         }
         $this->queuePanoramas($found['owner'], $tour['images'] ?? []);
@@ -2653,6 +2770,7 @@ final class TourController extends Controller {
         Util::addScript(self::APP_ID, 'visitor-statistics');
         Util::addScript(self::APP_ID, 'tour-public');
         $response = new TemplateResponse(self::APP_ID, 'tour-public', ['invalid' => false, 'token' => $token,
+            'startPageReturnUrl' => $returnUrl,
             'manifestUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicManifest', ['token' => $token]),
             'visitorUrl' => $this->visitorViewUrl(
                 $found['owner'], 'tour', $token
@@ -2663,6 +2781,7 @@ final class TourController extends Controller {
             'watermarkUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicWatermark', ['token' => $token]),
             'watermarkOptions' => json_encode(json_decode($this->config->getAppValue(self::APP_ID, 'watermark_options', '{}'), true) ?: [])], 'guest');
         $response->addHeader('Cache-Control', 'no-store');
+        $response->addHeader('Referrer-Policy', 'no-referrer');
         return $response;
     }
 

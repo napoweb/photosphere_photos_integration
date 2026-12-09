@@ -4166,7 +4166,8 @@
   const ppiCinemaHoverElements=[
     cinemaToggle,
     cinemaTopbar.querySelector('.ppi-public-toolbar'),
-    cinemaTopbar.querySelector('.ppi-public-tourname')
+    cinemaTopbar.querySelector('.ppi-public-tourname'),
+    byId('ppi-public-return-home')
   ].filter(Boolean);
 
   for(const element of ppiCinemaHoverElements){
