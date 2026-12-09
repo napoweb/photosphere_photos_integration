@@ -6964,6 +6964,22 @@
   });
   root.querySelectorAll('.ppi-setup-tab:not(:disabled)').forEach(tab=>tab.addEventListener('click',()=>setSetupStep(tab.dataset.step)));
   async function openTour(tour,step='edit') {
+
+    const ppiOpenSerial=
+      ++ppiPersistentGraphOpenSerial;
+
+    if(!ppiPersistentGraphReady){
+
+      await ppiPersistentGraphLoad();
+
+      if(
+        ppiOpenSerial!==
+          ppiPersistentGraphOpenSerial
+      ){
+        return;
+      }
+    }
+
     ppiGraphReleaseView();
     ppiStartPickMode=false;
     ppiStartUpdatePickButton();
@@ -7504,6 +7520,8 @@
     ppiFinalGraphCache.delete(key);
     ppiFinalGraphCache.set(key,entry);
 
+    ppiPersistentGraphMutate('touch',key);
+
     return entry.routes.map(route=>({...route}));
   };
 
@@ -7572,6 +7590,8 @@
 
     ppiFinalGraphStats.stores++;
 
+    ppiPersistentGraphSave(key,stored);
+
     return true;
   };
 
@@ -7581,6 +7601,722 @@
   });
 
   /* END PPI FINAL GRAPH CACHE V4.14.4 */
+
+  /* PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
+
+  const ppiPersistentGraphFormat=
+    'routing-v4.15B23-1';
+
+  const ppiPersistentGraphDatabase=
+    'photosphere-editor-graph-cache';
+
+  const ppiPersistentGraphObjectStore=
+    'layouts';
+
+  const ppiPersistentGraphLoadTimeout=750;
+
+  let ppiPersistentGraphDb=null;
+  let ppiPersistentGraphNamespace=null;
+  let ppiPersistentGraphLoadPromise=null;
+  let ppiPersistentGraphReady=false;
+  let ppiPersistentGraphHydrating=false;
+  let ppiPersistentGraphOpenSerial=0;
+  let ppiPersistentGraphWarningShown=false;
+
+  const ppiPersistentGraphWarn=reason=>{
+
+    if(ppiPersistentGraphWarningShown)return;
+
+    ppiPersistentGraphWarningShown=true;
+
+    console.warn(
+      '[Photo Sphere] Persistent graph cache unavailable',
+      {reason,fallback:'RAM'}
+    );
+  };
+
+  const ppiPersistentGraphGetNamespace=()=>{
+
+    try{
+
+      const oc=window.OC;
+
+      const user=oc?.getCurrentUser?.();
+
+      const uid=user?.uid;
+
+      if(
+        typeof uid!=='string' ||
+        !uid.trim() ||
+        uid.length>512 ||
+        typeof oc.webroot!=='string'
+      ){
+        return null;
+      }
+
+      return JSON.stringify([
+        oc.webroot,
+        uid
+      ]);
+
+    }catch(error){
+
+      return null;
+    }
+  };
+
+  const ppiPersistentGraphValidate=entry=>{
+
+    if(
+      !entry ||
+      typeof entry.key!=='string' ||
+      entry.key.length>32768 ||
+      !Array.isArray(entry.routes) ||
+      !entry.routes.length ||
+      entry.routes.length>ppiFinalGraphMaxRoutes
+    ){
+      return null;
+    }
+
+    let signature;
+
+    try{
+
+      signature=JSON.parse(entry.key);
+
+    }catch(error){
+
+      return null;
+    }
+
+    if(
+      !Array.isArray(signature) ||
+      signature.length!==6 ||
+      signature[0]!=='V4.14.4' ||
+      typeof signature[1]!=='string' ||
+      !signature[1] ||
+      !Number.isFinite(signature[2]) ||
+      signature[2]<540 ||
+      !Number.isFinite(signature[3]) ||
+      signature[3]<=0 ||
+      !Array.isArray(signature[4]) ||
+      !signature[4].length ||
+      signature[4].length>24 ||
+      !Array.isArray(signature[5]) ||
+      signature[5].length!==entry.routes.length
+    ){
+      return null;
+    }
+
+    const ids=new Set();
+
+    for(const point of signature[4]){
+
+      if(
+        !Array.isArray(point) ||
+        point.length!==3 ||
+        typeof point[0]!=='string' ||
+        !point[0] ||
+        point[0].length>128 ||
+        ids.has(point[0]) ||
+        !Number.isFinite(point[1]) ||
+        !Number.isFinite(point[2])
+      ){
+        return null;
+      }
+
+      ids.add(point[0]);
+    }
+
+    const routes=[];
+
+    for(
+      let index=0;
+      index<entry.routes.length;
+      index++
+    ){
+
+      const route=entry.routes[index];
+
+      const pair=signature[5][index];
+
+      if(
+        !route ||
+        !Array.isArray(pair) ||
+        pair.length!==2 ||
+        !ids.has(pair[0]) ||
+        !ids.has(pair[1]) ||
+        pair[0]===pair[1] ||
+        route.index!==index ||
+        route.from!==pair[0] ||
+        route.to!==pair[1] ||
+        typeof route.path!=='string' ||
+        !route.path.length ||
+        route.path.length>16384 ||
+        !/^M\s/i.test(route.path) ||
+        !/^[MmLlHhVvCcSsQqTtAaZz0-9eE+.,\s-]+$/.test(
+          route.path
+        )
+      ){
+        return null;
+      }
+
+      routes.push({
+        index,
+        from:route.from,
+        to:route.to,
+        path:route.path
+      });
+    }
+
+    const chars=
+      entry.key.length+
+      JSON.stringify(routes).length;
+
+    if(chars>ppiFinalGraphMaxChars){
+
+      return null;
+    }
+
+    return {
+      key:entry.key,
+      routes,
+      chars,
+      tourId:signature[1]
+    };
+  };
+
+  const ppiPersistentGraphTrim=entries=>{
+
+    const unique=new Map();
+
+    for(const entry of entries){
+
+      unique.delete(entry.key);
+
+      unique.set(entry.key,entry);
+    }
+
+    const result=[...unique.values()];
+
+    let chars=result.reduce(
+      (sum,entry)=>sum+entry.chars,
+      0
+    );
+
+    let routes=result.reduce(
+      (sum,entry)=>sum+entry.routes.length,
+      0
+    );
+
+    while(
+      result.length>ppiFinalGraphMaxLayouts ||
+      chars>ppiFinalGraphMaxChars ||
+      routes>ppiFinalGraphMaxRoutes
+    ){
+
+      const removed=result.shift();
+
+      if(!removed)break;
+
+      chars-=removed.chars;
+
+      routes-=removed.routes.length;
+    }
+
+    return result;
+  };
+
+  const ppiPersistentGraphDecode=record=>{
+
+    if(
+      !record ||
+      record.format!==ppiPersistentGraphFormat ||
+      !Array.isArray(record.entries) ||
+      record.entries.length>ppiFinalGraphMaxLayouts
+    ){
+      return [];
+    }
+
+    const entries=[];
+
+    for(const item of record.entries){
+
+      const valid=ppiPersistentGraphValidate(item);
+
+      if(valid){
+
+        entries.push(valid);
+      }
+    }
+
+    return ppiPersistentGraphTrim(entries);
+  };
+
+  const ppiPersistentGraphEncode=entries=>({
+
+    format:ppiPersistentGraphFormat,
+
+    entries:ppiPersistentGraphTrim(entries).map(
+      entry=>({
+        key:entry.key,
+        routes:entry.routes
+      })
+    )
+  });
+
+  // Each write reads the latest persistent record
+  // inside the same read/write transaction.
+  // This avoids replacing another tab's entire
+  // cache with a stale in-memory snapshot.
+
+  const ppiPersistentGraphMutate=(
+    operation,
+    value
+  )=>{
+
+    if(
+      !ppiPersistentGraphDb ||
+      !ppiPersistentGraphNamespace ||
+      ppiPersistentGraphHydrating
+    ){
+      return;
+    }
+
+    if(
+      ppiPersistentGraphGetNamespace()!==
+        ppiPersistentGraphNamespace
+    ){
+      return;
+    }
+
+    try{
+
+      const tx=ppiPersistentGraphDb.transaction(
+        ppiPersistentGraphObjectStore,
+        'readwrite'
+      );
+
+      const store=tx.objectStore(
+        ppiPersistentGraphObjectStore
+      );
+
+      const request=store.get(
+        ppiPersistentGraphNamespace
+      );
+
+      request.onsuccess=()=>{
+
+        try{
+
+          let entries=ppiPersistentGraphDecode(
+            request.result
+          );
+
+          if(operation==='store'){
+
+            entries=entries.filter(
+              entry=>entry.key!==value.key
+            );
+
+            entries.push(value);
+
+          }else if(operation==='forget'){
+
+            entries=entries.filter(
+              entry=>entry.key!==value
+            );
+
+          }else if(operation==='delete-tour'){
+
+            entries=entries.filter(
+              entry=>entry.tourId!==value
+            );
+
+          }else if(operation==='touch'){
+
+            const index=entries.findIndex(
+              entry=>entry.key===value
+            );
+
+            if(index<0)return;
+
+            entries.push(
+              entries.splice(index,1)[0]
+            );
+
+          }else{
+
+            return;
+          }
+
+          store.put(
+            ppiPersistentGraphEncode(entries),
+            ppiPersistentGraphNamespace
+          );
+
+        }catch(error){
+
+          try{tx.abort();}catch(ignored){}
+
+          ppiPersistentGraphWarn(
+            'write-validation-failed'
+          );
+        }
+      };
+
+      tx.oncomplete=()=>{
+
+        if(operation==='store'){
+
+          console.info(
+            '[Photo Sphere] Persistent graph cache STORE',
+            {
+              tourId:value.tourId,
+              connections:value.routes.length
+            }
+          );
+        }
+
+        if(operation==='delete-tour'){
+
+          console.info(
+            '[Photo Sphere] Persistent graph cache DELETE TOUR',
+            {tourId:value}
+          );
+        }
+      };
+
+      tx.onabort=()=>{
+
+        ppiPersistentGraphWarn(
+          'storage-transaction-aborted'
+        );
+      };
+
+      tx.onerror=()=>{
+
+        ppiPersistentGraphWarn(
+          'storage-transaction-failed'
+        );
+      };
+
+    }catch(error){
+
+      ppiPersistentGraphWarn(
+        'storage-unavailable'
+      );
+    }
+  };
+
+  const ppiPersistentGraphSave=(key,routes)=>{
+
+    if(
+      ppiPersistentGraphHydrating ||
+      !ppiPersistentGraphDb
+    ){
+      return;
+    }
+
+    try{
+
+      const entry=ppiPersistentGraphValidate({
+        key,
+        routes
+      });
+
+      if(entry){
+
+        ppiPersistentGraphMutate(
+          'store',
+          entry
+        );
+      }
+
+    }catch(error){
+
+      ppiPersistentGraphWarn(
+        'save-validation-failed'
+      );
+    }
+  };
+
+  const ppiPersistentGraphForget=key=>{
+
+    ppiFinalGraphCache.delete(key);
+
+    ppiPersistentGraphMutate(
+      'forget',
+      key
+    );
+  };
+
+  const ppiPersistentGraphDeleteTour=tourId=>{
+
+    const id=String(tourId);
+
+    for(const key of [
+      ...ppiFinalGraphCache.keys()
+    ]){
+
+      try{
+
+        if(JSON.parse(key)[1]===id){
+
+          ppiFinalGraphCache.delete(key);
+        }
+
+      }catch(error){
+
+        ppiFinalGraphCache.delete(key);
+      }
+    }
+
+    ppiPersistentGraphMutate(
+      'delete-tour',
+      id
+    );
+  };
+
+  const ppiPersistentGraphLoad=()=>{
+
+    if(ppiPersistentGraphLoadPromise){
+
+      return ppiPersistentGraphLoadPromise;
+    }
+
+    ppiPersistentGraphLoadPromise=
+      new Promise(resolve=>{
+
+        let settled=false;
+        let db=null;
+        let timer=null;
+
+        const finish=success=>{
+
+          if(settled)return;
+
+          settled=true;
+
+          if(timer!==null){
+
+            clearTimeout(timer);
+          }
+
+          if(!success && db){
+
+            try{db.close();}catch(error){}
+          }
+
+          ppiPersistentGraphReady=true;
+
+          resolve(success);
+        };
+
+        ppiPersistentGraphNamespace=
+          ppiPersistentGraphGetNamespace();
+
+        if(!ppiPersistentGraphNamespace){
+
+          ppiPersistentGraphWarn(
+            'missing-user-namespace'
+          );
+
+          finish(false);
+
+          return;
+        }
+
+        timer=setTimeout(()=>{
+
+          ppiPersistentGraphWarn(
+            'initial-load-timeout'
+          );
+
+          finish(false);
+
+        },ppiPersistentGraphLoadTimeout);
+
+        try{
+
+          const request=window.indexedDB.open(
+            ppiPersistentGraphDatabase,
+            1
+          );
+
+          request.onupgradeneeded=()=>{
+
+            const upgradeDb=request.result;
+
+            if(!upgradeDb.objectStoreNames.contains(
+              ppiPersistentGraphObjectStore
+            )){
+
+              upgradeDb.createObjectStore(
+                ppiPersistentGraphObjectStore
+              );
+            }
+          };
+
+          request.onblocked=()=>{
+
+            ppiPersistentGraphWarn(
+              'database-open-blocked'
+            );
+
+            finish(false);
+          };
+
+          request.onerror=()=>{
+
+            ppiPersistentGraphWarn(
+              'database-open-failed'
+            );
+
+            finish(false);
+          };
+
+          request.onsuccess=()=>{
+
+            db=request.result;
+
+            if(settled){
+
+              db.close();
+
+              return;
+            }
+
+            try{
+
+              const tx=db.transaction(
+                ppiPersistentGraphObjectStore,
+                'readonly'
+              );
+
+              const store=tx.objectStore(
+                ppiPersistentGraphObjectStore
+              );
+
+              const read=store.get(
+                ppiPersistentGraphNamespace
+              );
+
+              let entries=[];
+
+              read.onsuccess=()=>{
+
+                if(settled)return;
+
+                try{
+
+                  entries=ppiPersistentGraphDecode(
+                    read.result
+                  );
+
+                }catch(error){
+
+                  entries=[];
+                }
+              };
+
+              tx.onabort=()=>finish(false);
+
+              tx.onerror=()=>finish(false);
+
+              tx.oncomplete=()=>{
+
+                if(settled)return;
+
+                if(
+                  ppiPersistentGraphGetNamespace()!==
+                    ppiPersistentGraphNamespace
+                ){
+
+                  finish(false);
+
+                  return;
+                }
+
+                ppiPersistentGraphHydrating=true;
+
+                let restored=0;
+
+                try{
+
+                  for(const entry of entries){
+
+                    if(ppiFinalGraphCache.has(
+                      entry.key
+                    )){
+                      continue;
+                    }
+
+                    if(ppiFinalGraphStore(
+                      entry.key,
+                      entry.routes
+                    )){
+
+                      restored++;
+                    }
+                  }
+
+                }finally{
+
+                  ppiPersistentGraphHydrating=false;
+                }
+
+                ppiPersistentGraphDb=db;
+
+                db.onversionchange=()=>{
+
+                  db.close();
+
+                  ppiPersistentGraphDb=null;
+                };
+
+                db.onclose=()=>{
+
+                  ppiPersistentGraphDb=null;
+                };
+
+                console.info(
+                  '[Photo Sphere] Persistent graph cache READY',
+                  {
+                    restored,
+                    ...ppiFinalGraphReport()
+                  }
+                );
+
+                finish(true);
+              };
+
+            }catch(error){
+
+              ppiPersistentGraphWarn(
+                'initial-read-failed'
+              );
+
+              finish(false);
+            }
+          };
+
+        }catch(error){
+
+          ppiPersistentGraphWarn(
+            'indexeddb-disabled'
+          );
+
+          finish(false);
+        }
+      });
+
+    return ppiPersistentGraphLoadPromise;
+  };
+
+  /* END PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
+
+
 
   /* PPI GRAPH TASK LIFECYCLE V4.15B1 */
 
@@ -12929,7 +13665,7 @@
 
       ppiGlobalRebuildIndex(null);
 
-      ppiFinalGraphCache.delete(oldSignature);
+      ppiPersistentGraphForget(oldSignature);
 
       ppiFinalGraphSignature=ppiFinalGraphKey(
         active.id,w,h,positions,links
@@ -13128,7 +13864,7 @@
 
       nextLink=links.length;
 
-      ppiFinalGraphCache.delete(
+      ppiPersistentGraphForget(
         oldSignature
       );
 
@@ -13179,7 +13915,7 @@
 
       if(!ppiGraphSynchronizeIndexes()){
 
-        ppiFinalGraphCache.delete(
+        ppiPersistentGraphForget(
           ppiFinalGraphSignature
         );
 
@@ -16043,6 +16779,10 @@
       await request(
         `${api}/${encodeURIComponent(deletedTourId)}`,
         'DELETE'
+      );
+
+      ppiPersistentGraphDeleteTour(
+        deletedTourId
       );
 
       if(
