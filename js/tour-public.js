@@ -8501,10 +8501,23 @@
   // Browsers forbid fullscreen requests without a user gesture; the CSS layout
   // already fills the visual viewport, including mobile screens.
   document.addEventListener('fullscreenchange',()=>{sphere?.refreshMarkers();});
+  /* PPI PUBLIC BFCACHE RESTORE V4.15B3.3 */
+
+  window.addEventListener('pageshow',event=>{
+
+    if(event.persisted){
+
+      location.reload();
+    }
+  });
+
+  /* END PPI PUBLIC BFCACHE RESTORE V4.15B3.3 */
+
   window.addEventListener('pagehide',()=>{
+    ++loaderToken;
     clearCinemaTimer();
     cancelStartZoom(false);autoReady=false;stopAutoRotation();
-    stopGyro();stopGyroHint();sphere?.destroy();clearTimeout(messageTimer);clearTimeout(preloadTimer);
+    stopGyro();stopGyroHint();sphere?.destroy();sphere=null;clearTimeout(messageTimer);clearTimeout(preloadTimer);
     /* PPI PRELOAD CLEANUP FIX V4.14.2 */
 
     for(const entry of neighbourCache.values()){

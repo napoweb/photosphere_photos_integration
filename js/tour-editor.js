@@ -7000,7 +7000,12 @@
     setSetupStep(step);
     ppiTourAutoReset();
     const images=await watermarkRequest;
-    if (tourWatermarksRequest!==watermarkRequest) return;
+    if (
+      tourWatermarksRequest!==watermarkRequest ||
+      ppiOpenSerial!==ppiPersistentGraphOpenSerial ||
+      !active ||
+      String(active.id)!==String(tour.id)
+    ) return;
     tourWatermarksRequest=null;
     tourWatermarks=images;
     if (active && !byId('ppi-step-design').hidden) {
@@ -7477,6 +7482,15 @@
       return null;
     }
 
+    if(
+      ppiGraphDeletedTours.has(
+        ppiGraphTabTourId(key)
+      ) ||
+      ppiGraphTabInvalidatedKeys.has(key)
+    ){
+      return null;
+    }
+
     const entry=ppiFinalGraphCache.get(key);
 
     if(!entry){
@@ -7540,6 +7554,15 @@
   };
 
   const ppiFinalGraphStore=(key,routes)=>{
+
+    if(
+      ppiGraphDeletedTours.has(
+        ppiGraphTabTourId(key)
+      ) ||
+      ppiGraphTabInvalidatedKeys.has(key)
+    ){
+      return false;
+    }
 
     if(typeof key!=='string' ||
        !Array.isArray(routes) ||
@@ -8229,6 +8252,278 @@
   /* END PPI INDEXEDDB LIFECYCLE V4.15B3.1 */
 
 
+
+  /* PPI GRAPH TAB SYNC V4.15B3.2 */
+
+  let ppiGraphTabChannel=null;
+  let ppiGraphTabNamespace=null;
+
+  const ppiGraphDeletedTours=new Set();
+  const ppiGraphTabInvalidatedKeys=new Set();
+
+  // Bounded protection against obsolete work.
+  // If the protection budget is exceeded, disable
+  // persistent writes until the next page load.
+
+  let ppiGraphTabWritesBlocked=false;
+
+  const ppiGraphTabRemember=(target,value)=>{
+
+    if(target.has(value))return;
+
+    if(target.size>=2048){
+
+      ppiGraphTabWritesBlocked=true;
+
+      return;
+    }
+
+    target.add(value);
+  };
+
+  const ppiGraphTabTourId=key=>{
+
+    try{
+
+      const signature=JSON.parse(key);
+
+      return Array.isArray(signature)
+        ? String(signature[1])
+        : null;
+
+    }catch(error){
+
+      return null;
+    }
+  };
+
+  const ppiGraphTabStoreAllowed=entry=>{
+
+    return Boolean(
+      entry &&
+      !ppiGraphTabWritesBlocked &&
+      !ppiGraphDeletedTours.has(
+        String(entry.tourId)
+      ) &&
+      !ppiGraphTabInvalidatedKeys.has(
+        entry.key
+      )
+    );
+  };
+
+  const ppiGraphTabRemovePending=predicate=>{
+
+    const retained=
+      ppiPersistentGraphPending.filter(
+        item=>!predicate(item)
+      );
+
+    if(
+      retained.length===
+        ppiPersistentGraphPending.length
+    ){
+      return;
+    }
+
+    ppiPersistentGraphPending=retained;
+
+    ppiPersistentGraphPendingChars=
+      retained.reduce(
+        (sum,item)=>sum+item.chars,
+        0
+      );
+
+    ppiPersistentGraphQueueRevision++;
+  };
+
+  const ppiGraphTabReceive=message=>{
+
+    if(
+      !message ||
+      message.version!==1 ||
+      message.namespace!==
+        ppiPersistentGraphGetNamespace()
+    ){
+      return false;
+    }
+
+    if(
+      message.operation==='forget' &&
+      typeof message.value==='string' &&
+      message.value.length<=32768 &&
+      ppiGraphTabTourId(message.value)!==null
+    ){
+
+      const key=message.value;
+
+      ppiGraphTabRemember(
+        ppiGraphTabInvalidatedKeys,
+        key
+      );
+
+      ppiFinalGraphCache.delete(key);
+
+      ppiGraphTabRemovePending(
+        item=>
+          (
+            item.operation==='store' &&
+            item.value?.key===key
+          ) ||
+          (
+            item.operation==='touch' &&
+            item.value===key
+          )
+      );
+
+      // Queue an idempotent disk invalidation.
+      // It also removes a write already in progress.
+
+      if(ppiPersistentGraphQueue('forget',key)){
+
+        void ppiPersistentGraphFlush();
+      }
+
+      return true;
+    }
+
+    if(
+      message.operation==='delete-tour' &&
+      typeof message.value==='string' &&
+      message.value.length>0 &&
+      message.value.length<=512
+    ){
+
+      const id=message.value;
+
+      ppiGraphTabRemember(
+        ppiGraphDeletedTours,
+        id
+      );
+
+      for(const key of [
+        ...ppiFinalGraphCache.keys()
+      ]){
+
+        if(ppiGraphTabTourId(key)===id){
+
+          ppiFinalGraphCache.delete(key);
+        }
+      }
+
+      ppiGraphTabRemovePending(
+        item=>
+          (
+            item.operation==='store' &&
+            String(item.value?.tourId)===id
+          ) ||
+          (
+            item.operation==='touch' &&
+            ppiGraphTabTourId(item.value)===id
+          )
+      );
+
+      if(ppiPersistentGraphQueue(
+        'delete-tour',id
+      )){
+
+        void ppiPersistentGraphFlush();
+      }
+
+      return true;
+    }
+
+    return false;
+  };
+
+  const ppiGraphTabClose=()=>{
+
+    if(ppiGraphTabChannel){
+
+      ppiGraphTabChannel.onmessage=null;
+
+      try{
+        ppiGraphTabChannel.close();
+      }catch(error){}
+    }
+
+    ppiGraphTabChannel=null;
+    ppiGraphTabNamespace=null;
+  };
+
+  const ppiGraphTabConnect=()=>{
+
+    const namespace=
+      ppiPersistentGraphGetNamespace();
+
+    if(
+      !namespace ||
+      ppiPersistentGraphSuspended ||
+      ppiPersistentGraphContextInvalid
+    ){
+
+      ppiGraphTabClose();
+
+      return;
+    }
+
+    if(
+      ppiGraphTabChannel &&
+      ppiGraphTabNamespace===namespace
+    ){
+
+      return;
+    }
+
+    ppiGraphTabClose();
+
+    if(
+      typeof window.BroadcastChannel!==
+        'function'
+    ){
+
+      return;
+    }
+
+    try{
+
+      const channel=new window.BroadcastChannel(
+        'photosphere-graph-v1:'+namespace
+      );
+
+      ppiGraphTabChannel=channel;
+      ppiGraphTabNamespace=namespace;
+
+      channel.onmessage=event=>{
+
+        if(ppiGraphTabChannel!==channel)return;
+
+        ppiGraphTabReceive(event.data);
+      };
+
+    }catch(error){
+
+      ppiGraphTabClose();
+    }
+  };
+
+  const ppiGraphTabSend=(operation,value)=>{
+
+    ppiGraphTabConnect();
+
+    try{
+
+      ppiGraphTabChannel?.postMessage({
+        version:1,
+        namespace:ppiGraphTabNamespace,
+        operation,
+        value
+      });
+
+    }catch(error){}
+  };
+
+  /* END PPI GRAPH TAB SYNC V4.15B3.2 */
+
   const ppiPersistentGraphWrite=(
     operation,
     value
@@ -8311,6 +8606,10 @@
             );
 
           if(operation==='store'){
+
+            if(!ppiGraphTabStoreAllowed(value)){
+              return;
+            }
 
             entries=entries.filter(
               entry=>entry.key!==value.key
@@ -8459,6 +8758,8 @@
 
   const ppiPersistentGraphForget=key=>{
 
+    ppiGraphTabSend('forget',key);
+
     ppiFinalGraphCache.delete(key);
 
     ppiPersistentGraphMutate(
@@ -8470,6 +8771,12 @@
   const ppiPersistentGraphDeleteTour=tourId=>{
 
     const id=String(tourId);
+
+    ppiGraphTabRemember(
+      ppiGraphDeletedTours,id
+    );
+
+    ppiGraphTabSend('delete-tour',id);
 
     for(const key of [
       ...ppiFinalGraphCache.keys()
@@ -8753,6 +9060,10 @@
                 ppiFinalGraphCache.clear();
 
                 for(const entry of entries){
+
+                  if(!ppiGraphTabStoreAllowed(entry)){
+                    continue;
+                  }
 
                   if(ppiFinalGraphStore(
                     entry.key,
@@ -16655,6 +16966,12 @@
         notify('Tour konnte nicht geöffnet werden.', true);
       }
     }, 100);
+
+    window.addEventListener(
+      'pagehide',
+      ()=>clearInterval(directEditTimer),
+      {once:true}
+    );
   }
 
 
@@ -17076,7 +17393,7 @@
     const name=prompt('Wie soll die neue Tour heißen?');if(name===null)return;
     try{const data=await request(api,'POST',{name});await refresh();openTour(data.tour);notify('Tour erstellt. Jetzt Panoramen hinzufügen.');}catch(e){notify(e.message,true);}
   });
-  byId('ppi-tour-back').addEventListener('click',()=>{ppiGraphReleaseView();active=null;show('overview');refresh().catch(e=>notify(e.message,true));});
+  byId('ppi-tour-back').addEventListener('click',()=>{++ppiPersistentGraphOpenSerial;tourWatermarksRequest=null;ppiGraphReleaseView();active=null;show('overview');refresh().catch(e=>notify(e.message,true));});
   byId('ppi-tour-add').addEventListener('click',event=>{
     event.preventDefault();
     // Always start a new picker session with panoramas not yet in this tour.
@@ -17575,6 +17892,46 @@
   );
 
   /* END PPI INDEXEDDB PAGE EVENTS V4.15B3.1 */
+
+  /* PPI GRAPH TAB EVENTS V4.15B3.2 */
+
+  ppiGraphTabConnect();
+
+  window.addEventListener(
+    'pagehide',
+    ppiGraphTabClose
+  );
+
+  window.addEventListener(
+    'pageshow',
+    event=>{
+
+      if(event.persisted){
+
+        // Another tab may have invalidated entries
+        // while this page was frozen. Reload the
+        // persistent cache before another tour opens.
+
+        ppiFinalGraphCache.clear();
+
+        ppiGraphTabConnect();
+      }
+    }
+  );
+
+  document.addEventListener(
+    'visibilitychange',
+    ()=>{
+
+      if(!document.hidden){
+
+        ppiGraphTabConnect();
+      }
+    }
+  );
+
+  /* END PPI GRAPH TAB EVENTS V4.15B3.2 */
+
 
 
   show('overview');
