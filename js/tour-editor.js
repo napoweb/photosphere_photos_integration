@@ -7765,7 +7765,7 @@
   const ppiFinalGraphKey=(
     tourId,width,height,positions,links
   )=>JSON.stringify([
-    'V4.18.6',
+    'V4.18.7',
     String(tourId),
     width,
     height,
@@ -7974,7 +7974,7 @@
   /* PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
 
   const ppiPersistentGraphFormat=
-    'routing-v4.18.6-1';
+    'routing-v4.18.7-1';
 
   const ppiPersistentGraphDatabase=
     'photosphere-editor-graph-cache';
@@ -8061,7 +8061,7 @@
     if(
       !Array.isArray(signature) ||
       signature.length!==6 ||
-      signature[0]!=='V4.18.6' ||
+      signature[0]!=='V4.18.7' ||
       typeof signature[1]!=='string' ||
       !signature[1] ||
       !Number.isFinite(signature[2]) ||
@@ -11479,6 +11479,8 @@
       ppiReciprocalGraphRefine(reason);
 
       ppiReciprocalCorridorRefine(reason);
+
+      ppiActiveLaneRefine(reason);
 
       ppiFinalGraphCompleted=true;
 
@@ -15121,6 +15123,478 @@
     };
 
     /* END PPI RECIPROCAL CORRIDORS V4.18.4 */
+
+    /* PPI ACTIVE LANE REFINEMENT V4.18.7 */
+
+    // Estimate crowding between paths sharing
+    // an active panorama. Crossing segments are
+    // considered separately by the conflict test.
+
+    const ppiLaneCrowding=(points,neighbours)=>{
+
+      let penalty=0;
+
+      for(const other of neighbours){
+
+        const clearance=ppiReciprocalClearance(
+          points,other.points
+        );
+
+        penalty+=clearance.penalty;
+      }
+
+      return penalty;
+    };
+
+    const ppiLaneNewCrossings=(
+      before,after
+    )=>after.some(item=>!before.includes(item));
+
+    const ppiLaneAccept=(current,candidate)=>{
+
+      if(!current || !candidate)return false;
+
+      if(![
+        current.length,
+        candidate.length,
+        current.crowding,
+        candidate.crowding,
+        current.shape,
+        candidate.shape,
+        current.score,
+        candidate.score
+      ].every(Number.isFinite))return false;
+
+      if(ppiLaneNewCrossings(
+        current.conflicts,
+        candidate.conflicts
+      ))return false;
+
+      if(candidate.length>
+        current.length*1.12+12)return false;
+
+      // Prefer less crowding without replacing
+      // a short route with a long outer detour.
+
+      const before=
+        current.length+
+        current.crowding*4+
+        current.shape*.5;
+
+      const after=
+        candidate.length+
+        candidate.crowding*4+
+        candidate.shape*.5;
+
+      if(
+        candidate.conflicts.length<
+        current.conflicts.length
+      ){
+
+        return after<=before*1.10+15;
+      }
+
+      if(candidate.crowding>
+        current.crowding+1)return false;
+
+      return after<before-8;
+    };
+
+    const ppiActiveLaneRefine=reason=>{
+
+      // Preserve incremental add/delete behaviour.
+      // This refinement runs only on complete layouts.
+
+      if(
+        reason==='incremental-add' ||
+        reason==='incremental-delete' ||
+        ppiFinalGraphCached ||
+        !ppiGraphWorkCurrent() ||
+        count>24 ||
+        ppiGraphRouteRecords.length>60 ||
+        ppiGraphRouteRecords.length!==links.length
+      )return;
+
+      const records=ppiGraphRouteRecords;
+
+      const started=performance.now();
+
+      let evaluated=0;
+      let accepted=0;
+
+      const maxRoutes=6;
+      const maxCandidates=16;
+
+      const neighboursFor=record=>
+        records.filter(other=>
+          other!==record &&
+          ppiActiveSharedCards(
+            record.link,other.link
+          ).length>0
+        );
+
+      const conflictList=(points,neighbours)=>
+        neighbours.filter(other=>
+          ppiActivePathsConflict(
+            points,other.points
+          )
+        );
+
+      const measure=(
+        points,result,neighbours
+      )=>({
+
+        length:result.length,
+
+        shape:Number(
+          result.shapePenalty||0
+        ),
+
+        score:result.score,
+
+        crowding:ppiLaneCrowding(
+          points,neighbours
+        ),
+
+        conflicts:conflictList(
+          points,neighbours
+        )
+      });
+
+      const rank=records.map(record=>{
+
+        const neighbours=neighboursFor(record);
+
+        const direct=Math.max(
+          1,
+          Math.hypot(
+            record.end.x-record.start.x,
+            record.end.y-record.start.y
+          )
+        );
+
+        const length=
+          record.curve.getTotalLength();
+
+        const crowding=ppiLaneCrowding(
+          record.points,neighbours
+        );
+
+        const conflicts=conflictList(
+          record.points,neighbours
+        ).length;
+
+        return {
+          record,
+          priority:
+            conflicts*250+
+            crowding*4+
+            Math.max(0,length-direct)*.5
+        };
+
+      }).filter(
+        item=>item.priority>10
+      ).sort(
+        (a,b)=>
+          b.priority-a.priority ||
+          a.record.index-b.record.index
+      ).slice(0,maxRoutes);
+
+      try{
+
+        for(const item of rank){
+
+          if(!ppiGraphWorkCurrent())break;
+
+          const record=item.record;
+
+          const neighbours=
+            neighboursFor(record);
+
+          const protectedPartners=
+            neighbours.filter(other=>
+              ppiReciprocalPair(
+                record.link,other.link
+              ) &&
+              !ppiActivePathsConflict(
+                record.points,other.points
+              )
+            );
+
+          ppiGlobalRebuildIndex(record);
+
+          const originalPath=
+            record.curve.getAttribute('d');
+
+          const currentResult=
+            ppiGraphEvaluatePath(
+              originalPath,rectangles
+            );
+
+          if(!currentResult)continue;
+
+          const current=measure(
+            record.points,
+            currentResult,
+            neighbours
+          );
+
+          const seen=new Set([originalPath]);
+
+          let best=null;
+          let attempts=0;
+
+          const consider=(path,start,end)=>{
+
+            if(attempts>=maxCandidates)return;
+
+            if(!path || seen.has(path))return;
+
+            seen.add(path);
+
+            attempts++;
+            evaluated++;
+
+            const result=
+              ppiGraphEvaluatePath(
+                path,rectangles
+              );
+
+            if(!result)return;
+
+            if(result.length>
+                current.length*1.12+12)return;
+
+            const geometry=
+              ppiGeometryCache.get(path);
+
+            if(!geometry ||
+                geometry.points.length<2)return;
+
+            const points=geometry.points;
+
+            // No repaired reciprocal route
+            // may become crossed again.
+
+            if(protectedPartners.some(
+              partner=>ppiActivePathsConflict(
+                points,partner.points
+              )
+            ))return;
+
+            const quality=measure(
+              points,result,neighbours
+            );
+
+            if(!ppiLaneAccept(
+              current,quality
+            ))return;
+
+            const score=
+              quality.length+
+              quality.crowding*4+
+              quality.shape*.5;
+
+            const conflicts=
+              quality.conflicts.length;
+
+            if(
+              !best ||
+              conflicts<best.conflicts ||
+              (
+                conflicts===best.conflicts &&
+                score<best.score
+              )
+            ){
+
+              best={
+                result,
+                start,
+                end,
+                quality,
+                score,
+                conflicts
+              };
+            }
+          };
+
+          // First try short, smooth curves with
+          // the existing endpoints.
+
+          for(const bend of [
+            0,12,-12,24,-24
+          ]){
+
+            consider(
+              ppiReciprocalSmoothPath(
+                record.start,
+                record.end,
+                bend
+              ),
+              record.start,
+              record.end
+            );
+          }
+
+          // Try alternative free corridors.
+
+          for(const path of ppiOuterCorridorPaths(
+            record.start,record.end
+          )){
+
+            consider(
+              path,record.start,record.end
+            );
+          }
+
+          // Use available free attachment slots.
+          // Alternate start and end candidates.
+
+          const starts=ppiFreePortAlternatives(
+            record,'start'
+          );
+
+          const ends=ppiFreePortAlternatives(
+            record,'end'
+          );
+
+          for(let index=0;
+              index<Math.max(
+                starts.length,ends.length
+              );
+              index++){
+
+            if(attempts>=maxCandidates)break;
+
+            for(const role of ['start','end']){
+
+              const slot=role==='start'
+                ? starts[index]
+                : ends[index];
+
+              if(!slot)continue;
+
+              const start=role==='start'
+                ? {x:slot.x,y:slot.y}
+                : record.start;
+
+              const end=role==='end'
+                ? {x:slot.x,y:slot.y}
+                : record.end;
+
+              consider(
+                ppiReciprocalSmoothPath(
+                  start,end,0
+                ),
+                start,end
+              );
+
+              for(const path of
+                ppiOuterCorridorPaths(
+                  start,end
+                )){
+
+                if(attempts>=maxCandidates)break;
+
+                consider(path,start,end);
+              }
+            }
+          }
+
+          if(!best)continue;
+
+          const old={
+            path:originalPath,
+            start:{...record.start},
+            end:{...record.end}
+          };
+
+          try{
+
+            ppiPortApply(
+              record,
+              best.result.pathData,
+              best.start,
+              best.end
+            );
+
+            // Verify actual rendered geometry.
+
+            const actualResult=
+              ppiGraphEvaluatePath(
+                record.curve.getAttribute('d'),
+                rectangles
+              );
+
+            if(!actualResult){
+
+              throw Error('Invalid rendered path');
+            }
+
+            const actual=measure(
+              record.points,
+              actualResult,
+              neighbours
+            );
+
+            if(!ppiLaneAccept(
+              current,actual
+            )){
+
+              throw Error('Lane quality rejected');
+            }
+
+            if(protectedPartners.some(
+              partner=>ppiActivePathsConflict(
+                record.points,partner.points
+              )
+            )){
+
+              throw Error(
+                'Protected reciprocal pair crossed'
+              );
+            }
+
+            accepted++;
+
+          }catch(error){
+
+            ppiPortApply(
+              record,
+              old.path,
+              old.start,
+              old.end
+            );
+
+            console.warn(
+              '[Photo Sphere] Active lane rollback',
+              error.message
+            );
+          }
+        }
+
+      }finally{
+
+        ppiGlobalRebuildIndex(null);
+      }
+
+      console.info(
+        '[Photo Sphere] Active lanes V4.18.7',
+        {
+          reason,
+          consideredRoutes:rank.length,
+          evaluated,
+          accepted,
+          durationMs:Math.round(
+            (performance.now()-started)*100
+          )/100,
+          maxRoutes,
+          maxCandidates
+        }
+      );
+    };
+
+    /* END PPI ACTIVE LANE REFINEMENT V4.18.7 */
 
     const ppiFreePortOptimizeOne=record=>{
 
