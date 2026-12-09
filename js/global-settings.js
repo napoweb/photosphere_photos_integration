@@ -104,24 +104,76 @@
 
   let appearanceBusy=false;
 
+  /* PPI EFFECTIVE APPEARANCE V4.18.1 */
+
+  const systemAppearance=window.matchMedia(
+    '(prefers-color-scheme: dark)'
+  );
+
+  function resolveAppearance(preference,systemDark){
+
+    if(preference==='light' || preference==='dark'){
+      return preference;
+    }
+
+    return systemDark?'dark':'light';
+  }
+
   function applyAppearance(){
 
-    const theme=['auto','light','dark'].includes(settings.appearance)
-      ? settings.appearance
-      : 'auto';
+    const theme=resolveAppearance(
+      settings.appearance,
+      systemAppearance.matches
+    );
 
-    // Modal is attached to document.body, outside the app root.
-    // Apply the same app-specific theme to both containers.
+    // Automatic mode uses exactly the same design
+    // rules as the explicit light and dark modes.
 
     for(const element of [root,modal]){
 
-      if(theme==='auto'){
-        element.removeAttribute('data-ppi-appearance');
-      }else{
-        element.setAttribute('data-ppi-appearance',theme);
+      if(element.getAttribute('data-ppi-appearance')!==theme){
+
+        element.setAttribute(
+          'data-ppi-appearance',
+          theme
+        );
       }
     }
   }
+
+  function onSystemAppearanceChanged(){
+
+    if(settings.appearance==='auto'){
+
+      applyAppearance();
+    }
+  }
+
+  // React to operating system / browser theme changes.
+  if(typeof systemAppearance.addEventListener==='function'){
+
+    systemAppearance.addEventListener(
+      'change',
+      onSystemAppearanceChanged
+    );
+
+  }else if(typeof systemAppearance.addListener==='function'){
+
+    systemAppearance.addListener(
+      onSystemAppearanceChanged
+    );
+  }
+
+  // Refresh the effective theme after browser restoration.
+  window.addEventListener('pageshow',()=>{
+    onSystemAppearanceChanged();
+  });
+
+  // Apply the automatic default until the saved
+  // account preference has been received.
+  applyAppearance();
+
+  /* END PPI EFFECTIVE APPEARANCE V4.18.1 */
 
   function updateAppearanceSelection(){
 
