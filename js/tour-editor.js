@@ -10488,11 +10488,20 @@
           return;
         }
 
+        /* PPI GRAPH ATTEMPT LIMIT FIX V4.14.1 */
+
+        if(attempts>=maxAttempts){
+          finish();
+          return;
+        }
+
         if(cursor<pairs.length){
 
           ppiGraphScheduleWork(step);
           return;
         }
+
+        /* END PPI GRAPH ATTEMPT LIMIT FIX V4.14.1 */
 
         pass++;
 
