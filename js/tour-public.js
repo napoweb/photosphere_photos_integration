@@ -3746,11 +3746,14 @@
     serverPreviewProfile='mobile';
     preloadDebug('Automatisch auf 4096×2048 gewechselt',reason);
     clearTimeout(preloadTimer);
+
+    ++ppiPreloadGeneration;
+
     for(const entry of neighbourCache.values()){
-      entry.image.onload=null;entry.image.onerror=null;
-      if(entry.status==='loading'){entry.image.src='';entry.settle?.(null);}
-      disposePrepared(entry);
+
+      ppiCancelPreloadEntry(entry);
     }
+
     neighbourCache.clear();
     return true;
   }
@@ -3769,8 +3772,48 @@
   function disposePrepared(entry){
     if(entry?.prepared){entry.prepared.close?.();entry.prepared=null;}
   }
+  /* PPI PRELOAD RESOURCE CONTROL V4.15C */
+
+  let ppiBackgroundBitmapBusy=false;
+
+  let ppiPreloadGeneration=0;
+
+  const ppiCancelPreloadEntry=entry=>{
+
+    if(!entry)return;
+
+    entry.image.onload=null;
+    entry.image.onerror=null;
+
+    const wasLoading=entry.status==='loading';
+
+    entry.status='cancelled';
+
+    const settle=entry.settle;
+
+    entry.settle=null;
+
+    if(wasLoading){
+
+      settle?.(null);
+    }
+
+    disposePrepared(entry);
+
+    entry.image.removeAttribute('src');
+  };
+
+  /* END PPI PRELOAD RESOURCE CONTROL V4.15C */
+
   async function prepareCachedBitmap(id,entry){
-    if(typeof createImageBitmap!=='function'||!canPreload()||entry.status!=='ready')return;
+    if(
+      ppiBackgroundBitmapBusy ||
+      entry.preparing ||
+      entry.prepared ||
+      typeof createImageBitmap!=='function' ||
+      !canPreload() ||
+      entry.status!=='ready'
+    )return;
     // Do not prepare additional bitmaps while another is kept in memory.
     if([...neighbourCache.values()].some(other=>other!==entry && (other.prepared||other.preparing)))return;
     const image=entry.image;
@@ -3782,6 +3825,8 @@
     const height=Math.max(1,Math.floor(image.naturalHeight*factor));
     const start=performance.now();
     entry.preparing=true;
+
+    ppiBackgroundBitmapBusy=true;
     preloadDebug('Textur im Hintergrund vorbereiten',`${id} · ${width}×${height}`);
     try{
       // Preserve the tested Firefox/WebGL flip correction from version .68.
@@ -3792,11 +3837,19 @@
       }else bitmap.close?.();
     }catch(error){
       preloadDebug('Textur-Vorbereitung übersprungen',`${id} · ${error?.message||error}`);
-    }finally{entry.preparing=false;}
+    }finally{
+
+      entry.preparing=false;
+
+      ppiBackgroundBitmapBusy=false;
+    }
   }
   const canPreload = () => !document.hidden && !navigator.connection?.saveData &&
     !['slow-2g','2g'].includes(navigator.connection?.effectiveType||'');
   function preloadNeighbours(fromId) {
+
+    const generation=++ppiPreloadGeneration;
+
     clearTimeout(preloadTimer);
     if(!tour || !canPreload()){preloadDebug('Vorladen übersprungen','Seite inaktiv oder Datensparen');return;}
     preloadDebug('Nachbarn prüfen',`von ${fromId}`);
@@ -3807,14 +3860,21 @@
     // Do not retain more decoded JPEGs than needed, especially on mobile.
     for(const [id,entry] of neighbourCache){
       if(!linked.includes(id)){
-        if(entry.status==='loading'){entry.image.src='';entry.settle?.(null);}
         preloadDebug('Cache aufräumen',String(id));
-        entry.image.onload=null;entry.image.onerror=null;disposePrepared(entry);neighbourCache.delete(id);
+
+        ppiCancelPreloadEntry(entry);
+
+        neighbourCache.delete(id);
       }
     }
     // Fetch serially: large 360° JPEGs must not compete for memory/bandwidth.
     const next=(index)=>{
-      if(index>=linked.length || current!==Number(fromId) || !canPreload())return;
+      if(
+        generation!==ppiPreloadGeneration ||
+        index>=linked.length ||
+        current!==Number(fromId) ||
+        !canPreload()
+      )return;
       const id=linked[index],existing=neighbourCache.get(id);
       if(existing){preloadDebug('Bereits im Cache',`${id} (${existing.status})`);next(index+1);return;}
       const image=new Image();
@@ -3845,13 +3905,25 @@
             entry.preparePromise=prepareCachedBitmap(id,entry);
           }
         }
-        entry.settle?.(entry.status==='ready'?image:null);
+        const settle=entry.settle;
+
+        entry.settle=null;
+
+        image.onload=null;
+        image.onerror=null;
+
+        settle?.(entry.status==='ready'?image:null);
+
         next(index+1);
       };
       image.onerror=()=>{
+
+        if(neighbourCache.get(id)!==entry)return;
+
         preloadDebug('Vorladen fehlgeschlagen',String(id));
         if(neighbourCache.get(id)===entry)neighbourCache.delete(id);
-        entry.settle?.(null);
+        ppiCancelPreloadEntry(entry);
+
         next(index+1);
       };
       image.src=imageUrl(id,entry.profile);
@@ -5959,6 +6031,8 @@
 
     const token=++loaderToken;
 
+    ++ppiPreloadGeneration;
+
     ppiReadReset();
 
     ppiAnchorHide();
@@ -5986,10 +6060,8 @@
     preloadDebug('Panorama angefordert',`${id} · ${cached?.status==='ready'?'CACHE-TREFFER (vorgeladen)':pendingPreload?'LAUFENDES VORLADEN ÜBERNEHMEN':'kein vorgeladenes Bild'}`);
     for(const [cachedId,entry] of neighbourCache){
       if(cachedId===requestedId && entry===cached)continue;
-      entry.image.onload=null;entry.image.onerror=null;
-      if(entry.status==='loading'){entry.image.src='';entry.settle?.(null);}
-      disposePrepared(entry);
-      if(entry.status==='ready')entry.image.src='';
+      ppiCancelPreloadEntry(entry);
+
       neighbourCache.delete(cachedId);
     }
     cancelStartZoom(false);autoReady=false;stopAutoRotation();
@@ -6029,7 +6101,13 @@
       }
       const zoomOptions = await zoomPromise;
       if (token !== loaderToken) {veil.remove();return;}
-      const readyImage=reusedImage;
+      const readyImage=
+        reusedImage &&
+        cached?.status==='ready' &&
+        reusedImage.complete &&
+        reusedImage.naturalWidth>0
+          ? reusedImage
+          : null;
       const readyBitmap=readyImage && cached?.prepared ? cached.prepared : null;
       if(readyBitmap){cached.prepared=null;preloadDebug('Textur-Cache-Treffer',`${id} · vorbereitete Bitmap wird übernommen`);}
       if(readyImage)preloadDebug('Bild übernommen',`${id} · ${pendingPreload?'laufender Download':'vollständig vorgeladen'}`);
@@ -6064,6 +6142,9 @@
         // Pins must use Nextcloud's small server-side cached previews, NOT the
         // full-resolution panorama image URL (which could be tens of MB).
         target => thumbnailUrl(target), target => tour.images.find(item=>Number(item.id)===Number(target))?.name || 'Panorama', true, zoomOptions, readyImage, view=>{
+
+          if(token!==loaderToken)return;
+
           updateTourWatermark(view);
 
           if(token===loaderToken && ppiUsesAnchoredHighlight() && ppiAnchorFailedToken!==token){
@@ -8520,15 +8601,11 @@
     stopGyro();stopGyroHint();sphere?.destroy();sphere=null;clearTimeout(messageTimer);clearTimeout(preloadTimer);
     /* PPI PRELOAD CLEANUP FIX V4.14.2 */
 
+    ++ppiPreloadGeneration;
+
     for(const entry of neighbourCache.values()){
-      entry.image.onload=null;
-      entry.image.onerror=null;
 
-      if(entry.status==='loading'){
-        entry.image.src='';
-      }
-
-      disposePrepared(entry);
+      ppiCancelPreloadEntry(entry);
     }
 
     neighbourCache.clear();

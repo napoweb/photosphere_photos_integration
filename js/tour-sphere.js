@@ -131,8 +131,102 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   canvas.setAttribute('aria-label','360°-Panorama drehen, klicken zum Setzen eines Wechselpunkts');
   canvas.style.cssText='display:block;width:100%;height:100%;cursor:grab;touch-action:none';
   root.prepend(canvas);
-  const gl = canvas.getContext('webgl', {alpha:false,antialias:false});
-  if (!gl) throw new Error('WebGL nicht verfügbar');
+  /* PPI WEBGL RESOURCE LIFECYCLE V4.15C */
+
+  let gl=null;
+
+  const ppiGpuResources=[];
+
+  let ppiGpuReleased=false;
+
+  const ppiGpuAllocate=(create,remove,label)=>{
+
+    const resource=create();
+
+    if(!resource){
+
+      throw new Error(
+        'WebGL-Ressource nicht verfügbar: '+label
+      );
+    }
+
+    ppiGpuResources.push({
+      resource,
+      remove
+    });
+
+    return resource;
+  };
+
+  const ppiGpuRelease=()=>{
+
+    if(ppiGpuReleased)return;
+
+    ppiGpuReleased=true;
+
+    for(
+      let i=ppiGpuResources.length-1;
+      i>=0;
+      i--
+    ){
+
+      const item=ppiGpuResources[i];
+
+      try{
+
+        item.remove(item.resource);
+
+      }catch(error){}
+    }
+
+    ppiGpuResources.length=0;
+  };
+
+  const ppiClosePrepared=()=>{
+
+    const bitmap=preparedBitmap;
+
+    preparedBitmap=null;
+
+    try{
+
+      bitmap?.close?.();
+
+    }catch(error){}
+  };
+
+  const ppiGpuInitFailed=()=>{
+
+    ppiClosePrepared();
+
+    ppiGpuRelease();
+
+    canvas.remove();
+
+    canvas.width=0;
+    canvas.height=0;
+  };
+
+  try{
+
+    gl=canvas.getContext(
+      'webgl',
+      {alpha:false,antialias:false}
+    );
+
+    if(!gl){
+
+      throw new Error('WebGL nicht verfügbar');
+    }
+
+  }catch(error){
+
+    ppiGpuInitFailed();
+
+    throw error;
+  }
+
+  /* END PPI WEBGL RESOURCE LIFECYCLE V4.15C */
   const vert=`attribute vec2 point; varying vec2 pixel;
     void main(){pixel=point;gl_Position=vec4(point,0.,1.);}`;
   const frag=`precision highp float; varying vec2 pixel;
@@ -149,27 +243,55 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       gl_FragColor=texture2D(panorama,uv);
     }`;
   const shader=(type,source)=>{
-    const sh=gl.createShader(type);gl.shaderSource(sh,source);gl.compileShader(sh);
+    const sh=ppiGpuAllocate(
+      ()=>gl.createShader(type),
+      resource=>gl.deleteShader(resource),
+      'Shader'
+    );
+
+    gl.shaderSource(sh,source);
+    gl.compileShader(sh);
     if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(sh)||'Shader-Fehler');
     return sh;
   };
-  const vs=shader(gl.VERTEX_SHADER,vert), fs=shader(gl.FRAGMENT_SHADER,frag);
-  const program=gl.createProgram();gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
-  if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('3D-Programm konnte nicht geladen werden');
-  gl.useProgram(program);
-  const buffer=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
-  gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
-  const point=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(point);
-  gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
-  const u=n=>gl.getUniformLocation(program,n);
-  const un={yaw:u('yaw'),pitch:u('pitch'),fov:u('halfFov'),aspect:u('aspect')};
-  gl.uniform1i(u('panorama'),0);
-  const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
-  gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
-  gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  let vs,fs,program,buffer,un,tex;
+
+  try{
+    vs=shader(gl.VERTEX_SHADER,vert);fs=shader(gl.FRAGMENT_SHADER,frag);
+    program=ppiGpuAllocate(
+      ()=>gl.createProgram(),
+      resource=>gl.deleteProgram(resource),
+      'Programm'
+    );gl.attachShader(program,vs);gl.attachShader(program,fs);gl.linkProgram(program);
+    if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw new Error('3D-Programm konnte nicht geladen werden');
+    gl.useProgram(program);
+    buffer=ppiGpuAllocate(
+      ()=>gl.createBuffer(),
+      resource=>gl.deleteBuffer(resource),
+      'Buffer'
+    );gl.bindBuffer(gl.ARRAY_BUFFER,buffer);
+    gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+    const point=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(point);
+    gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
+    const u=n=>gl.getUniformLocation(program,n);
+    un={yaw:u('yaw'),pitch:u('pitch'),fov:u('halfFov'),aspect:u('aspect')};
+    gl.uniform1i(u('panorama'),0);
+    tex=ppiGpuAllocate(
+      ()=>gl.createTexture(),
+      resource=>gl.deleteTexture(resource),
+      'Textur'
+    );gl.bindTexture(gl.TEXTURE_2D,tex);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+    gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,true);
+  }catch(error){
+
+    ppiGpuInitFailed();
+
+    throw error;
+  }
   const cap=(x,a,b)=>Math.max(a,Math.min(b,x));
   const mobileTouch = window.matchMedia?.('(pointer: coarse)').matches || false;
   const zoomPrefix = mobileTouch ? 'mobile' : 'desktop';
@@ -858,7 +980,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   /* END PPI PANORAMA HIGHLIGHTS V1 */
 
   function draw(){
-    raf=0;if(dead||!ready||!canvas.isConnected)return;
+    raf=0;if(dead||ppiContextLost||!ready||!canvas.isConnected)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
     const w=Math.max(1,Math.floor(canvas.clientWidth*scale));
     const h=Math.max(1,Math.floor(canvas.clientHeight*scale));
@@ -867,7 +989,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawMarkers();if(editorMode)drawEditorHighlights();
     if (typeof onViewChange === 'function') onViewChange({yaw,pitch,fov,ready, width:canvas.clientWidth,height:canvas.clientHeight});
   }
-  const redraw=()=>{if(!dead&&!raf)raf=requestAnimationFrame(draw);};
+  const redraw=()=>{if(!dead&&!ppiContextLost&&!raf)raf=requestAnimationFrame(draw);};
   const onDown=e=>{
     if(openedPreview)closePreview();
     if(e.pointerType==='mouse'&&e.button!==0)return;
@@ -903,32 +1025,97 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   canvas.addEventListener('pointerup',onUp);canvas.addEventListener('pointercancel',onUp);
   canvas.addEventListener('wheel',onWheel,{passive:false});
   const observer=typeof ResizeObserver==='function'?new ResizeObserver(redraw):null;observer?.observe(root);
-  const image=preloadedImage || new Image();
+  let image=preloadedImage || new Image();
+
+  let ppiContextLost=false;
+
+  let ppiImageProcessing=false;
+
+  const ppiOnContextLost=()=>{
+
+    if(dead || ppiContextLost)return;
+
+    ppiContextLost=true;
+
+    ready=false;
+
+    if(raf){
+
+      cancelAnimationFrame(raf);
+
+      raf=0;
+    }
+
+    observer?.disconnect();
+
+    if(image){
+
+      image.onload=null;
+      image.onerror=null;
+
+      if(!preloadedImage){
+
+        image.removeAttribute('src');
+      }
+
+      image=null;
+    }
+
+    ppiClosePrepared();
+
+    ppiGpuRelease();
+
+    report(
+      '3D-Ladefehler: Grafikkontext verloren. Bitte Panorama erneut öffnen.'
+    );
+  };
+
+  canvas.addEventListener(
+    'webglcontextlost',
+    ppiOnContextLost
+  );
   // The full 120 MP JPEG is valuable in the download cache, but uploading its
   // decoded RGBA data to WebGL can take seconds and hundreds of MiB. Resize the
   // GPU texture to a bounded size asynchronously when supported. The original
   // image is kept untouched and remains reusable by the tour's preload cache.
   image.onload=async()=>{
-    if(dead)return;
+
+    if(
+      dead ||
+      ppiContextLost ||
+      ppiImageProcessing ||
+      ready ||
+      !image
+    )return;
+
+    ppiImageProcessing=true;
+
+    const loadingImage=image;
+
+    loadingImage.onload=null;
+    loadingImage.onerror=null;
     const started=performance.now();
     let bitmap=null;
+
+    let reduced=null;
+
     try{
       const max=gl.getParameter(gl.MAX_TEXTURE_SIZE);
       const mobileGpu=window.matchMedia?.('(pointer: coarse)').matches || false;
       const preferred=maxPanoramaTexture===4096||maxPanoramaTexture===8192?maxPanoramaTexture:(mobileGpu?4096:8192);
       const limit=Math.min(max,preferred);
-      const factor=Math.min(1,limit/image.naturalWidth,limit/image.naturalHeight);
-      const targetW=Math.max(1,Math.floor(image.naturalWidth*factor));
-      const targetH=Math.max(1,Math.floor(image.naturalHeight*factor));
-      onTexturePhase?.('Textur vorbereiten',`${image.naturalWidth}×${image.naturalHeight} → ${targetW}×${targetH}`);
-      let source=image;
+      const factor=Math.min(1,limit/loadingImage.naturalWidth,limit/loadingImage.naturalHeight);
+      const targetW=Math.max(1,Math.floor(loadingImage.naturalWidth*factor));
+      const targetH=Math.max(1,Math.floor(loadingImage.naturalHeight*factor));
+      onTexturePhase?.('Textur vorbereiten',`${loadingImage.naturalWidth}×${loadingImage.naturalHeight} → ${targetW}×${targetH}`);
+      let source=loadingImage;
       if(preparedBitmap && preparedBitmap.width===targetW && preparedBitmap.height===targetH){
         bitmap=preparedBitmap;
         preparedBitmap=null;
         source=bitmap;
         onTexturePhase?.('Textur-Cache-Treffer','Verkleinerte Bitmap bereits im Hintergrund vorbereitet');
       }
-      if(factor<1 && source===image){
+      if(factor<1 && source===loadingImage){
         // Async image bitmap resizing avoids a large full-resolution canvas
         // allocation on browsers that support resize options (including Firefox).
         if(typeof createImageBitmap==='function'){
@@ -936,19 +1123,21 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
             // Unlike HTMLImageElement/canvas uploads, WebGL ignores
             // UNPACK_FLIP_Y_WEBGL for ImageBitmap uploads. Flip the bitmap
             // during creation to preserve the panorama's correct orientation.
-            bitmap=await createImageBitmap(image,{imageOrientation:'flipY',resizeWidth:targetW,resizeHeight:targetH,resizeQuality:'high'});
+            bitmap=await createImageBitmap(loadingImage,{imageOrientation:'flipY',resizeWidth:targetW,resizeHeight:targetH,resizeQuality:'high'});
             source=bitmap;
           }catch(e){
             console.warn('[Photo Sphere] Bitmap-Resize fehlgeschlagen, Canvas-Fallback:',e);
           }
         }
-        if(source===image){
-          const reduced=document.createElement('canvas');reduced.width=targetW;reduced.height=targetH;
+        if(dead || ppiContextLost)return;
+
+        if(source===loadingImage){
+          reduced=document.createElement('canvas');reduced.width=targetW;reduced.height=targetH;
           const ctx=reduced.getContext('2d');if(!ctx)throw new Error('Bild konnte nicht skaliert werden');
-          ctx.drawImage(image,0,0,targetW,targetH);source=reduced;
+          ctx.drawImage(loadingImage,0,0,targetW,targetH);source=reduced;
         }
       }
-      if(dead){bitmap?.close?.();preparedBitmap?.close?.();preparedBitmap=null;return;}
+      if(dead || ppiContextLost)return;
       onTexturePhase?.('Bildverarbeitung',`${Math.round(performance.now()-started)} ms`);
       const uploaded=performance.now();
       gl.bindTexture(gl.TEXTURE_2D,tex);
@@ -959,15 +1148,43 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       if(gl.getError()!==gl.NO_ERROR)throw new Error('Grafiktreiber konnte die JPEG-Textur nicht laden');
       onTexturePhase?.('GPU-Upload',`${Math.round(performance.now()-uploaded)} ms`);
       ready=true;report('360°-Panorama geladen. Zum Platzieren „Wechselpunkt setzen“ auswählen.');redraw();
-    }catch(e){if(!dead)report('3D-Ladefehler: '+e.message);}
-    finally{bitmap?.close?.();preparedBitmap?.close?.();preparedBitmap=null;}
+    }catch(e){
+
+      if(!dead && !ppiContextLost){
+
+        report('3D-Ladefehler: '+e.message);
+      }
+
+    }finally{
+
+      try{
+
+        bitmap?.close?.();
+
+      }catch(error){}
+
+      ppiClosePrepared();
+
+      if(reduced){
+
+        reduced.width=0;
+        reduced.height=0;
+      }
+
+      ppiImageProcessing=false;
+
+      if(image===loadingImage){
+
+        image=null;
+      }
+    }
   };
   image.onerror=()=>{if(!dead)report('Panorama nicht erreichbar. Bitte Dateizugriff und Nextcloud-Protokoll prüfen.');};
   // A completed neighbour preload can be uploaded to WebGL immediately.
   // Still create the texture here: preloaded images do not keep GPU resources alive.
-  if(preloadedImage && image.complete && image.naturalWidth>0) queueMicrotask(()=>image.onload?.());
+  if(preloadedImage && image.complete && image.naturalWidth>0) queueMicrotask(()=>image?.onload?.());
   else if(!preloadedImage) image.src=url;
-  else if(image.complete) queueMicrotask(()=>image.onerror?.());
+  else if(image.complete) queueMicrotask(()=>image?.onerror?.());
   return {
     getView(){return {yaw,pitch,fov};},
 
@@ -1006,7 +1223,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     },
 
     /* PPI PANORAMA START VIEW V1 */
-    isReady(){return ready && !dead;},
+    isReady(){return ready && !dead && !ppiContextLost;},
     setStartView(view = {}){
       const next = view || {};
       yaw = Number.isFinite(next.yaw) ? next.yaw : 0;
@@ -1055,15 +1272,84 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     setView(nextYaw,nextPitch=0){yaw=Number(nextYaw)||0;pitch=cap(Number(nextPitch)||0,-1.5,1.5);redraw();},
     refreshMarkers(){redraw();},
     destroy(){
+
+      /* PPI IDEMPOTENT VIEWER DESTROY V4.15C */
+
+      if(dead)return;
+
+      dead=true;
+      ready=false;
+
       for(const key of ppiQuickDeleteButtons.keys()){
+
         ppiRemoveQuickDelete(key);
       }
-      dead=true;preparedBitmap?.close?.();preparedBitmap=null;if(raf)cancelAnimationFrame(raf);observer?.disconnect();image.onload=null;image.onerror=null;if(!preloadedImage)image.src='';
-      canvas.removeEventListener('pointerdown',onDown);canvas.removeEventListener('pointermove',onMove);
-      canvas.removeEventListener('pointerup',onUp);canvas.removeEventListener('pointercancel',onUp);canvas.removeEventListener('wheel',onWheel);
-      gl.deleteTexture(tex);gl.deleteBuffer(buffer);gl.deleteProgram(program);gl.deleteShader(vs);gl.deleteShader(fs);
-      // Keep a newer panorama's loading overlay when an older sphere dies.
-      root.replaceChildren(...root.querySelectorAll(':scope > .ppi-sphere-loading'));
+
+      if(raf){
+
+        cancelAnimationFrame(raf);
+        raf=0;
+      }
+
+      observer?.disconnect();
+
+      ppiClosePrepared();
+
+      if(image){
+
+        image.onload=null;
+        image.onerror=null;
+
+        if(!preloadedImage){
+
+          image.removeAttribute('src');
+        }
+
+        image=null;
+      }
+
+      canvas.removeEventListener('pointerdown',onDown);
+      canvas.removeEventListener('pointermove',onMove);
+      canvas.removeEventListener('pointerup',onUp);
+      canvas.removeEventListener('pointercancel',onUp);
+      canvas.removeEventListener('wheel',onWheel);
+
+      canvas.removeEventListener(
+        'webglcontextlost',
+        ppiOnContextLost
+      );
+
+      pointers.clear();
+
+      pending=null;
+
+      openedPreview=null;
+
+      for(const button of markers.values()){
+
+        button.remove();
+      }
+
+      markers.clear();
+
+      for(const entry of editorHighlightMarkers){
+
+        entry.element.remove();
+      }
+
+      editorHighlightMarkers=[];
+
+      ppiGpuRelease();
+
+      // Only remove this viewer's own canvas.
+      // Never destroy a newer viewer or its loading overlay.
+
+      canvas.remove();
+
+      canvas.width=0;
+      canvas.height=0;
+
+      /* END PPI IDEMPOTENT VIEWER DESTROY V4.15C */
     }
   };
 }
