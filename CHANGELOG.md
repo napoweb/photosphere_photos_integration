@@ -1,3 +1,24 @@
+## 0.4.73
+
+### Neue Funktionen
+
+- Dauerhaft sichtbares Haus-Symbol zur Rückkehr von öffentlichen 360°-Touren zur ursprünglichen Startseite – auch auf Mobilgeräten und im Vollbildmodus.
+
+### Verbesserungen
+
+- Grundlegend optimierte Verbindungslinien im Tour-Editor mit harmonischeren Kurven, verbesserten Anschlusspositionen und weniger Kreuzungen.
+- Automatische Nachoptimierung der Linienführung nach Änderungen an Tour-Verbindungen.
+- Deutlich schnellere Darstellung bereits berechneter Tour-Verbindungen durch persistente Zwischenspeicherung.
+- Verbesserte Bediengeschwindigkeit des Tour-Editors und optimierte Ressourcenverwaltung des Panorama-Viewers.
+- Verbesserte Ein- und Ausblendsteuerung der Viewer-Bedienelemente.
+
+### Fehlerbehebungen
+
+- Korrigierte Lesedauer filmischer Highlight-Beschreibungen während der Autorotation.
+- Korrigierte Positionierung von Highlight-Elementen auf Mobilgeräten.
+- Korrigierter automatischer Wechsel zwischen heller und dunkler Darstellung.
+- Verbesserte Speichersicherheit bei gleichzeitiger Bearbeitung einer Tour in mehreren Browser-Tabs.
+
 ## 0.4.72
 
 ### Neue Funktionen
