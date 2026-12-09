@@ -1116,6 +1116,51 @@
     }));
   }
   /* PPI HOTSPOT QUICK DELETE V1 */
+  /* PPI INCREMENTAL GRAPH DELETE V4.14.4D1 */
+
+  const ppiGraphDeleteHandlers=new WeakMap();
+
+  const ppiGraphTryIncrementalDelete=link=>{
+
+    const container=byId('ppi-tour-graph');
+
+    if(!container ||
+       !active ||
+       byId('ppi-step-edit').hidden ||
+       window.matchMedia('(max-width:700px)').matches){
+      return false;
+    }
+
+    const board=container.querySelector(
+      '.ppi-tour-board'
+    );
+
+    if(!board ||
+       board.parentNode!==container){
+      return false;
+    }
+
+    const handler=ppiGraphDeleteHandlers.get(board);
+
+    if(!handler)return false;
+
+    try{
+
+      return handler(link)===true;
+
+    }catch(error){
+
+      console.warn(
+        '[Photo Sphere] Incremental delete fallback',
+        error
+      );
+
+      return false;
+    }
+  };
+
+  /* END PPI INCREMENTAL GRAPH DELETE V4.14.4D1 */
+
   function ppiRemoveTourConnection(link, fromPreview=false) {
     if (!active || !active.links.includes(link)) return false;
 
@@ -1129,7 +1174,9 @@
 
     active.links = active.links.filter(item => item !== link);
 
-    render();
+    const graphUpdated=ppiGraphTryIncrementalDelete(link);
+
+    render(!graphUpdated);
 
     if (fromPreview) {
       sphere?.refreshMarkers();
@@ -8515,7 +8562,7 @@
 
     const links=active.links.slice();
 
-    const ppiFinalGraphSignature=ppiFinalGraphKey(
+    let ppiFinalGraphSignature=ppiFinalGraphKey(
       active.id,w,h,positions,links
     );
 
@@ -9309,8 +9356,15 @@
         curve,
         hit,
         button:del,
-        start:{...startPoint},
-        end:{...endPoint},
+        start:cachedRoute
+          ? {x:samples[0].x,y:samples[0].y}
+          : {...startPoint},
+        end:cachedRoute
+          ? {
+              x:samples[samples.length-1].x,
+              y:samples[samples.length-1].y
+            }
+          : {...endPoint},
         initialLength:total,
         points:samples
       });
@@ -11475,6 +11529,166 @@
         ppiGlobalOptimize
       );
     };
+    /* PPI LIVE GRAPH DELETE V4.14.4D1 */
+
+    ppiGraphDeleteHandlers.set(board,removedLink=>{
+
+      if(!ppiGraphWorkCurrent())return false;
+
+      if(!ppiFinalGraphCompleted)return false;
+
+      if(ppiGraphRouteRecords.length!==links.length){
+        return false;
+      }
+
+      if(String(active.id)!==String(tourId)){
+        return false;
+      }
+
+      if(
+        Math.max(
+          540,
+          Math.round(container.clientWidth-16)
+        )!==w
+      ){
+        return false;
+      }
+
+      const imageIds=active.images.map(
+        img=>String(img.id)
+      );
+
+      if(
+        JSON.stringify(imageIds)!==
+        JSON.stringify([...positions.keys()])
+      ){
+        return false;
+      }
+
+      const index=links.indexOf(removedLink);
+
+      if(index<0)return false;
+
+      const expected=links.filter(
+        (_,i)=>i!==index
+      );
+
+      if(
+        expected.length!==active.links.length ||
+        !expected.every(
+          (link,i)=>link===active.links[i]
+        )
+      ){
+        return false;
+      }
+
+      const record=ppiGraphRouteRecords.find(
+        item=>item.link===removedLink
+      );
+
+      if(!record)return false;
+
+      if(
+        !ppiGraphRouteRecords.every(
+          (item,i)=>
+            item.index===i &&
+            item.link===links[i] &&
+            item.curve.parentNode===svg &&
+            item.hit.parentNode===svg &&
+            item.button.parentNode===board
+        )
+      ){
+        return false;
+      }
+
+      const edgeIndex=edgeButtons.findIndex(
+        item=>item.button===record.button &&
+              item.path===record.curve
+      );
+
+      if(edgeIndex<0)return false;
+
+      if(
+        ![...ppiGraphEdgesByCard.values()].every(
+          edges=>edges instanceof Set
+        )
+      ){
+        return false;
+      }
+
+      const oldSignature=ppiFinalGraphSignature;
+
+      activateEdge(null);
+
+      record.curve.remove();
+      record.hit.remove();
+      record.button.remove();
+
+      edgeButtons.splice(edgeIndex,1);
+
+      for(const [id,edges] of ppiGraphEdgesByCard){
+
+        edges.delete(record.curve);
+
+        if(!edges.size){
+          ppiGraphEdgesByCard.delete(id);
+        }
+      }
+
+      links.splice(index,1);
+
+      ppiGraphRouteRecords.splice(
+        ppiGraphRouteRecords.indexOf(record),
+        1
+      );
+
+      ppiGraphRouteRecords.forEach(
+        (item,i)=>{item.index=i;}
+      );
+
+      ppiGlobalRebuildIndex(null);
+
+      ppiFinalGraphCache.delete(oldSignature);
+
+      ppiFinalGraphSignature=ppiFinalGraphKey(
+        active.id,w,h,positions,links
+      );
+
+      ppiFinalGraphCached=null;
+      ppiFinalGraphCompleted=false;
+
+      nextLink=links.length;
+
+      if(links.length){
+
+        ppiFinalGraphComplete(
+          'incremental-delete'
+        );
+
+      }else{
+
+        ppiFinalGraphCompleted=true;
+      }
+
+      console.info(
+        '[Photo Sphere] Incremental graph DELETE',
+        {
+          from:String(removedLink.from),
+          to:String(removedLink.to),
+          remainingConnections:links.length,
+          retainedCards:count,
+          remainingGeometryUnchanged:true
+        }
+      );
+
+      // Keep all surviving routes unchanged.
+      // No new optimization or drawing batch.
+
+      return true;
+    });
+
+    /* END PPI LIVE GRAPH DELETE V4.14.4D1 */
+
     /* PPI FINAL GRAPH RESTORE V4.14.4 */
 
     if(ppiFinalGraphCached){
