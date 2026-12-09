@@ -6920,6 +6920,7 @@
 
   byId('ppi-design-save').addEventListener('click',async()=>{
     if(!active)return;
+    if(ppiTourAutoManual)return;
     ppiTourAutoManual=true;
     await ppiTourAutoWait();
     try{
@@ -14939,47 +14940,269 @@
     const graphUpdated=ppiGraphTryIncrementalAdd(newLink);
     render(!graphUpdated);notify('Verbindung hinzugefügt. Bitte Änderungen speichern.');
   });
+  /* PPI MANUAL SAVE SAFETY V4.15A2 */
+
+  const ppiManualSaveSnapshot=()=>{
+
+    if(!active)return null;
+
+    return JSON.stringify({
+
+      tour:active,
+
+      values:ppiTourAutoValues(),
+
+      nameInput:byId('ppi-tour-name').value
+    });
+  };
+
+  const ppiManualSaveCurrent=(session,id)=>
+    Boolean(
+      active &&
+      active===session &&
+      String(active.id)===id
+    );
+
+  const ppiManualSaveResponseState=(
+    session,id,snapshot,result
+  )=>{
+
+    if(!ppiManualSaveCurrent(session,id)){
+      return 'stale';
+    }
+
+    if(
+      !result?.tour ||
+      String(result.tour.id)!==id ||
+      !Array.isArray(result.tour.images) ||
+      !Array.isArray(result.tour.links)
+    ){
+      return 'invalid';
+    }
+
+    if(ppiManualSaveSnapshot()!==snapshot){
+      return 'changed';
+    }
+
+    return 'unchanged';
+  };
+
+  const ppiManualSaveGraphSignature=tour=>
+    JSON.stringify([
+
+      String(tour.id),
+
+      tour.images.map(
+        img=>String(img.id)
+      ),
+
+      tour.links.map(link=>[
+        String(link.from),
+        String(link.to)
+      ])
+    ]);
+
+  /* END PPI MANUAL SAVE SAFETY V4.15A2 */
+
+  /* PPI GUARDED TOUR SAVE V4.15A2 */
+
   byId('ppi-tour-save').addEventListener('click',async()=>{
-    if(!active)return;
+
+    if(!active || ppiTourAutoManual)return;
+
+    const session=active;
+    const id=String(session.id);
+
+    const button=byId('ppi-tour-save');
+
+    const wasDisabled=button.disabled;
+
     ppiTourAutoManual=true;
-    await ppiTourAutoWait();
-    try { const result=await request(`${api}/${encodeURIComponent(active.id)}`,'POST',{
-      name:byId('ppi-tour-name').value,images:JSON.stringify(active.images),links:JSON.stringify(active.links)});
-      const ppiSaveGraphBefore=JSON.stringify([
-        String(active.id),
-        active.images.map(img=>String(img.id)),
-        active.links.map(link=>[
-          String(link.from),String(link.to)
-        ])
-      ]);
+    button.disabled=true;
+
+    try{
+
+      // Do not race an existing automatic save.
+
+      await ppiTourAutoWait();
+
+      if(!ppiManualSaveCurrent(session,id)){
+        return;
+      }
+
+      const values=ppiTourAutoValues();
+
+      const name=byId('ppi-tour-name').value;
+
+      const snapshot=ppiManualSaveSnapshot();
+
+      const graphBefore=
+        ppiManualSaveGraphSignature(active);
+
+      const payload={
+
+        name,
+
+        images:JSON.stringify(values.images),
+
+        links:JSON.stringify(values.links)
+      };
+
+      const result=await request(
+        `${api}/${encodeURIComponent(id)}`,
+        'POST',
+        payload
+      );
+
+      const state=ppiManualSaveResponseState(
+        session,id,snapshot,result
+      );
+
+      if(state==='stale'){
+
+        console.info(
+          '[Photo Sphere] Manual save response ignored',
+          {reason:'tour-session-changed'}
+        );
+
+        return;
+      }
+
+      if(state==='invalid'){
+
+        throw new Error(
+          'Server hat die gespeicherte Tour nicht bestätigt.'
+        );
+      }
+
+      if(state==='changed'){
+
+        // The server saved the previous snapshot.
+        // Never replace newer local edits with it.
+
+        const acknowledged={
+
+          name,
+
+          images:values.images,
+
+          links:values.links,
+
+          display:values.display
+        };
+
+        // Preserve the dirty-state comparison.
+        // Force a follow-up save because the current
+        // editor state was not acknowledged.
+
+        ppiTourAutoLast=
+          ppiTourAutoSignature(acknowledged);
+
+        if(
+          ppiTourAutoSignature(
+            ppiTourAutoValues()
+          )===ppiTourAutoLast
+        ){
+
+          ppiTourAutoLast='';
+        }
+
+        ppiTourAutoFailed=false;
+
+        ppiTourAutoMessage(
+          'Weitere Änderungen werden gespeichert …'
+        );
+
+        notify(
+          'Tour gespeichert. Neuere Änderungen bleiben erhalten.'
+        );
+
+        console.info(
+          '[Photo Sphere] Manual save retained newer edits'
+        );
+
+        return;
+      }
+
+      // No intervening local edits: the server
+      // response may be applied normally.
 
       active=clone(result.tour);
 
-      const ppiSaveGraphAfter=JSON.stringify([
-        String(active.id),
-        active.images.map(img=>String(img.id)),
-        active.links.map(link=>[
-          String(link.from),String(link.to)
-        ])
-      ]);
+      const appliedSession=active;
+
+      const graphAfter=
+        ppiManualSaveGraphSignature(active);
 
       console.info(
         '[Photo Sphere] Final graph cache SAVE',
         {
+
           topologyUnchanged:
-            ppiSaveGraphBefore===ppiSaveGraphAfter,
-          before:ppiSaveGraphBefore,
-          after:ppiSaveGraphAfter
+            graphBefore===graphAfter,
+
+          before:graphBefore,
+
+          after:graphAfter
         }
       );
 
-      await refresh();
+      // Update the editor and establish the saved
+      // baseline before another asynchronous step.
+
       render();
       ppiTourAutoReset();
+
       notify('Tour erfolgreich gespeichert.');
-    }catch(e){notify(e.message,true);}
-    finally {ppiTourAutoManual=false;ppiTourAutoSchedule();}
+
+      try{
+
+        await refresh();
+
+      }catch(error){
+
+        if(
+          ppiManualSaveCurrent(
+            appliedSession,id
+          )
+        ){
+
+          notify(
+            'Tour gespeichert. Übersicht konnte nicht aktualisiert werden.',
+            true
+          );
+        }
+      }
+
+    }catch(error){
+
+      if(
+        ppiManualSaveCurrent(session,id)
+      ){
+
+        // Do not mark the unsaved draft as saved.
+
+        ppiTourAutoLast='';
+
+        notify(
+          'Tour konnte nicht gespeichert werden: '+
+          error.message,
+          true
+        );
+      }
+
+    }finally{
+
+      ppiTourAutoManual=false;
+
+      button.disabled=wasDisabled;
+
+      ppiTourAutoSchedule();
+    }
   });
+
+  /* END PPI GUARDED TOUR SAVE V4.15A2 */
+
   byId('ppi-tour-delete').addEventListener('click',async()=>{
     if(!confirm('Diese Tour wirklich löschen? Die Originalbilder bleiben erhalten.'))return;
     try{await request(`${api}/${encodeURIComponent(active.id)}`,'DELETE');active=null;await refresh();show('overview');notify('Tour gelöscht.');}
