@@ -8679,6 +8679,15 @@
 
       ppiFinalGraphCompleted=true;
 
+      if(!ppiGraphSynchronizeIndexes()){
+
+        ppiFinalGraphReject(
+          'graph-index-inconsistent'
+        );
+
+        return;
+      }
+
       if(ppiFinalGraphCached)return;
 
       if(count>24){
@@ -11580,6 +11589,188 @@
         ppiGlobalOptimize
       );
     };
+    /* PPI GRAPH INDEX SYNCHRONIZATION V4.15A1 */
+
+    const ppiGraphSynchronizeIndexes=()=>{
+
+      if(ppiGraphRouteRecords.length!==links.length){
+        return false;
+      }
+
+      const nextPairs=new Map();
+      const nextSlots=new Map();
+      const nextGroups=new Map();
+      const nextLoad=new Map();
+
+      const finitePoint=point=>
+        point &&
+        Number.isFinite(point.x) &&
+        Number.isFinite(point.y);
+
+      for(let index=0;index<links.length;index++){
+
+        const link=links[index];
+        const record=ppiGraphRouteRecords[index];
+
+        if(
+          !record ||
+          record.index!==index ||
+          record.link!==link ||
+          record.curve.parentNode!==svg ||
+          record.hit.parentNode!==svg ||
+          record.button.parentNode!==board
+        ){
+          return false;
+        }
+
+        const from=String(link.from);
+        const to=String(link.to);
+
+        const a=positions.get(from);
+        const b=positions.get(to);
+
+        if(
+          from===to ||
+          !finitePoint(a) ||
+          !finitePoint(b) ||
+          !finitePoint(record.start) ||
+          !finitePoint(record.end)
+        ){
+          return false;
+        }
+
+        const pairKey=from+'>'+to;
+
+        if(!nextPairs.has(pairKey)){
+          nextPairs.set(pairKey,[]);
+        }
+
+        nextPairs.get(pairKey).push(index);
+
+        const unorderedPair=[from,to]
+          .sort()
+          .join('~');
+
+        const forward=from<to?0:1;
+
+        for(const endpoint of [
+          {
+            id:from,
+            role:'from',
+            p:a,
+            other:b,
+            point:record.start
+          },
+          {
+            id:to,
+            role:'to',
+            p:b,
+            other:a,
+            point:record.end
+          }
+        ]){
+
+          const {id,role,p,other,point}=endpoint;
+
+          // Determine the actual occupied side.
+          // Compare against the same card geometry
+          // used by the existing attachment logic.
+
+          const dx=point.x-p.x;
+          const dy=point.y-p.y;
+
+          const sides=[
+            {
+              side:'left',
+              distance:Math.abs(dx+115)
+            },
+            {
+              side:'right',
+              distance:Math.abs(dx-115)
+            },
+            {
+              side:'top',
+              distance:Math.abs(dy+88)
+            },
+            {
+              side:'bottom',
+              distance:Math.abs(dy-88)
+            }
+          ];
+
+          sides.sort(
+            (left,right)=>
+              left.distance-right.distance
+          );
+
+          const side=sides[0].side;
+
+          const key=id+':'+side;
+
+          nextSlots.set(
+            index+':'+role,
+            {x:point.x,y:point.y}
+          );
+
+          if(!nextGroups.has(key)){
+            nextGroups.set(key,[]);
+          }
+
+          nextGroups.get(key).push({
+            index,
+            role,
+            p,
+            other,
+            side,
+            unorderedPair,
+            forward
+          });
+
+          nextLoad.set(
+            key,
+            (nextLoad.get(key)||0)+1
+          );
+        }
+      }
+
+      // Every connection must own exactly two
+      // endpoint slots and two group memberships.
+
+      if(nextSlots.size!==links.length*2){
+        return false;
+      }
+
+      let memberships=0;
+
+      for(const group of nextGroups.values()){
+        memberships+=group.length;
+      }
+
+      if(memberships!==links.length*2){
+        return false;
+      }
+
+      // Commit only fully validated registers.
+
+      for(const [target,replacement] of [
+        [pairKeys,nextPairs],
+        [attachmentSlots,nextSlots],
+        [attachmentGroups,nextGroups],
+        [ppiGraphPortLoad,nextLoad]
+      ]){
+
+        target.clear();
+
+        for(const [key,value] of replacement){
+          target.set(key,value);
+        }
+      }
+
+      return true;
+    };
+
+    /* END PPI GRAPH INDEX SYNCHRONIZATION V4.15A1 */
+
     /* PPI INCREMENTAL GRAPH PORTS V4.14.4D2 */
 
     const ppiIncrementalPortCandidates=(id,otherId)=>{
@@ -11921,6 +12112,10 @@
         (item,i)=>{item.index=i;}
       );
 
+      if(!ppiGraphSynchronizeIndexes()){
+        return false;
+      }
+
       ppiGlobalRebuildIndex(null);
 
       ppiFinalGraphCache.delete(oldSignature);
@@ -12116,6 +12311,10 @@
         return false;
       }
 
+      if(!ppiGraphSynchronizeIndexes()){
+        return false;
+      }
+
       nextLink=links.length;
 
       ppiFinalGraphCache.delete(
@@ -12166,6 +12365,17 @@
       }
 
       ppiFinalGraphCompleted=true;
+
+      if(!ppiGraphSynchronizeIndexes()){
+
+        ppiFinalGraphCache.delete(
+          ppiFinalGraphSignature
+        );
+
+        ppiFinalGraphReject(
+          'restored-graph-index-inconsistent'
+        );
+      }
 
       console.info(
         '[Photo Sphere] Final graph cache HIT',
