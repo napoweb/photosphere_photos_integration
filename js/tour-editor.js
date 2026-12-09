@@ -7765,7 +7765,7 @@
   const ppiFinalGraphKey=(
     tourId,width,height,positions,links
   )=>JSON.stringify([
-    'V4.18.3',
+    'V4.18.4',
     String(tourId),
     width,
     height,
@@ -7974,7 +7974,7 @@
   /* PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
 
   const ppiPersistentGraphFormat=
-    'routing-v4.18.3-1';
+    'routing-v4.18.4-1';
 
   const ppiPersistentGraphDatabase=
     'photosphere-editor-graph-cache';
@@ -8061,7 +8061,7 @@
     if(
       !Array.isArray(signature) ||
       signature.length!==6 ||
-      signature[0]!=='V4.18.3' ||
+      signature[0]!=='V4.18.4' ||
       typeof signature[1]!=='string' ||
       !signature[1] ||
       !Number.isFinite(signature[2]) ||
@@ -11478,6 +11478,8 @@
 
       ppiReciprocalGraphRefine(reason);
 
+      ppiReciprocalCorridorRefine(reason);
+
       ppiFinalGraphCompleted=true;
 
       if(!ppiGraphSynchronizeIndexes()){
@@ -14332,6 +14334,534 @@
     };
 
     /* END PPI RECIPROCAL GRAPH REFINEMENT V4.18.3 */
+
+    /* PPI RECIPROCAL CORRIDORS V4.18.4 */
+
+    const ppiReciprocalPortDistance=(a,b)=>
+      Math.hypot(a.x-b.x,a.y-b.y);
+
+    const ppiReciprocalPortsCompatible=(a,b)=>
+      ppiReciprocalPortDistance(a.start,b.end)>=18 &&
+      ppiReciprocalPortDistance(a.end,b.start)>=18;
+
+    const ppiReciprocalSetUnion=(a,b)=>
+      new Set([...a,...b]);
+
+    const ppiReciprocalNoNewConflicts=(before,after)=>
+      [...after].every(item=>before.has(item));
+
+    // Measure clearance along the sampled curves,
+    // rather than only at their middle points.
+
+    const ppiReciprocalClearance=(a,b)=>{
+
+      const distance=(p,u,v)=>{
+
+        const dx=v.x-u.x;
+        const dy=v.y-u.y;
+
+        const den=dx*dx+dy*dy;
+
+        const t=den
+          ? Math.max(0,Math.min(
+              1,
+              ((p.x-u.x)*dx+(p.y-u.y)*dy)/den
+            ))
+          : 0;
+
+        return Math.hypot(
+          p.x-u.x-t*dx,
+          p.y-u.y-t*dy
+        );
+      };
+
+      const measure=(first,second)=>{
+
+        let penalty=0;
+        let minimum=Infinity;
+        let samples=0;
+
+        const stride=Math.max(
+          1,Math.floor(first.length/32)
+        );
+
+        for(let i=0;i<first.length;i+=stride){
+
+          let nearest=Infinity;
+
+          for(let j=1;j<second.length;j++){
+
+            nearest=Math.min(
+              nearest,
+              distance(
+                first[i],
+                second[j-1],
+                second[j]
+              )
+            );
+          }
+
+          minimum=Math.min(minimum,nearest);
+
+          penalty+=Math.max(
+            0,18-nearest
+          )**2;
+
+          samples++;
+        }
+
+        return {
+          minimum,
+          penalty:penalty/Math.max(1,samples)
+        };
+      };
+
+      const ab=measure(a,b);
+      const ba=measure(b,a);
+
+      return {
+        minimum:Math.min(ab.minimum,ba.minimum),
+        penalty:(ab.penalty+ba.penalty)/2
+      };
+    };
+
+    const ppiReciprocalCorridorRefine=reason=>{
+
+      if(
+        reason==='incremental-delete' ||
+        !ppiGraphWorkCurrent() ||
+        ppiFinalGraphCached ||
+        count>24 ||
+        ppiGraphRouteRecords.length>60 ||
+        ppiGraphRouteRecords.length!==links.length
+      )return;
+
+      const records=ppiGraphRouteRecords;
+
+      const started=performance.now();
+
+      let evaluated=0;
+      let compared=0;
+      let repaired=0;
+      let remaining=0;
+
+      const stats={
+        invalidGeometry:0,
+        excessiveLength:0,
+        occupiedPorts:0,
+        mutualCrossing:0,
+        newActiveConflicts:0,
+        insufficientClearance:0
+      };
+
+      const available=()=>
+        evaluated<480 &&
+        compared<1200 &&
+        performance.now()-started<220;
+
+      const conflicts=(record,points,others)=>{
+
+        const result=new Set();
+
+        for(const other of others){
+
+          if(!ppiActiveSharedCards(
+            record.link,other.link
+          ).length)continue;
+
+          if(ppiActivePathsConflict(
+            points,other.points
+          ))result.add(other);
+        }
+
+        return result;
+      };
+
+      const pairOptions=(record,partner,others)=>{
+
+        const options=[];
+        const seen=new Set();
+
+        const add=(start,end,path)=>{
+
+          if(!available())return;
+
+          if(!path || seen.has(path))return;
+
+          seen.add(path);
+
+          evaluated++;
+
+          const result=ppiGraphEvaluatePath(
+            path,rectangles
+          );
+
+          if(!result){
+
+            stats.invalidGeometry++;
+            return;
+          }
+
+          if(
+            result.length>
+              record.initialLength*1.65+60
+          ){
+
+            stats.excessiveLength++;
+            return;
+          }
+
+          const geometry=ppiGeometryCache.get(path);
+
+          if(!geometry ||
+             geometry.points.length<2){
+
+            stats.invalidGeometry++;
+            return;
+          }
+
+          options.push({
+            start,
+            end,
+            result,
+            points:geometry.points,
+            conflicts:conflicts(
+              record,geometry.points,others
+            )
+          });
+        };
+
+        // Include the current valid route.
+        add(
+          record.start,
+          record.end,
+          record.curve.getAttribute('d')
+        );
+
+        const starts=[
+          record.start,
+          partner.end
+        ];
+
+        const ends=[
+          record.end,
+          partner.start
+        ];
+
+        // Available ports on all four card sides.
+        // Existing ports of unrelated routes remain reserved.
+
+        for(const slot of ppiFreePortAlternatives(
+          record,'start'
+        ))starts.push(slot);
+
+        for(const slot of ppiFreePortAlternatives(
+          record,'end'
+        ))ends.push(slot);
+
+        const unique=points=>{
+
+          const result=[];
+          const keys=new Set();
+
+          for(const point of points){
+
+            const key=point.x.toFixed(2)+
+              ':'+point.y.toFixed(2);
+
+            if(keys.has(key))continue;
+
+            keys.add(key);
+            result.push(point);
+          }
+
+          return result;
+        };
+
+        const combinations=[];
+
+        for(const start of unique(starts)){
+
+          for(const end of unique(ends)){
+
+            combinations.push({
+              start,
+              end,
+              length:ppiReciprocalPortDistance(
+                start,end
+              ),
+              moved:
+                ppiReciprocalPortDistance(
+                  start,record.start
+                )+
+                ppiReciprocalPortDistance(
+                  end,record.end
+                )
+            });
+          }
+        }
+
+        combinations.sort((a,b)=>
+          (a.length+a.moved*.12)-
+          (b.length+b.moved*.12)
+        );
+
+        // Preserve the original and swapped
+        // attachment alternatives in the search.
+
+        const selected=[
+          ...[
+            record.start,partner.end
+          ].flatMap(start=>
+            [
+              record.end,partner.start
+            ].map(end=>({start,end}))
+          ),
+          ...combinations.slice(0,18)
+        ];
+
+        for(const {start,end} of selected){
+
+          if(!available())break;
+
+          for(const bend of [0,12,-12,28,-28]){
+
+            if(!available())break;
+
+            add(
+              start,end,
+              ppiReciprocalSmoothPath(
+                start,end,bend
+              )
+            );
+          }
+
+          if(!available())break;
+
+          for(const path of ppiOuterCorridorPaths(
+            start,end
+          )){
+
+            if(!available())break;
+
+            add(start,end,path);
+          }
+        }
+
+        options.sort((a,b)=>
+          a.conflicts.size-b.conflicts.size ||
+          a.result.score-b.result.score
+        );
+
+        return options.slice(0,32);
+      };
+
+      try{
+
+        for(let i=0;i<records.length;i++){
+
+          if(!available())break;
+
+          const a=records[i];
+
+          for(let j=i+1;j<records.length;j++){
+
+            if(!available())break;
+
+            const b=records[j];
+
+            if(!ppiReciprocalPair(
+              a.link,b.link
+            ))continue;
+
+            if(
+              reason==='incremental-add' &&
+              a!==records[records.length-1] &&
+              b!==records[records.length-1]
+            )continue;
+
+            // Do not move an already uncrossed pair.
+            if(!ppiActivePathsConflict(
+              a.points,b.points
+            ))continue;
+
+            const others=records.filter(
+              item=>item!==a && item!==b
+            );
+
+            const before=ppiReciprocalSetUnion(
+              conflicts(a,a.points,others),
+              conflicts(b,b.points,others)
+            );
+
+            ppiGlobalRebuildIndex(a,b);
+
+            const optionsA=pairOptions(
+              a,b,others
+            );
+
+            const optionsB=pairOptions(
+              b,a,others
+            );
+
+            let best=null;
+
+            // Reserve comparison work even if
+            // candidate generation used its quota.
+
+            for(const ca of optionsA){
+
+              for(const cb of optionsB){
+
+                if(
+                  compared>=1200 ||
+                  performance.now()-started>=220
+                )break;
+
+                compared++;
+
+                if(!ppiReciprocalPortsCompatible(
+                  ca,cb
+                )){
+
+                  stats.occupiedPorts++;
+                  continue;
+                }
+
+                if(ppiActivePathsConflict(
+                  ca.points,cb.points
+                )){
+
+                  stats.mutualCrossing++;
+                  continue;
+                }
+
+                const after=ppiReciprocalSetUnion(
+                  ca.conflicts,
+                  cb.conflicts
+                );
+
+                if(!ppiReciprocalNoNewConflicts(
+                  before,after
+                )){
+
+                  stats.newActiveConflicts++;
+                  continue;
+                }
+
+                const clearance=ppiReciprocalClearance(
+                  ca.points,cb.points
+                );
+
+                if(clearance.minimum<6){
+
+                  stats.insufficientClearance++;
+                  continue;
+                }
+
+                const score=
+                  ca.result.score+
+                  cb.result.score+
+                  clearance.penalty*15+
+                  after.size*350;
+
+                if(!best || score<best.score){
+
+                  best={ca,cb,score};
+                }
+              }
+            }
+
+            if(!best){
+
+              remaining++;
+              continue;
+            }
+
+            const oldA={
+              path:a.curve.getAttribute('d'),
+              start:{...a.start},
+              end:{...a.end}
+            };
+
+            const oldB={
+              path:b.curve.getAttribute('d'),
+              start:{...b.start},
+              end:{...b.end}
+            };
+
+            try{
+
+              ppiPortApply(
+                a,best.ca.result.pathData,
+                best.ca.start,best.ca.end
+              );
+
+              ppiPortApply(
+                b,best.cb.result.pathData,
+                best.cb.start,best.cb.end
+              );
+
+              if(ppiActivePathsConflict(
+                a.points,b.points
+              ))throw Error('Mutual crossing');
+
+              const after=ppiReciprocalSetUnion(
+                conflicts(a,a.points,others),
+                conflicts(b,b.points,others)
+              );
+
+              if(!ppiReciprocalNoNewConflicts(
+                before,after
+              ))throw Error('New active conflict');
+
+              repaired++;
+
+            }catch(error){
+
+              ppiPortApply(
+                a,oldA.path,
+                oldA.start,oldA.end
+              );
+
+              ppiPortApply(
+                b,oldB.path,
+                oldB.start,oldB.end
+              );
+
+              remaining++;
+
+              console.warn(
+                '[Photo Sphere] Corridor rollback',
+                error.message
+              );
+            }
+          }
+        }
+
+      }finally{
+
+        ppiGlobalRebuildIndex(null);
+      }
+
+      console.info(
+        '[Photo Sphere] Reciprocal corridors V4.18.4',
+        {
+          reason,
+          repaired,
+          remaining,
+          evaluated,
+          compared,
+          durationMs:Math.round(
+            (performance.now()-started)*100
+          )/100,
+          budgetExhausted:!available(),
+          ...stats
+        }
+      );
+    };
+
+    /* END PPI RECIPROCAL CORRIDORS V4.18.4 */
 
     const ppiFreePortOptimizeOne=record=>{
 
