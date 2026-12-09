@@ -7765,7 +7765,7 @@
   const ppiFinalGraphKey=(
     tourId,width,height,positions,links
   )=>JSON.stringify([
-    'V4.14.4',
+    'V4.18.2',
     String(tourId),
     width,
     height,
@@ -7974,7 +7974,7 @@
   /* PPI PERSISTENT GRAPH CACHE V4.15B2.3 */
 
   const ppiPersistentGraphFormat=
-    'routing-v4.15B23-1';
+    'routing-v4.18.2-1';
 
   const ppiPersistentGraphDatabase=
     'photosphere-editor-graph-cache';
@@ -8061,7 +8061,7 @@
     if(
       !Array.isArray(signature) ||
       signature.length!==6 ||
-      signature[0]!=='V4.14.4' ||
+      signature[0]!=='V4.18.2' ||
       typeof signature[1]!=='string' ||
       !signature[1] ||
       !Number.isFinite(signature[2]) ||
@@ -11474,6 +11474,8 @@
         return;
       }
 
+      ppiActiveGraphRefine(reason);
+
       ppiFinalGraphCompleted=true;
 
       if(!ppiGraphSynchronizeIndexes()){
@@ -11986,6 +11988,138 @@
     };
 
     /* END PPI GRAPH PERFORMANCE V4.8 */
+
+    /* PPI ACTIVE GRAPH CONNECTIONS V4.18.2 */
+
+    const ppiActiveSharedCards=(a,b)=>{
+
+      const ids=new Set([
+        String(b.from),
+        String(b.to)
+      ]);
+
+      return [...new Set([
+        String(a.from),
+        String(a.to)
+      ])].filter(id=>ids.has(id));
+    };
+
+    // Detect proper intersections and intersections
+    // at sampled vertices. Also detect collinear
+    // overlapping segments.
+
+    const ppiActiveSegmentConflict=(a,b,c,d)=>{
+
+      const epsilon=.000001;
+
+      const min=(x,y)=>Math.min(x,y);
+      const max=(x,y)=>Math.max(x,y);
+
+      if(
+        max(a.x,b.x)<min(c.x,d.x)-epsilon ||
+        max(c.x,d.x)<min(a.x,b.x)-epsilon ||
+        max(a.y,b.y)<min(c.y,d.y)-epsilon ||
+        max(c.y,d.y)<min(a.y,b.y)-epsilon
+      )return false;
+
+      const orientation=(p,q,r)=>
+        (q.x-p.x)*(r.y-p.y)-
+        (q.y-p.y)*(r.x-p.x);
+
+      const o1=orientation(a,b,c);
+      const o2=orientation(a,b,d);
+      const o3=orientation(c,d,a);
+      const o4=orientation(c,d,b);
+
+      if(
+        o1*o2<0 &&
+        o3*o4<0
+      )return true;
+
+      const on=(p,q,r)=>
+        Math.abs(orientation(p,q,r))<epsilon &&
+        r.x>=min(p.x,q.x)-epsilon &&
+        r.x<=max(p.x,q.x)+epsilon &&
+        r.y>=min(p.y,q.y)-epsilon &&
+        r.y<=max(p.y,q.y)+epsilon;
+
+      return (
+        on(a,b,c) ||
+        on(a,b,d) ||
+        on(c,d,a) ||
+        on(c,d,b)
+      );
+    };
+
+    const ppiActivePathsConflict=(a,b)=>{
+
+      if(a.length<2 || b.length<2)return false;
+
+      for(let i=1;i<a.length;i++){
+
+        for(let j=1;j<b.length;j++){
+
+          if(ppiActiveSegmentConflict(
+            a[i-1],a[i],
+            b[j-1],b[j]
+          ))return true;
+        }
+      }
+
+      return false;
+    };
+
+    const ppiActiveConflictCounts=(
+      link,points,neighbours
+    )=>{
+
+      const result=new Map([
+        [String(link.from),0],
+        [String(link.to),0]
+      ]);
+
+      for(const other of neighbours){
+
+        const cards=ppiActiveSharedCards(
+          link,other.link
+        );
+
+        if(!cards.length)continue;
+
+        if(!ppiActivePathsConflict(
+          points,other.points
+        ))continue;
+
+        for(const id of cards){
+
+          result.set(id,(result.get(id)||0)+1);
+        }
+      }
+
+      return result;
+    };
+
+    const ppiActiveConflictTotal=counts=>
+      [...counts.values()].reduce(
+        (sum,value)=>sum+value,0
+      );
+
+    const ppiActiveAccept=(before,after)=>{
+
+      for(const [id,value] of after){
+
+        if(value>(before.get(id)||0)){
+          return false;
+        }
+      }
+
+      return (
+        ppiActiveConflictTotal(after)<
+        ppiActiveConflictTotal(before)
+      );
+    };
+
+    /* END PPI ACTIVE GRAPH CONNECTIONS V4.18.2 */
 
     const ppiGraphRouteRecords=[];
 
@@ -13497,6 +13631,278 @@
         )
       ];
     };
+
+    /* PPI ACTIVE GRAPH REFINEMENT V4.18.2 */
+
+    const ppiActiveGraphRefine=(reason)=>{
+
+      // Incremental deletion retains every remaining
+      // route. Addition may improve the NEW route only.
+
+      if(reason==='incremental-delete')return;
+
+      if(
+        count>24 ||
+        ppiGraphRouteRecords.length>60 ||
+        ppiGraphRouteRecords.length<2 ||
+        ppiGraphRouteRecords.length!==links.length
+      )return;
+
+      if(!ppiGraphWorkCurrent())return;
+
+      if(ppiFinalGraphCached)return;
+
+      const started=performance.now();
+
+      let accepted=0;
+      let evaluated=0;
+
+      const maxEvaluations=240;
+      const maxDuration=120;
+
+      const budgetAvailable=()=>
+        evaluated<maxEvaluations &&
+        performance.now()-started<maxDuration;
+
+      const records=reason==='incremental-add'
+        ? ppiGraphRouteRecords.slice(-1)
+        : ppiGraphRouteRecords.slice();
+
+      const ranked=records.map(record=>{
+
+        const neighbours=ppiGraphRouteRecords.filter(
+          other=>other!==record &&
+            ppiActiveSharedCards(
+              record.link,other.link
+            ).length>0
+        );
+
+        const conflicts=ppiActiveConflictCounts(
+          record.link,
+          record.points,
+          neighbours
+        );
+
+        return {
+          record,
+          conflicts:ppiActiveConflictTotal(conflicts)
+        };
+
+      }).filter(
+        item=>item.conflicts>0
+      ).sort(
+        (a,b)=>
+          b.conflicts-a.conflicts ||
+          a.record.index-b.record.index
+      );
+
+      try{
+
+        for(const item of ranked){
+
+          if(!budgetAvailable())break;
+
+          const record=item.record;
+
+          const neighbours=ppiGraphRouteRecords.filter(
+            other=>other!==record &&
+              ppiActiveSharedCards(
+                record.link,other.link
+              ).length>0
+          );
+
+          const before=ppiActiveConflictCounts(
+            record.link,
+            record.points,
+            neighbours
+          );
+
+          if(!ppiActiveConflictTotal(before))continue;
+
+          ppiGlobalRebuildIndex(record);
+
+          const currentPath=record.curve.getAttribute('d');
+
+          const current=ppiGraphEvaluatePath(
+            currentPath,rectangles
+          );
+
+          if(!current)continue;
+
+          let best=null;
+
+          const consider=(pathData,start,end)=>{
+
+            if(!budgetAvailable())return;
+
+            if(!pathData || pathData===currentPath)return;
+
+            evaluated++;
+
+            const result=ppiGraphEvaluatePath(
+              pathData,rectangles
+            );
+
+            if(!result)return;
+
+            // Preserve sensible route lengths.
+            if(result.length>
+                current.length*1.35+40)return;
+
+            if(result.length>
+                record.initialLength*1.45+40)return;
+
+            // Do not exchange a crossing for a
+            // heavily bundled or excessively long route.
+            if(result.congestion>
+                current.congestion+
+                Math.max(100,current.congestion*.30)){
+              return;
+            }
+
+            // Do not create a large number of new
+            // crossings with background connections.
+            if(result.crossings>current.crossings+3){
+              return;
+            }
+
+            const geometry=ppiGeometryCache.get(pathData);
+
+            if(!geometry || geometry.points.length<2)return;
+
+            const after=ppiActiveConflictCounts(
+              record.link,
+              geometry.points,
+              neighbours
+            );
+
+            if(!ppiActiveAccept(before,after))return;
+
+            const conflicts=ppiActiveConflictTotal(after);
+
+            if(
+              !best ||
+              conflicts<best.conflicts ||
+              (
+                conflicts===best.conflicts &&
+                result.score<best.result.score
+              )
+            ){
+
+              best={
+                result,
+                start,
+                end,
+                conflicts
+              };
+            }
+          };
+
+          // First try existing attachment points.
+          for(const data of ppiHarmonicSimplePaths(
+            record.start,record.end
+          )){
+
+            if(!budgetAvailable())break;
+
+            consider(
+              data,record.start,record.end
+            );
+          }
+
+          if(!best || best.conflicts>0){
+
+            for(const data of ppiOuterCorridorPaths(
+              record.start,record.end
+            )){
+
+              if(!budgetAvailable())break;
+
+              consider(
+                data,record.start,record.end
+              );
+            }
+          }
+
+          // Use available alternative attachment
+          // slots if smooth direct paths are insufficient.
+
+          if(
+            budgetAvailable() &&
+            (!best || best.conflicts>0)
+          ){
+
+            for(const role of ['start','end']){
+
+              if(!budgetAvailable())break;
+
+              const slots=ppiFreePortAlternatives(
+                record,role
+              );
+
+              for(const slot of slots){
+
+                if(!budgetAvailable())break;
+
+                const start=role==='start'
+                  ? {x:slot.x,y:slot.y}
+                  : record.start;
+
+                const end=role==='end'
+                  ? {x:slot.x,y:slot.y}
+                  : record.end;
+
+                // Reuse inexpensive smooth curves.
+                // No extra visibility-graph searches.
+
+                for(const data of ppiHarmonicSimplePaths(
+                  start,end
+                )){
+
+                  if(!budgetAvailable())break;
+
+                  consider(data,start,end);
+                }
+
+                if(best && best.conflicts===0)break;
+              }
+
+              if(best && best.conflicts===0)break;
+            }
+          }
+
+          if(!best)continue;
+
+          ppiPortApply(
+            record,
+            best.result.pathData,
+            best.start,
+            best.end
+          );
+
+          accepted++;
+        }
+
+      }finally{
+
+        ppiGlobalRebuildIndex(null);
+      }
+
+      console.info(
+        '[Photo Sphere] Active connections V4.18.2',
+        {
+          reason,
+          affectedRoutes:ranked.length,
+          accepted,
+          evaluated,
+          durationMs:Math.round(
+            (performance.now()-started)*100
+          )/100
+        }
+      );
+    };
+
+    /* END PPI ACTIVE GRAPH REFINEMENT V4.18.2 */
 
     const ppiFreePortOptimizeOne=record=>{
 
