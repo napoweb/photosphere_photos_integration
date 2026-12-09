@@ -8108,9 +8108,146 @@
 
     /* END PPI NATURAL GRAPH ROUTES V4.3 */
 
-    const ppiGraphEvaluatePath=(pathData,obstacles)=>{
+    /* PPI SVG GEOMETRY CACHE V4.14.3 */
 
-      const temporary=el('path',{
+    const ppiGeometryCache=new Map();
+
+    const ppiGeometryMaxEntries=512;
+    const ppiGeometryMaxPoints=100000;
+
+    let ppiGeometryPointCount=0;
+
+    const ppiGeometryStats={
+      hits:0,
+      misses:0,
+      evictions:0,
+      oversized:0,
+      savedPoints:0,
+      measuredPoints:0,
+      measurementMs:0
+    };
+
+    const ppiGeometryCopy=entry=>({
+      length:entry.length,
+      points:entry.points.map(
+        point=>({x:point.x,y:point.y})
+      )
+    });
+
+    const ppiGeometryLookup=(pathData,measure)=>{
+
+      const cached=ppiGeometryCache.get(pathData);
+
+      if(cached){
+
+        ppiGeometryStats.hits++;
+        ppiGeometryStats.savedPoints+=cached.points.length;
+
+        ppiGeometryCache.delete(pathData);
+        ppiGeometryCache.set(pathData,cached);
+
+        return ppiGeometryCopy(cached);
+      }
+
+      ppiGeometryStats.misses++;
+
+      const started=performance.now();
+
+      let result;
+
+      try{
+        result=measure();
+      }finally{
+        ppiGeometryStats.measurementMs+=
+          performance.now()-started;
+      }
+
+      if(!result)return null;
+
+      ppiGeometryStats.measuredPoints+=result.points.length;
+
+      if(!Number.isFinite(result.length) ||
+         result.length<1 ||
+         result.points.some(point=>
+           !Number.isFinite(point.x) ||
+           !Number.isFinite(point.y)
+         )){
+        return result;
+      }
+
+      if(result.points.length>ppiGeometryMaxPoints ||
+         pathData.length>16384){
+
+        ppiGeometryStats.oversized++;
+
+        return result;
+      }
+
+      while(
+        ppiGeometryCache.size>=ppiGeometryMaxEntries ||
+        ppiGeometryPointCount+result.points.length>
+          ppiGeometryMaxPoints
+      ){
+
+        const oldest=ppiGeometryCache.keys().next();
+
+        if(oldest.done)break;
+
+        const removed=ppiGeometryCache.get(oldest.value);
+
+        ppiGeometryPointCount-=removed.points.length;
+
+        ppiGeometryCache.delete(oldest.value);
+
+        ppiGeometryStats.evictions++;
+      }
+
+      const stored=ppiGeometryCopy(result);
+
+      ppiGeometryCache.set(pathData,stored);
+
+      ppiGeometryPointCount+=stored.points.length;
+
+      return result;
+    };
+
+    const ppiGeometryReport=()=>({
+
+      entries:ppiGeometryCache.size,
+      points:ppiGeometryPointCount,
+      hits:ppiGeometryStats.hits,
+      misses:ppiGeometryStats.misses,
+
+      hitRate:Math.round(
+        100*ppiGeometryStats.hits/
+        Math.max(
+          1,
+          ppiGeometryStats.hits+
+          ppiGeometryStats.misses
+        )
+      ),
+
+      evictions:ppiGeometryStats.evictions,
+      oversized:ppiGeometryStats.oversized,
+      savedPoints:ppiGeometryStats.savedPoints,
+      measuredPoints:ppiGeometryStats.measuredPoints,
+
+      measurementMs:Math.round(
+        ppiGeometryStats.measurementMs*100
+      )/100
+    });
+
+    /* END PPI SVG GEOMETRY CACHE V4.14.3 */
+
+    const ppiGraphEvaluatePath=(pathData,obstacles)=>{
+      let temporary=null;
+
+      try{
+
+        const measured=ppiGeometryLookup(
+          pathData,
+          ()=>{
+      temporary=el('path',{
         d:pathData,
         fill:'none',
         stroke:'none',
@@ -8119,9 +8256,6 @@
       });
 
       svg.append(temporary);
-
-      try{
-
         const length=temporary.getTotalLength();
 
         if(!Number.isFinite(length) ||
@@ -8141,6 +8275,14 @@
             return {x:p.x,y:p.y};
           }
         );
+
+            return {length,points};
+          }
+        );
+
+        if(!measured)return null;
+
+        const {length,points}=measured;
 
         if(points.some(p=>
           !Number.isFinite(p.x) ||
@@ -8179,7 +8321,7 @@
         };
 
       }finally{
-        temporary.remove();
+        temporary?.remove();
       }
     };
 
@@ -8731,6 +8873,19 @@
     /* PPI GLOBAL GRAPH OPTIMIZATION V4.4 */
 
     const ppiGlobalRouteSample=curve=>{
+
+      const pathData=curve.getAttribute('d');
+
+      if(pathData && ppiGeometryCache.has(pathData)){
+
+        const measured=ppiGeometryLookup(
+          pathData,
+          ()=>null
+        );
+
+        if(measured)return measured.points;
+      }
+
 
       const length=curve.getTotalLength();
 
@@ -10253,6 +10408,7 @@
         console.info(
           '[Photo Sphere] Graph V4.9.2',
           {
+            geometryCache:ppiGeometryReport(),
             connections:
               ppiGraphRouteRecords.length,
             crossingsBefore:before,
