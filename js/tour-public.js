@@ -4764,6 +4764,19 @@
     return 'fade';
   }
 
+  /* PPI HIGHLIGHT DEPTH ORDER 0.4.74 V2 */
+
+  function ppiHighlightDepthOrder(pitch){
+
+    const depth=ppiSharedSpatialDepthScale(pitch);
+
+    return Math.max(
+      1,Math.round(depth*100000)
+    );
+  }
+
+  /* END PPI HIGHLIGHT DEPTH ORDER 0.4.74 V2 */
+
   function ppiAnchorNodes(index,item){
 
     const template=byId(
@@ -5685,6 +5698,15 @@
         );
 
       state.depthScale=depthScale;
+
+      const depthOrder=String(
+        ppiHighlightDepthOrder(item.pitch)
+      );
+
+      if(n.layer.style.zIndex!==depthOrder){
+        n.layer.style.zIndex=depthOrder;
+      }
+
 
       const lw=n.label.offsetWidth*depthScale;
       const lh=n.label.offsetHeight*depthScale;

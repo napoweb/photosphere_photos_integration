@@ -6233,7 +6233,8 @@ label > input[type="checkbox"] {
 /* PPI 0.4.64: Dezente Startpanorama-Hervorhebung */
 #ppi-tours-app .ppi-tour-graph-card.ppi-tour-start-selected,
 #ppi-tours-app .ppi-mobile-pano.ppi-tour-start-selected{
-  background:#F0F0F0!important;
+  background:#0075B9!important;
+  color:#FFFFFF!important;
 
   box-shadow:0 5px 16px rgba(0,0,0,.18)!important;
 
@@ -6248,7 +6249,7 @@ label > input[type="checkbox"] {
 #ppi-tours-app
 .ppi-tour-graph-card.ppi-tour-start-selected
 .ppi-tour-graph-name {
-  color:#1f1f1f!important;
+  color:#FFFFFF!important;
 }
 
 #ppi-tours-app .ppi-tour-graph-card .ppi-tour-card-delete.ppi-tour-start-check,

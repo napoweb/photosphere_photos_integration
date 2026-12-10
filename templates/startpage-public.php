@@ -1915,4 +1915,387 @@ html:has(#ppi-public-startpage),body:has(#ppi-public-startpage) {overflow:hidden
 
 /* END PPI PUBLIC STARTPAGE COUNTER STYLE V1 */
 
+
+/* PPI MOBILE TOUR COUNTER 0.4.74 V1
+   Independent counter and password layout.
+   Preserve desktop rendering and mosaic geometry.
+*/
+
+@media screen and (max-width:650px) {
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small:is(
+        .ppi-public-start-tour-visitors,
+        .ppi-public-start-password-status
+    ) {
+
+        grid-row:3!important;
+
+        display:flex!important;
+        flex-direction:row!important;
+        flex-wrap:nowrap!important;
+
+        align-items:center!important;
+        justify-content:center!important;
+        align-self:end!important;
+        justify-self:center!important;
+
+        width:100%!important;
+        min-width:0!important;
+        height:auto!important;
+        min-height:0!important;
+        max-height:none!important;
+
+        font-size:var(--ppi-card-counter,11px)!important;
+        line-height:1.2!important;
+
+        margin:0!important;
+        padding:0!important;
+        gap:3px!important;
+
+        white-space:nowrap!important;
+        overflow:visible!important;
+
+        position:static!important;
+        transform:none!important;
+
+        -webkit-line-clamp:unset!important;
+    }
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small:is(
+        .ppi-public-start-tour-visitors,
+        .ppi-public-start-password-status
+    )::before {
+
+        content:none!important;
+        display:none!important;
+    }
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-tour-visitors > span {
+
+        display:inline!important;
+        visibility:visible!important;
+
+        font-size:inherit!important;
+        line-height:inherit!important;
+
+        white-space:nowrap!important;
+
+        margin:0!important;
+        padding:0!important;
+    }
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-tour-visitors > svg {
+
+        display:block!important;
+
+        width:1.15em!important;
+        height:1.15em!important;
+
+        flex:0 0 1.15em!important;
+
+        margin:0!important;
+        padding:0!important;
+    }
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content:has(
+        > small:is(
+            .ppi-public-start-tour-visitors,
+            .ppi-public-start-password-status
+        )
+    ) {
+
+        --ppi-card-counter:clamp(9px,3.8cqw,13px);
+
+        grid-template-rows:
+            var(--ppi-card-title-row)
+            var(--ppi-card-desc-row)
+            calc(var(--ppi-card-counter) * 1.2)!important;
+    }
+}
+
+/* END PPI MOBILE TOUR COUNTER 0.4.74 V1 */
+
+/* PPI MOBILE STATUS ALIGNMENT V4B */
+
+@media screen and (max-width:650px) {
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content:has(
+        > small:is(
+            .ppi-public-start-tour-visitors,
+            .ppi-public-start-password-status
+        )
+    ) {
+
+        --ppi-card-bottom:6px;
+
+        padding-bottom:6px!important;
+    }
+}
+
+/* END PPI MOBILE STATUS ALIGNMENT V4B */
+
+
+/* PPI MOBILE PASSWORD MATCH 0.4.74 V4 */
+
+@media screen and (max-width:650px) {
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status {
+
+        font-weight:500!important;
+        color:inherit!important;
+        opacity:.8;
+
+        font-variant-numeric:tabular-nums;
+    }
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status
+    > .ppi-password-status-full {
+
+        display:none!important;
+    }
+
+    #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status
+    > .ppi-password-status-short {
+
+        display:inline!important;
+        visibility:visible!important;
+
+        font-size:inherit!important;
+        font-weight:inherit!important;
+        font-family:inherit!important;
+        line-height:inherit!important;
+
+        margin:0!important;
+        padding:0!important;
+
+        white-space:nowrap!important;
+    }
+}
+
+/* END PPI MOBILE PASSWORD MATCH 0.4.74 V4 */
+
+/* PPI COMPACT MOBILE STATUS V4C */
+
+@media screen and (max-width:650px) {
+
+    @container (max-width:219px) {
+
+        #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+        .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+        > .ppi-public-start-card-content:has(
+            > small:is(
+                .ppi-public-start-tour-visitors,
+                .ppi-public-start-password-status
+            )
+        ) {
+
+            --ppi-card-counter:clamp(9px,3.8cqw,13px);
+            --ppi-card-bottom:6px;
+
+            grid-template-rows:
+                var(--ppi-card-title-row)
+                var(--ppi-card-desc-row)
+                calc(var(--ppi-card-counter) * 1.2)!important;
+
+            padding-bottom:6px!important;
+        }
+
+        #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+        .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+        > .ppi-public-start-card-content
+        > small:is(
+            .ppi-public-start-tour-visitors,
+            .ppi-public-start-password-status
+        ) {
+
+            grid-row:3!important;
+
+            display:flex!important;
+            flex-direction:row!important;
+            flex-wrap:nowrap!important;
+
+            align-items:center!important;
+            justify-content:center!important;
+            align-self:end!important;
+            justify-self:center!important;
+
+            width:100%!important;
+            min-width:0!important;
+            max-width:100%!important;
+
+            height:calc(var(--ppi-card-counter) * 1.2)!important;
+            min-height:0!important;
+
+            font-size:var(--ppi-card-counter)!important;
+            font-weight:500!important;
+            line-height:1.2!important;
+
+            margin:0!important;
+            padding:0!important;
+            gap:3px!important;
+
+            white-space:nowrap!important;
+
+            color:inherit!important;
+            opacity:.8;
+
+            position:static!important;
+            transform:none!important;
+
+            overflow:visible!important;
+        }
+
+        #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+        .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+        > .ppi-public-start-card-content
+        > small:is(
+            .ppi-public-start-tour-visitors,
+            .ppi-public-start-password-status
+        ) > span:not(.ppi-password-status-full) {
+
+            display:block!important;
+
+            font-size:inherit!important;
+            font-weight:inherit!important;
+            font-family:inherit!important;
+            line-height:inherit!important;
+
+            margin:0!important;
+            padding:0!important;
+
+            white-space:nowrap!important;
+            transform:none!important;
+        }
+
+        #ppi-public-startpage[data-mobile-cols][data-cols][data-cols]
+        .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+        > .ppi-public-start-card-content
+        > small.ppi-public-start-password-status
+        > .ppi-password-status-full {
+
+            display:none!important;
+        }
+    }
+}
+
+/* END PPI COMPACT MOBILE STATUS V4C */
+
+
+
+
+
+/* PPI DESKTOP PASSWORD COUNTER MATCH V3D */
+
+@media screen and (min-width:651px) {
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status {
+
+        grid-row:auto!important;
+
+        display:flex!important;
+        flex-direction:row!important;
+        flex-wrap:nowrap!important;
+
+        align-items:center!important;
+        justify-content:center!important;
+        align-self:start!important;
+        justify-self:center!important;
+
+        width:auto!important;
+        min-width:0!important;
+        max-width:100%!important;
+
+        height:auto!important;
+        min-height:0!important;
+        max-height:none!important;
+
+        font-size:15px!important;
+        font-weight:500!important;
+        line-height:1.4!important;
+
+        color:inherit!important;
+        opacity:.8;
+
+        margin:0!important;
+        padding:0!important;
+        gap:5px!important;
+
+        white-space:nowrap!important;
+        text-align:center!important;
+
+        position:static!important;
+        transform:none!important;
+
+        overflow:hidden!important;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status::before {
+
+        content:none!important;
+        display:none!important;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status
+    > .ppi-password-status-full {
+
+        display:none!important;
+    }
+
+    #ppi-public-startpage[data-cols][data-cols]
+    .ppi-public-start-grid > .ppi-public-start-card:nth-child(n)
+    > .ppi-public-start-card-content
+    > small.ppi-public-start-password-status
+    > .ppi-password-status-short {
+
+        display:block!important;
+
+        font-size:inherit!important;
+        font-weight:inherit!important;
+        font-family:inherit!important;
+        line-height:inherit!important;
+
+        margin:0!important;
+        padding:0!important;
+    }
+}
+
+/* END PPI DESKTOP PASSWORD COUNTER MATCH V3D */
+
+
+
+
 </style>

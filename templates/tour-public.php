@@ -77,6 +77,7 @@
     <img id="ppi-public-tour-watermark" alt="" aria-hidden="true" hidden />
     <div id="ppi-public-sphere" aria-label="Interaktives 360°-Panorama" tabindex="0" hidden></div>
     <!-- PPI ANCHORED HIGHLIGHT V2 -->
+    <div id="ppi-highlight-depth-stack">
     <template id="ppi-anchored-highlight-template">
     <div class="ppi-anchored-highlight" data-visible="false" aria-hidden="true" inert>
       <svg class="ppi-anchor-lines" aria-hidden="true" focusable="false">
@@ -118,6 +119,7 @@
       </section>
     </div>
     </template>
+    </div>
     <!-- END PPI ANCHORED HIGHLIGHT V2 -->
 
     <!-- PPI CINEMATIC INFO V1 -->
@@ -3318,6 +3320,19 @@
 
 /* END PPI COMPACT AUTOROTATION MENU V1 */
 
+
+/* PPI HIGHLIGHT DEPTH STACK 0.4.74 V2 */
+
+#ppi-public-tour #ppi-highlight-depth-stack {
+    position:absolute;
+    inset:0;
+    z-index:4;
+    isolation:isolate;
+    pointer-events:none;
+    overflow:hidden;
+}
+
+/* END PPI HIGHLIGHT DEPTH STACK 0.4.74 V2 */
 
 /* PPI CINEMATIC INFO V1 */
 

@@ -1,3 +1,15 @@
+## 0.4.74
+
+### Verbesserungen
+
+- Einheitliche Darstellung von Besucherzählern und Passwort-Hinweisen auf öffentlichen Startseiten.
+- Deutlichere farbliche Hervorhebung des Startpanoramas im Tour-Editor.
+
+### Fehlerbehebungen
+
+- Korrigierte Darstellung der Besucherzähler in mobilen Tour-Kacheln.
+- Korrigierte räumliche Tiefensortierung überlappender Highlights, Ortsschilder und zugehöriger Markierungselemente.
+
 ## 0.4.73
 
 ### Neue Funktionen
