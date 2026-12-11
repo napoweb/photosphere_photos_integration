@@ -482,10 +482,10 @@
 /* PPI SPATIAL HOTSPOT SCALE V12 */
 
 #ppi-public-sphere .ppi-hotspot-person {
-    transform-origin:50% 70%!important;
+    transform-origin:50% var(--ppi-hotspot-anchor-y,70%)!important;
 
     transform:
-        translate(-50%,-70%)
+        translate(-50%,calc(0px - var(--ppi-hotspot-anchor-y,70%)))
         scale(
             calc(
                 var(--ppi-hotspot-scale,1) *
@@ -499,7 +499,7 @@
     #ppi-public-sphere .ppi-hotspot-person {
 
         transform:
-            translate(-50%,-70%)
+            translate(-50%,calc(0px - var(--ppi-hotspot-anchor-y,70%)))
             scale(
                 calc(
                     var(--ppi-hotspot-scale,1) *
@@ -509,6 +509,22 @@
             )!important;
     }
 }
+
+
+/* PPI SVG PIN ANCHOR 0.4.75 V1C */
+/* Keep the visible SVG tip at the projected position.
+   Container: 116px; figure: 76 x 100px.
+   Square SVG centered vertically: 12px inset.
+   Anchor: 116px - 12px = 104px. */
+#ppi-public-sphere .ppi-hotspot-person.ppi-hotspot-map-pin,
+#ppi-public-sphere .ppi-hotspot-person.ppi-hotspot-chat-pin,
+#ppi-public-sphere .ppi-hotspot-person.ppi-hotspot-label-pin,
+#ppi-public-sphere .ppi-hotspot-person.ppi-hotspot-outline-pin,
+#ppi-public-sphere .ppi-hotspot-person.ppi-hotspot-gps-pin,
+#ppi-public-sphere .ppi-hotspot-person.ppi-hotspot-you-pin {
+    --ppi-hotspot-anchor-y:104px;
+}
+/* END PPI SVG PIN ANCHOR 0.4.75 V1C */
 
 /* END PPI SPATIAL HOTSPOT SCALE V12 */
 

@@ -12277,12 +12277,12 @@ a svg.ppi-feedback-external {
 
 /* PPI EDITOR SPATIAL SCALE V13 */
 
-#ppi-preview-sphere .ppi-hotspot-person {
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person {
 
-    transform-origin:50% 70%!important;
+    transform-origin:50% var(--ppi-hotspot-anchor-y,70%)!important;
 
     transform:
-        translate(-50%,-70%)
+        translate(-50%,calc(0px - var(--ppi-hotspot-anchor-y,70%)))
         scale(
             calc(
                 var(--ppi-editor-hotspot-scale,1) *
@@ -12291,7 +12291,7 @@ a svg.ppi-feedback-external {
         )!important;
 }
 
-#ppi-preview-sphere .ppi-hotspot[data-pending="true"] {
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot[data-pending="true"] {
 
     transform-origin:50% 50%!important;
 
@@ -12304,10 +12304,10 @@ a svg.ppi-feedback-external {
 
 @media(max-width:650px){
 
-    #ppi-preview-sphere .ppi-hotspot-person {
+    :is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person {
 
         transform:
-            translate(-50%,-70%)
+            translate(-50%,calc(0px - var(--ppi-hotspot-anchor-y,70%)))
             scale(
                 calc(
                     var(--ppi-editor-hotspot-scale,1) *
@@ -12317,6 +12317,22 @@ a svg.ppi-feedback-external {
             )!important;
     }
 }
+
+
+/* PPI SVG PIN ANCHOR 0.4.75 V1D */
+/* Keep the visible SVG tip at the projected position.
+   Container: 116px; figure: 76 x 100px.
+   Square SVG centered vertically: 12px inset.
+   Anchor: 116px - 12px = 104px. */
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person.ppi-hotspot-map-pin,
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person.ppi-hotspot-chat-pin,
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person.ppi-hotspot-label-pin,
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person.ppi-hotspot-outline-pin,
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person.ppi-hotspot-gps-pin,
+:is(#ppi-preview-sphere,.ppi-preview-sphere) .ppi-hotspot-person.ppi-hotspot-you-pin {
+    --ppi-hotspot-anchor-y:104px;
+}
+/* END PPI SVG PIN ANCHOR 0.4.75 V1D */
 
 /* END PPI EDITOR SPATIAL SCALE V13 */
 
