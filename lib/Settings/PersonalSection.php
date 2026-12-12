@@ -14,6 +14,6 @@ final class PersonalSection implements IIconSection {
     public function getName(): string { return '360° Touren'; }
     public function getPriority(): int { return 75; }
     public function getIcon(): string {
-        return $this->urlGenerator->imagePath('photosphere_photos_integration', 'app.svg');
+        return $this->urlGenerator->imagePath('photosphere_photos_integration', 'settings-icon.svg');
     }
 }
