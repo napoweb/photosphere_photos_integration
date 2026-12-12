@@ -8017,7 +8017,8 @@ label > input[type="checkbox"] {
    Never change html, body or the Nextcloud global theme. */
 
 #ppi-tours-app[data-ppi-appearance="light"],
-#ppi-global-settings-backdrop[data-ppi-appearance="light"] {
+#ppi-global-settings-backdrop[data-ppi-appearance="light"],
+#ppi-tour-preview[data-ppi-appearance="light"] {
 
     color-scheme:light;
 
@@ -8055,7 +8056,8 @@ label > input[type="checkbox"] {
 }
 
 #ppi-tours-app[data-ppi-appearance="dark"],
-#ppi-global-settings-backdrop[data-ppi-appearance="dark"] {
+#ppi-global-settings-backdrop[data-ppi-appearance="dark"],
+#ppi-tour-preview[data-ppi-appearance="dark"] {
 
     color-scheme:dark;
 
@@ -10065,8 +10067,8 @@ label > input[type="checkbox"] {
   --ppi-hd-text:var(--color-main-text,#222);
   --ppi-hd-secondary:var(--color-background-hover,#edf2f6);
   --ppi-hd-border:var(--color-border,#d6dfe5);
-  --ppi-hd-button:#e4edf4;
-  --ppi-hd-button-hover:#d0e3ef;
+  --ppi-hd-button:var(--color-primary-element-light,#e4edf4);
+  --ppi-hd-button-hover:var(--color-primary-element-light-hover,#d0e3ef);
 }
 
 /* =================================================
@@ -10180,7 +10182,7 @@ label > input[type="checkbox"] {
   color:var(--ppi-hd-text)!important;
 
   scrollbar-color:
-    #b6c4ce transparent;
+    var(--color-border-dark,#b6c4ce) transparent;
 }
 
 #ppi-tour-preview #ppi-highlight-drawer-body
@@ -12416,5 +12418,222 @@ a svg.ppi-feedback-external {
 }
 
 /* END PPI HIGHLIGHT SIZE CONTROL V14 */
+
+
+/* PPI EDITOR APPEARANCE SYNC 0.4.75 V2C */
+
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-window,
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-header,
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-action-footer {
+    background-color:var(--color-main-background)!important;
+    color:var(--color-main-text)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-link-controls {
+    background-color:var(--color-main-background)!important;
+    color:var(--color-main-text)!important;
+    border-color:var(--color-border)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-target-gallery {
+    background-color:var(--color-background-hover)!important;
+    color:var(--color-main-text)!important;
+    border-color:var(--color-border)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance] .ppi-target-card {
+    background-color:var(--color-main-background)!important;
+    color:var(--color-main-text)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-target-heading,
+#ppi-tour-preview[data-ppi-appearance] #ppi-preview-title {
+    color:var(--color-main-text)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance] .ppi-preview-header-actions button {
+    background-color:var(--color-primary-element-light)!important;
+    color:var(--color-primary-element-light-text)!important;
+    border-color:var(--color-border)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance]
+.ppi-preview-header-actions button:hover:not(:disabled) {
+    background-color:var(--color-primary-element-light-hover)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+:is(#ppi-preview-place,#ppi-preview-highlight-add,
+    #ppi-preview-start-view-save:not([data-feedback="error"])) {
+    background-color:#0075B9!important;
+    color:#FFFFFF!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+:is(#ppi-preview-place,#ppi-preview-highlight-add,
+    #ppi-preview-start-view-save:not([data-feedback="error"]))
+:hover:not(:disabled) {
+    background-color:#00639c!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance]
+#ppi-preview-help-dialog .ppi-editor-help-action > span {
+    background-color:var(--color-primary-element-light)!important;
+    color:var(--color-primary-element-light-text)!important;
+}
+
+/* END PPI EDITOR APPEARANCE SYNC 0.4.75 V2C */
+
+
+/* PPI HIGHLIGHT DRAWER CONTRAST 0.4.75 V2D */
+
+/* Dark appearance of the existing drawer grip. */
+
+#ppi-tour-preview[data-ppi-appearance="dark"] #ppi-highlight-drawer-grip {
+    background-color:var(--color-background-darker,#333333)!important;
+
+    background-image:repeating-linear-gradient(
+        0deg,
+        transparent 0px,
+        transparent 2px,
+        rgba(255,255,255,.09) 2px,
+        rgba(255,255,255,.09) 3px
+    )!important;
+
+    color:var(--color-main-text,#eeeeee)!important;
+    border-color:var(--color-border-dark,#626262)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] #ppi-highlight-drawer-grip:hover {
+    background-color:var(--color-background-hover,#292929)!important;
+    color:#ffffff!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] #ppi-highlight-drawer-grip:focus-visible {
+    outline:2px solid var(--color-primary-element,#86c5eb)!important;
+    outline-offset:-2px;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] #ppi-highlight-drawer-grip svg {
+    color:var(--color-main-text,#eeeeee)!important;
+}
+
+/* Restore contrast of highlight action buttons. */
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+#ppi-highlight-drawer-body
+#ppi-preview-highlight-list button {
+    color:var(--color-primary-element-light-text,#b7dff7)!important;
+
+    background-color:
+        var(--color-primary-element-light,#263f50)!important;
+
+    border-color:var(--color-border-dark,#626262)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+#ppi-highlight-drawer-body
+#ppi-preview-highlight-list button:hover:not(:disabled) {
+    background-color:
+        var(--color-primary-element-light-hover,#345367)!important;
+
+    color:#ffffff!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+#ppi-highlight-drawer-body
+#ppi-preview-highlight-list button svg {
+    color:inherit!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+#ppi-highlight-drawer-body
+#ppi-preview-highlight-list button svg [stroke]:not([stroke="none"]) {
+    stroke:currentColor!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+#ppi-highlight-drawer-body
+#ppi-preview-highlight-list button svg [fill]:not([fill="none"]) {
+    fill:currentColor!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"]
+#ppi-highlight-drawer-body
+#ppi-preview-highlight-list button:focus-visible {
+    outline:2px solid var(--color-primary-element,#86c5eb)!important;
+    outline-offset:1px;
+}
+
+/* END PPI HIGHLIGHT DRAWER CONTRAST 0.4.75 V2D */
+
+
+/* PPI HIGHLIGHT DRAWER DETAILS 0.4.75 V2E */
+
+/* Remove the remaining light borders and shadows. */
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) {
+    border-color:var(--color-border,#414141)!important;
+    outline-color:var(--color-border-dark,#626262);
+    box-shadow:none!important;
+    color:var(--color-main-text,#eeeeee)!important;
+}
+
+/* Match the arrow surface and decorative layers
+   to the existing dark grip. */
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip)::before,
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip)::after {
+    background-color:var(--color-background-darker,#333333)!important;
+    background-image:none!important;
+    border-color:var(--color-border,#414141)!important;
+    box-shadow:none!important;
+    color:var(--color-main-text,#eeeeee)!important;
+}
+
+/* Arrow labels and inner controls. */
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) :is(span,button,i) {
+    background-color:var(--color-background-darker,#333333)!important;
+    background-image:none!important;
+    border-color:var(--color-border,#414141)!important;
+    box-shadow:none!important;
+    color:var(--color-main-text,#eeeeee)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) :is(span,button,i)::before,
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) :is(span,button,i)::after {
+    background-color:transparent!important;
+    border-color:currentColor!important;
+    box-shadow:none!important;
+    color:inherit!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) svg {
+    background-color:transparent!important;
+    color:var(--color-main-text,#eeeeee)!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) svg [stroke]:not([stroke="none"]) {
+    stroke:currentColor!important;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip) svg [fill]:not([fill="none"]) {
+    fill:currentColor!important;
+}
+
+/* Preserve keyboard accessibility. */
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip):focus-visible {
+    outline:2px solid var(--color-primary-element,#86c5eb)!important;
+    outline-offset:-2px;
+}
+
+#ppi-tour-preview[data-ppi-appearance="dark"] :is(#ppi-highlight-drawer-grip):hover {
+    color:#ffffff!important;
+}
+
+
+/* END PPI HIGHLIGHT DRAWER DETAILS 0.4.75 V2E */
 
 </style>

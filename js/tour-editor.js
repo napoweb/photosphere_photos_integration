@@ -70,6 +70,60 @@
   // Tour-specific, authenticated 360° editor. Never registered in Nextcloud Files/Photos.
   const previewDialog = byId('ppi-tour-preview');
   document.body.appendChild(previewDialog);
+
+  /* PPI EDITOR APPEARANCE SYNC 0.4.75 V2C */
+
+  // The preview lives outside the application root.
+  // Mirror the resolved appearance without changing
+  // the global Nextcloud theme or the dialog location.
+
+  function ppiSyncPreviewAppearance() {
+
+    const appearance = root.getAttribute('data-ppi-appearance');
+
+    if(appearance === 'light' || appearance === 'dark') {
+
+      if(previewDialog.getAttribute('data-ppi-appearance') !== appearance) {
+        previewDialog.setAttribute('data-ppi-appearance', appearance);
+      }
+
+    } else {
+
+      previewDialog.removeAttribute('data-ppi-appearance');
+
+    }
+  }
+
+  ppiSyncPreviewAppearance();
+
+  const ppiPreviewAppearanceObserver = new MutationObserver(
+    ppiSyncPreviewAppearance
+  );
+
+  ppiPreviewAppearanceObserver.observe(root, {
+    attributes: true,
+    attributeFilter: ['data-ppi-appearance']
+  });
+
+  // Refresh after restoring the page from browser history.
+  window.addEventListener('pageshow', ppiSyncPreviewAppearance);
+
+  window.addEventListener('pagehide', event => {
+
+    if(!event.persisted) {
+
+      ppiPreviewAppearanceObserver.disconnect();
+
+      window.removeEventListener(
+        'pageshow',
+        ppiSyncPreviewAppearance
+      );
+
+    }
+  });
+
+  /* END PPI EDITOR APPEARANCE SYNC 0.4.75 V2C */
+
   let previewImageId = null, sphere = null, placeMode = false, pendingPoint = null;
   const sphereRoot = byId('ppi-preview-sphere');
 
