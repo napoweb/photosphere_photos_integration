@@ -979,7 +979,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
 
   /* END PPI PANORAMA HIGHLIGHTS V1 */
 
-  function draw(){
+  function draw(snapshotOnly=false){
     raf=0;if(dead||ppiContextLost||!ready||!canvas.isConnected)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
     const w=Math.max(1,Math.floor(canvas.clientWidth*scale));
@@ -987,7 +987,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
     gl.uniform1f(un.yaw,yaw);gl.uniform1f(un.pitch,pitch);gl.uniform1f(un.fov,fov*Math.PI/360);
     gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawMarkers();if(editorMode)drawEditorHighlights();
-    if (typeof onViewChange === 'function') onViewChange({yaw,pitch,fov,ready, width:canvas.clientWidth,height:canvas.clientHeight});
+    if (snapshotOnly!==true && typeof onViewChange === 'function') onViewChange({yaw,pitch,fov,ready, width:canvas.clientWidth,height:canvas.clientHeight});
   }
   const redraw=()=>{if(!dead&&!ppiContextLost&&!raf)raf=requestAnimationFrame(draw);};
   const onDown=e=>{
@@ -1187,6 +1187,95 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(image.complete) queueMicrotask(()=>image?.onerror?.());
   return {
     getView(){return {yaw,pitch,fov};},
+
+    /* PPI PANORAMA SNAPSHOT V4D */
+
+    captureTransitionFrame(){
+      if(
+        dead ||
+        ppiContextLost ||
+        !ready ||
+        !canvas.isConnected ||
+        !canvas.clientWidth ||
+        !canvas.clientHeight ||
+        gl.isContextLost()
+      ){
+        return null;
+      }
+
+      let snapshot=null;
+
+      try{
+        if(raf){
+          cancelAnimationFrame(raf);
+          raf=0;
+        }
+
+        // Draw and copy in the same JavaScript task.
+        // No permanent preserveDrawingBuffer required.
+        draw(true);
+
+        if(gl.isContextLost() || !canvas.width || !canvas.height){
+          return null;
+        }
+
+        const limit=mobileTouch?1280:1920;
+
+        const factor=Math.min(
+          1,
+          limit/Math.max(canvas.width,canvas.height)
+        );
+
+        snapshot=document.createElement('canvas');
+
+        snapshot.width=Math.max(
+          1,Math.round(canvas.width*factor)
+        );
+
+        snapshot.height=Math.max(
+          1,Math.round(canvas.height*factor)
+        );
+
+        const context=snapshot.getContext(
+          '2d',{alpha:false}
+        );
+
+        if(!context){
+          throw new Error('2D-Momentaufnahme nicht verfügbar');
+        }
+
+        context.drawImage(
+          canvas,
+          0,0,
+          snapshot.width,
+          snapshot.height
+        );
+
+        // Verify that the captured canvas is readable.
+        // Do not reject valid dark/night panoramas.
+        context.getImageData(0,0,1,1);
+
+        snapshot.setAttribute('aria-hidden','true');
+
+        return snapshot;
+
+      }catch(error){
+
+        if(snapshot){
+          snapshot.width=0;
+          snapshot.height=0;
+        }
+
+        console.warn(
+          'Photo Sphere: Panorama-Momentaufnahme',
+          error
+        );
+
+        return null;
+      }
+    },
+
+    /* END PPI PANORAMA SNAPSHOT V4D */
 
     setEditorHighlights(items,draft=false){
       setEditorHighlights(items,draft);

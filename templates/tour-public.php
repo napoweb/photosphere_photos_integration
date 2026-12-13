@@ -460,6 +460,207 @@
     #ppi-public-nav .ppi-public-nav-card{width:102px;max-width:102px;padding:5px}
     #ppi-public-nav .ppi-public-nav-card img{height:55px}
   }
+
+/* PPI PANORAMA CROSSFADE CSS V4D */
+
+#ppi-public-sphere
+.ppi-sphere-loading.ppi-transition-crossfade-v4d {
+    background:transparent;
+    opacity:1;
+    transition:none;
+    pointer-events:auto;
+    touch-action:none;
+}
+
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-transition-snapshot-v4d {
+    position:absolute;
+    inset:0;
+    display:block;
+    width:100%;
+    height:100%;
+    object-fit:fill;
+    pointer-events:none;
+}
+
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-preview,
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-progress-preview {
+    display:none;
+}
+
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-content {
+    position:absolute;
+    left:50%;
+    bottom:max(28px,env(safe-area-inset-bottom));
+    transform:translateX(-50%);
+    width:auto;
+    max-width:85%;
+    padding:12px 18px;
+    border-radius:12px;
+    font-size:12px;
+    background:rgba(8,16,25,.58);
+    opacity:0;
+    animation:ppi-transition-wait-v4d .2s .5s forwards;
+}
+
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-spinner {
+    width:22px;
+    height:22px;
+    border-width:2px;
+    margin:0 auto 7px;
+}
+
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-detail,
+#ppi-public-sphere
+.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-track {
+    display:none;
+}
+
+@keyframes ppi-transition-wait-v4d {
+    to { opacity:1; }
+}
+
+#ppi-public-sphere
+.ppi-sphere-loading.ppi-transition-crossfade-v4d
+.ppi-sphere-loading-content {
+    pointer-events:none;
+}
+
+#ppi-public-sphere
+.ppi-sphere-loading.ppi-transition-crossfade-ready-v4d {
+    opacity:0;
+    transition:opacity var(--ppi-transition-duration,800ms) ease-in-out;
+}
+
+#ppi-public-sphere
+.ppi-transition-crossfade-ready-v4d
+.ppi-sphere-loading-content {
+    display:none;
+    animation:none;
+}
+
+@media(prefers-reduced-motion:reduce) {
+    #ppi-public-sphere
+    .ppi-sphere-loading.ppi-transition-crossfade-ready-v4d {
+        transition:none;
+    }
+
+    #ppi-public-sphere
+    .ppi-transition-crossfade-v4d
+    .ppi-sphere-loading-content {
+        animation:none;
+        opacity:1;
+    }
+}
+
+/* END PPI PANORAMA CROSSFADE CSS V4D */
+
+/* PPI PANORAMA MOTION CSS V4E */
+
+#ppi-public-sphere
+.ppi-transition-motion-v4e
+.ppi-transition-snapshot-v4d {
+    transform:scale(1);
+    transform-origin:50% 50%;
+}
+
+#ppi-public-sphere
+.ppi-transition-motion-v4e.ppi-transition-crossfade-ready-v4d
+.ppi-transition-snapshot-v4d {
+    transform:scale(1.22);
+    transition:transform
+        var(--ppi-transition-duration,800ms)
+        ease-in-out;
+}
+
+/* Keep navigation markers aligned with the actual
+   panorama view after the temporary visual movement. */
+
+#ppi-public-sphere:has(>
+    .ppi-transition-motion-v4e.ppi-transition-crossfade-ready-v4d)
+.ppi-hotspot {
+    visibility:hidden;
+    pointer-events:none;
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    #ppi-public-sphere
+    .ppi-transition-motion-v4e.ppi-transition-crossfade-ready-v4d
+    .ppi-transition-snapshot-v4d {
+        transform:none;
+        transition:none;
+    }
+}
+
+/* END PPI PANORAMA MOTION CSS V4E */
+
+/* PPI PANORAMA IRIS CSS V4F */
+
+/* The old panorama stays underneath the circular
+   reveal of the new WebGL canvas. */
+
+#ppi-public-sphere
+.ppi-sphere-loading.ppi-transition-iris-v4f {
+    opacity:1;
+    transition:none;
+}
+
+#ppi-public-sphere
+.ppi-sphere-loading.ppi-transition-iris-v4f.ppi-transition-crossfade-ready-v4d {
+    opacity:1;
+    transition:none;
+}
+
+#ppi-public-sphere
+> canvas.ppi-transition-iris-target-v4f {
+    position:absolute;
+    inset:0;
+    z-index:10;
+    width:100%;
+    height:100%;
+    pointer-events:none;
+}
+
+/* Prevent interaction with markers until the
+   circular reveal has finished. */
+
+#ppi-public-sphere:has(>
+    canvas.ppi-transition-iris-target-v4f)
+.ppi-hotspot {
+    visibility:hidden;
+    pointer-events:none;
+}
+
+#ppi-public-sphere
+.ppi-transition-iris-v4f.ppi-transition-crossfade-ready-v4d
+.ppi-sphere-loading-content {
+    display:none;
+    animation:none;
+}
+
+@media(prefers-reduced-motion:reduce) {
+
+    #ppi-public-sphere
+    > canvas.ppi-transition-iris-target-v4f {
+        clip-path:none!important;
+    }
+}
+
+/* END PPI PANORAMA IRIS CSS V4F */
+
 /* 0.4.55: Outside-the-frustum markers must remain hidden even with flex!important. */
 .ppi-preview-sphere .ppi-hotspot[hidden], #ppi-public-sphere .ppi-hotspot[hidden]{display:none!important;}
 

@@ -975,6 +975,241 @@ viewBox="0 0 24 24" aria-hidden="true">
 
       <!-- END PPI HIGHLIGHT SIZE CONTROL V14 -->
 
+      <!-- PPI PANORAMA TRANSITION UI V4B -->
+
+      <fieldset id="ppi-design-transition-section"
+                class="ppi-transition-section">
+
+        <legend>Panorama-Übergang</legend>
+
+        <p class="ppi-transition-help">
+          Bestimme, wie der Wechsel zwischen zwei
+          Panoramen dargestellt wird.
+        </p>
+
+        <div class="ppi-transition-grid">
+
+      <label class="ppi-transition-card">
+        <input type="radio"
+               name="ppi-design-transition"
+               value="standard" checked>
+        <span class="ppi-transition-card-content">
+          <svg class="ppi-transition-art"
+               viewBox="0 0 180 76"
+               aria-hidden="true"
+               focusable="false">
+
+<rect width="180" height="76" rx="5" fill="#a5cadc"/>
+<path d="M0 39L25 20L48 35L77 13L108 38L145 20L180 39V76H0Z"
+      fill="#78946d"/>
+<path d="M0 52Q85 38 180 53V76H0Z" fill="#91aa70"/>
+<path d="M49 76L85 42L94 42L132 76Z" fill="#c6b8a0"/>
+
+
+        <rect width="180" height="76" rx="5"
+              fill="#000" opacity=".48"/>
+        <circle cx="90" cy="27" r="10"
+                stroke="#ffffff55" stroke-width="2.5"
+                fill="none"/>
+        <path d="M90 17A10 10 0 0 1 100 27"
+              stroke="#fff" stroke-width="2.5"
+              stroke-linecap="round" fill="none"/>
+        <text x="90" y="49" fill="#fff"
+              font-size="9" text-anchor="middle">
+          Panorama wird geladen ...
+        </text>
+        <rect x="38" y="59" width="104" height="3"
+              rx="1.5" fill="#ffffff55"/>
+        <rect x="38" y="59" width="67" height="3"
+              rx="1.5" fill="#fff"/>
+
+          </svg>
+          <span class="ppi-transition-title">
+            <span class="ppi-transition-radio"
+                  aria-hidden="true"></span>
+            Standard
+          </span>
+          <span class="ppi-transition-description">
+            Bisherige Ladefunktion
+          </span>
+        </span>
+      </label>
+
+      <label class="ppi-transition-card">
+        <input type="radio"
+               name="ppi-design-transition"
+               value="fade">
+        <span class="ppi-transition-card-content">
+          <svg class="ppi-transition-art"
+               viewBox="0 0 180 76"
+               aria-hidden="true"
+               focusable="false">
+
+<rect width="180" height="76" rx="5" fill="#a5cadc"/>
+<path d="M0 39L25 20L48 35L77 13L108 38L145 20L180 39V76H0Z"
+      fill="#78946d"/>
+<path d="M0 52Q85 38 180 53V76H0Z" fill="#91aa70"/>
+<path d="M49 76L85 42L94 42L132 76Z" fill="#c6b8a0"/>
+
+
+        <defs>
+          <linearGradient id="ppi-v4b-fade-gradient">
+            <stop offset="0" stop-color="#b5d5e6"
+                  stop-opacity="0"/>
+            <stop offset="1" stop-color="#b5d5e6"
+                  stop-opacity="1"/>
+          </linearGradient>
+        </defs>
+        <rect width="180" height="76"
+              fill="url(#ppi-v4b-fade-gradient)"/>
+        <path d="M62 50L99 30L126 42L180 19V76H62Z"
+              fill="#5b94a7" opacity=".65"/>
+        <path d="M78 38H104M97 31L104 38L97 45"
+              fill="none" stroke="#fff"
+              stroke-width="2.5" stroke-linecap="round"/>
+
+          </svg>
+          <span class="ppi-transition-title">
+            <span class="ppi-transition-radio"
+                  aria-hidden="true"></span>
+            Überblenden
+          </span>
+          <span class="ppi-transition-description">
+            Weicher Bildwechsel
+          </span>
+        </span>
+      </label>
+
+      <label class="ppi-transition-card">
+        <input type="radio"
+               name="ppi-design-transition"
+               value="motion">
+        <span class="ppi-transition-card-content">
+          <svg class="ppi-transition-art"
+               viewBox="0 0 180 76"
+               aria-hidden="true"
+               focusable="false">
+
+<rect width="180" height="76" rx="5" fill="#a5cadc"/>
+<path d="M0 39L25 20L48 35L77 13L108 38L145 20L180 39V76H0Z"
+      fill="#78946d"/>
+<path d="M0 52Q85 38 180 53V76H0Z" fill="#91aa70"/>
+<path d="M49 76L85 42L94 42L132 76Z" fill="#c6b8a0"/>
+
+
+        <g fill="none" stroke="#fff"
+           stroke-width="2" opacity=".65">
+          <path d="M63 22L17 0"/>
+          <path d="M113 22L162 0"/>
+          <path d="M56 38L0 38"/>
+          <path d="M124 38L180 38"/>
+          <path d="M63 53L17 76"/>
+          <path d="M113 53L162 76"/>
+          <path d="M90 18V0"/>
+          <path d="M90 59V76"/>
+        </g>
+        <g fill="none" stroke="#fff" stroke-width="3"
+           stroke-linecap="round" stroke-linejoin="round">
+          <path d="M80 44L90 34L100 44"/>
+          <path d="M80 33L90 23L100 33"/>
+        </g>
+
+          </svg>
+          <span class="ppi-transition-title">
+            <span class="ppi-transition-radio"
+                  aria-hidden="true"></span>
+            Bewegung
+          </span>
+          <span class="ppi-transition-description">
+            Räumlicher Wechsel
+          </span>
+        </span>
+      </label>
+
+      <label class="ppi-transition-card">
+        <input type="radio"
+               name="ppi-design-transition"
+               value="iris">
+        <span class="ppi-transition-card-content">
+          <svg class="ppi-transition-art"
+               viewBox="0 0 180 76"
+               aria-hidden="true"
+               focusable="false">
+
+<rect width="180" height="76" rx="5" fill="#a5cadc"/>
+<path d="M0 39L25 20L48 35L77 13L108 38L145 20L180 39V76H0Z"
+      fill="#78946d"/>
+<path d="M0 52Q85 38 180 53V76H0Z" fill="#91aa70"/>
+<path d="M49 76L85 42L94 42L132 76Z" fill="#c6b8a0"/>
+
+
+        <path d="M0 0H180V76H0Z
+                 M90 8A30 30 0 1 0 90 68
+                 A30 30 0 1 0 90 8Z"
+              fill="#151515" fill-rule="evenodd"
+              opacity=".88"/>
+        <circle cx="90" cy="38" r="30"
+                fill="none" stroke="#fff"
+                stroke-opacity=".6"/>
+
+          </svg>
+          <span class="ppi-transition-title">
+            <span class="ppi-transition-radio"
+                  aria-hidden="true"></span>
+            Blende
+          </span>
+          <span class="ppi-transition-description">
+            Kreisförmiger Wechsel
+          </span>
+        </span>
+      </label>
+
+        </div>
+
+        <p class="ppi-transition-standard-info">
+          Die bisherige Ladefunktion bleibt unverändert erhalten.
+        </p>
+
+        <div class="ppi-transition-duration">
+          <div class="ppi-transition-duration-heading">
+            <label for="ppi-design-transition-duration">
+              Übergangsdauer
+            </label>
+            <output id="ppi-transition-duration-value"
+                    for="ppi-design-transition-duration">0,8 s</output>
+          </div>
+
+          <div class="ppi-transition-range">
+            <input type="range"
+                   id="ppi-design-transition-duration"
+                   min="200"
+                   max="2500"
+                   step="100"
+                   value="800"
+                   aria-describedby="ppi-transition-duration-help">
+          </div>
+
+          <div class="ppi-transition-range-limits">
+            <span>0,2 Sekunden</span>
+            <span>2,5 Sekunden</span>
+          </div>
+
+          <p id="ppi-transition-duration-help">
+            Der Effekt beginnt, sobald das Zielpanorama bereit ist.
+          </p>
+        </div>
+
+        <p class="ppi-transition-development-info">
+          Die Übergangsdauer wird für jede Animation
+          einzeln gespeichert. Überfahre oder wähle
+          eine Karte für eine animierte Vorschau.
+        </p>
+
+      </fieldset>
+
+      <!-- END PPI PANORAMA TRANSITION UI V4B -->
+
+
       <div class="ppi-design-layout">
         <div class="ppi-design-group" aria-label="Ansicht und Bedienung">
 
@@ -12635,5 +12870,221 @@ a svg.ppi-feedback-external {
 
 
 /* END PPI HIGHLIGHT DRAWER DETAILS 0.4.75 V2E */
+
+
+/* PPI PANORAMA TRANSITION UI V4B */
+
+#ppi-tours-app #ppi-step-design .ppi-transition-section {
+    min-width:0;
+    margin:14px 0;
+    padding:12px;
+    border:1px solid var(--color-border,#dddddd);
+    border-radius:var(--border-radius-large,10px);
+    background:var(--color-main-background,#ffffff);
+    color:var(--color-main-text,#222222);
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-section legend {
+    padding:0 6px;
+    font-size:15px;
+    font-weight:600;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-help {
+    margin:0 0 10px;
+    font-size:12px;
+    color:var(--color-text-maxcontrast,#666666);
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-grid {
+    display:grid;
+    grid-template-columns:repeat(4,minmax(0,1fr));
+    gap:10px;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card {
+    position:relative;
+    display:block;
+    min-width:0;
+    margin:0;
+    cursor:pointer;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card > input {
+    position:absolute;
+    width:1px!important;
+    height:1px!important;
+    margin:0!important;
+    padding:0!important;
+    opacity:0;
+    overflow:hidden;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card-content {
+    display:flex;
+    flex-direction:column;
+    gap:5px;
+    height:100%;
+    box-sizing:border-box;
+    padding:7px;
+    border:2px solid var(--color-border,#dddddd);
+    border-radius:8px;
+    background:var(--color-main-background,#ffffff);
+    transition:background-color .15s,border-color .15s;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card:hover
+.ppi-transition-card-content {
+    background:var(--color-background-hover,#f2f2f2);
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card
+> input:checked + .ppi-transition-card-content {
+    border-color:#0075B9;
+    background:var(--color-primary-element-light,#e4f2fa);
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card
+> input:focus-visible + .ppi-transition-card-content {
+    outline:2px solid var(--color-main-text,#222222);
+    outline-offset:2px;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-art {
+    display:block;
+    width:100%;
+    height:auto;
+    max-height:105px;
+    border-radius:5px;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-title {
+    display:flex;
+    align-items:center;
+    gap:7px;
+    font-weight:600;
+    font-size:13px;
+    line-height:1.4;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-radio {
+    display:inline-flex;
+    width:15px;
+    height:15px;
+    flex:0 0 15px;
+    border:1px solid var(--color-border-dark,#bdbdbd);
+    border-radius:50%;
+    align-items:center;
+    justify-content:center;
+    box-sizing:border-box;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card
+> input:checked + .ppi-transition-card-content
+.ppi-transition-radio {
+    border-color:#0075B9;
+    background:#0075B9;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-card
+> input:checked + .ppi-transition-card-content
+.ppi-transition-radio::after {
+    content:"";
+    width:6px;
+    height:6px;
+    background:#ffffff;
+    border-radius:50%;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-description {
+    font-size:11px;
+    line-height:1.4;
+    color:var(--color-text-maxcontrast,#666666);
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-standard-info,
+#ppi-tours-app #ppi-step-design .ppi-transition-development-info,
+#ppi-tours-app #ppi-step-design #ppi-transition-duration-help {
+    font-size:12px;
+    margin:10px 0 0;
+    color:var(--color-text-maxcontrast,#666666);
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-duration {
+    display:none;
+    margin-top:12px;
+    padding-top:10px;
+    border-top:1px solid var(--color-border,#dddddd);
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-transition-section:has(
+    input[name="ppi-design-transition"]:checked:not([value="standard"])
+) .ppi-transition-duration {
+    display:block;
+}
+
+#ppi-tours-app #ppi-step-design
+.ppi-transition-section:has(
+    input[name="ppi-design-transition"]:checked:not([value="standard"])
+) .ppi-transition-standard-info {
+    display:none;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-range {
+    max-width:480px;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-range input {
+    width:100%;
+    accent-color:#0075B9;
+}
+
+#ppi-tours-app #ppi-step-design .ppi-transition-range-limits {
+    display:flex;
+    justify-content:space-between;
+    max-width:480px;
+    font-size:11px;
+    color:var(--color-text-maxcontrast,#666666);
+}
+
+@media (max-width:900px) {
+    #ppi-tours-app #ppi-step-design .ppi-transition-grid {
+        grid-template-columns:repeat(2,minmax(0,1fr));
+    }
+}
+
+@media (prefers-reduced-motion:reduce) {
+    #ppi-tours-app #ppi-step-design .ppi-transition-card-content {
+        transition:none;
+    }
+}
+
+/* END PPI PANORAMA TRANSITION UI V4B */
+
+/* PPI TRANSITION DURATION OUTPUT V4C */
+
+#ppi-tours-app #ppi-step-design
+.ppi-transition-duration-heading {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:10px;
+    max-width:480px;
+    margin-bottom:5px;
+}
+
+#ppi-tours-app #ppi-step-design
+#ppi-transition-duration-value {
+    font-size:15px;
+    font-weight:600;
+    font-variant-numeric:tabular-nums;
+    color:var(--color-main-text,#222222);
+    white-space:nowrap;
+}
+
+/* END PPI TRANSITION DURATION OUTPUT V4C */
+
+
 
 </style>

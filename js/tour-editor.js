@@ -1716,6 +1716,7 @@
     const d=currentDesign();
     if (byId('ppi-step-design').hidden) return d;
     return {...d,
+      ...ppiReadTransitionSettings(),
       startImageId:Number(byId('ppi-design-start').value)||0,
       startYaw:Number(d.startYaw)||0,
       highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',
@@ -1798,6 +1799,8 @@
           'Server hat die gespeicherte Tour nicht bestätigt.'
         );
       }
+
+      ppiConfirmTransitionSettings(result,values.display);
 
       // PPI PANORAMA HIGHLIGHT DESIGN V1
       for(const sent of values.images){
@@ -4666,8 +4669,207 @@
     byId('ppi-design-size-label').textContent=sizeNames[n];
     root.querySelector('.ppi-design-hotspot-preview')?.style.setProperty('--ppi-mini-scale',String([.72,.8,1,1.2,1.28][n]));
   }
-  const designDefault = {watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showLandingPreview:false,showLandingPinNames:true,highlightStyle:'glass',showFullscreen:true,highlightSize:'medium',hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
-  function currentDesign(){return {...designDefault,...(active?.display||{})};}
+  const designDefault = {panoramaTransition:'standard',panoramaTransitionDuration:800,watermarkEnabled:false,watermarkId:'none',startImageId:0,startYaw:0,showTitle:true,showNavigation:true,showHighlights:true,showLandingPreview:false,showLandingPinNames:true,highlightStyle:'glass',showFullscreen:true,highlightSize:'medium',hotspotSize:'medium',hotspotStyle:'label-pin',introText:'',svgPinColor:'#1687bc'};
+  function currentDesign(){
+    const d={...designDefault,...(active?.display||{})};
+
+    d.panoramaTransitionDurations=
+      ppiNormalizeTransitionDurations(d);
+
+    d.panoramaTransition=
+      ppiNormalizeTransition(d.panoramaTransition);
+
+    if(d.panoramaTransition!=='standard'){
+      d.panoramaTransitionDuration=
+        d.panoramaTransitionDurations[d.panoramaTransition];
+    }else{
+      d.panoramaTransitionDuration=
+        ppiNormalizeTransitionDuration(
+          d.panoramaTransitionDuration
+        );
+    }
+
+    return d;
+  }
+
+  /* PPI PANORAMA TRANSITION SETTINGS V4C */
+
+  function ppiNormalizeTransition(value){
+    return ['standard','fade','motion','iris'].includes(value)
+      ? value : 'standard';
+  }
+
+  function ppiNormalizeTransitionDuration(value){
+    if(
+      !Number.isInteger(value) ||
+      value < 200 ||
+      value > 2500 ||
+      value % 100 !== 0
+    ){
+      return 800;
+    }
+
+    return value;
+  }
+
+  /* PPI INDIVIDUAL TRANSITION DURATIONS V4E1 */
+
+  function ppiNormalizeTransitionDurations(display){
+
+    const legacy=ppiNormalizeTransitionDuration(
+      display?.panoramaTransitionDuration
+    );
+
+    const result={
+      fade:legacy,
+      motion:legacy,
+      iris:legacy
+    };
+
+    for(const mode of ['fade','motion','iris']){
+
+      const value=
+        display?.panoramaTransitionDurations?.[mode];
+
+      if(
+        Number.isInteger(value) &&
+        value>=200 &&
+        value<=2500 &&
+        value%100===0
+      ){
+        result[mode]=value;
+      }
+    }
+
+    return result;
+  }
+
+  function ppiTransitionSettingsForMode(
+    display,mode,sliderValue
+  ){
+
+    mode=ppiNormalizeTransition(mode);
+
+    const previousMode=ppiNormalizeTransition(
+      display?.panoramaTransition
+    );
+
+    const durations=
+      ppiNormalizeTransitionDurations(display);
+
+    // A changed radio button must load the new duration,
+    // never copy the previous mode's slider into it.
+    if(
+      mode!=='standard' &&
+      mode===previousMode &&
+      sliderValue!==undefined
+    ){
+      durations[mode]=
+        ppiNormalizeTransitionDuration(sliderValue);
+    }
+
+    return {
+      panoramaTransition:mode,
+      panoramaTransitionDuration:
+        mode==='standard'
+          ? ppiNormalizeTransitionDuration(
+              display?.panoramaTransitionDuration
+            )
+          : durations[mode],
+      panoramaTransitionDurations:durations
+    };
+  }
+
+  function ppiReadTransitionSettings(){
+
+    const selected=root.querySelector(
+      'input[name="ppi-design-transition"]:checked'
+    );
+
+    const duration=byId('ppi-design-transition-duration');
+
+    return ppiTransitionSettingsForMode(
+      currentDesign(),
+      selected?.value,
+      Number(duration?.value ?? 800)
+    );
+  }
+
+  /* END PPI INDIVIDUAL TRANSITION DURATIONS V4E1 */
+
+  function ppiRefreshTransitionDuration(){
+    const duration=byId('ppi-design-transition-duration');
+    const output=byId('ppi-transition-duration-value');
+
+    if(!duration || !output)return;
+
+    const value=ppiNormalizeTransitionDuration(
+      Number(duration.value)
+    );
+
+    output.textContent=
+      (value/1000).toFixed(1).replace('.',',')+' s';
+
+    duration.setAttribute(
+      'aria-valuetext',
+      output.textContent
+    );
+  }
+
+  function ppiRenderTransitionSettings(display){
+    const mode=ppiNormalizeTransition(
+      display?.panoramaTransition
+    );
+
+    const durations=
+      ppiNormalizeTransitionDurations(display);
+
+    const duration=mode==='standard'
+      ? ppiNormalizeTransitionDuration(
+          display?.panoramaTransitionDuration
+        )
+      : durations[mode];
+
+    for(const input of root.querySelectorAll(
+      'input[name="ppi-design-transition"]'
+    )){
+      input.checked=input.value===mode;
+    }
+
+    byId('ppi-design-transition-duration').value=
+      String(duration);
+
+    ppiRefreshTransitionDuration();
+  }
+
+  function ppiConfirmTransitionSettings(result,sent){
+
+    const display=result?.tour?.display;
+
+    const expected=ppiNormalizeTransitionDurations(sent);
+
+    const actual=display?.panoramaTransitionDurations;
+
+    if(
+      !display ||
+      display.panoramaTransition!==sent.panoramaTransition ||
+      (
+        sent.panoramaTransition!=='standard' &&
+        display.panoramaTransitionDuration!==
+          expected[sent.panoramaTransition]
+      ) ||
+      !actual ||
+      ['fade','motion','iris'].some(
+        mode=>actual[mode]!==expected[mode]
+      )
+    ){
+      throw new Error(
+        'Server hat die individuellen Übergangsdauern nicht bestätigt.'
+      );
+    }
+  }
+
+  /* END PPI PANORAMA TRANSITION SETTINGS V4C */
   /* PPI START PANORAMA CARD PICKER V1 2026-11-24 */
   // One persisted property for both editing tabs; no separate data model.
   let ppiStartPickMode = false;
@@ -6923,8 +7125,593 @@
 
   /* END PPI LANDING HIGHLIGHT VISIBILITY V28 */
 
+  /* PPI TRANSITION CONTROL EVENTS V4C */
+
+  function ppiTransitionControlChanged(){
+    if(!active || byId('ppi-step-design').hidden)return;
+
+    active.display={
+      ...currentDesign(),
+      ...ppiReadTransitionSettings()
+    };
+
+    ppiRenderTransitionSettings(active.display);
+    ppiTourAutoSchedule();
+  }
+
+  root.querySelectorAll(
+    'input[name="ppi-design-transition"]'
+  ).forEach(input=>{
+    input.addEventListener(
+      'change',
+      ppiTransitionControlChanged
+    );
+  });
+
+  byId('ppi-design-transition-duration')
+    .addEventListener(
+      'input',
+      ppiTransitionControlChanged
+    );
+
+  /* END PPI TRANSITION CONTROL EVENTS V4C */
+
+  /* PPI ANIMATED TRANSITION PREVIEWS V4G */
+
+  function ppiPreviewDuration(mode,display){
+
+    if(mode==='standard')return 1100;
+
+    return ppiNormalizeTransitionDurations(
+      display
+    )[mode] || 800;
+  }
+
+  function ppiPreviewFrame(mode,progress){
+
+    const p=Math.max(
+      0,Math.min(1,progress)
+    );
+
+    const eased=
+      p<0.5
+        ? 2*p*p
+        : 1-Math.pow(-2*p+2,2)/2;
+
+    const frame={
+      oldOpacity:1,
+      newOpacity:1,
+      oldScale:1,
+      newScale:1,
+      radius:0,
+      spinnerOpacity:0,
+      spinnerAngle:0
+    };
+
+    if(mode==='fade'){
+
+      frame.oldOpacity=1-eased;
+
+    }else if(mode==='motion'){
+
+      frame.oldOpacity=1-eased;
+      frame.oldScale=1+0.22*eased;
+      frame.newScale=1.12-0.12*eased;
+
+    }else if(mode==='iris'){
+
+      frame.radius=
+        (Math.hypot(180,76)/2+2)*eased;
+
+    }else{
+
+      frame.oldOpacity=
+        p<0.55
+          ? 1
+          : Math.max(0,1-(p-0.55)/0.45);
+
+      frame.spinnerOpacity=
+        p<0.55
+          ? Math.min(1,p*12)
+          : Math.max(0,1-(p-0.55)/0.25);
+
+      frame.spinnerAngle=p*540;
+    }
+
+    /* PPI PREVIEW EXACT ENDPOINT V4G1 */
+
+    if(p===1){
+
+      if(mode==='standard' || mode==='fade' || mode==='motion'){
+        frame.oldOpacity=0;
+      }
+
+      frame.spinnerOpacity=0;
+      frame.newScale=1;
+
+      if(mode==='motion'){
+        frame.oldScale=1.22;
+      }
+    }
+
+    /* END PPI PREVIEW EXACT ENDPOINT V4G1 */
+
+    return frame;
+  }
+
+  function ppiInstallTransitionPreviews(){
+
+    const section=byId(
+      'ppi-design-transition-section'
+    );
+
+    if(!section)return;
+
+    if(section.dataset.ppiPreviewV4g==='1'){
+      return;
+    }
+
+    section.dataset.ppiPreviewV4g='1';
+
+    const svgNS='http://www.w3.org/2000/svg';
+
+    const reduced=window.matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    );
+
+    let running=null;
+    let sequence=0;
+
+    function element(name,attributes={},parent=null){
+
+      const node=document.createElementNS(
+        svgNS,name
+      );
+
+      for(const [key,value] of Object.entries(
+        attributes
+      )){
+        node.setAttribute(key,String(value));
+      }
+
+      if(parent)parent.appendChild(node);
+
+      return node;
+    }
+
+    function landscape(parent,alternate){
+
+      element('rect',{
+        width:180,
+        height:76,
+        fill:alternate?'#b9dbe9':'#a5c9de'
+      },parent);
+
+      element('circle',{
+        cx:alternate?145:34,
+        cy:13,
+        r:7,
+        fill:'#fff0bc'
+      },parent);
+
+      element('path',{
+        d:alternate
+          ? 'M0 43L30 19L57 38L98 8L143 36L180 20V76H0Z'
+          : 'M0 39L25 14L60 42L83 11L125 43L180 22V76H0Z',
+        fill:alternate?'#819a9d':'#879e98'
+      },parent);
+
+      element('path',{
+        d:alternate
+          ? 'M0 49Q45 32 91 47T180 42V76H0Z'
+          : 'M0 46Q48 31 90 47T180 43V76H0Z',
+        fill:alternate?'#729c65':'#668d52'
+      },parent);
+
+      element('path',{
+        d:alternate
+          ? 'M0 58Q90 43 180 56V76H0Z'
+          : 'M0 58Q75 43 180 59V76H0Z',
+        fill:alternate?'#679eaf':'#8baa64'
+      },parent);
+
+      element('path',{
+        d:alternate
+          ? 'M0 68Q85 59 180 67V76H0Z'
+          : 'M0 66Q85 55 180 65V76H0Z',
+        fill:alternate?'#9eb879':'#94ad70'
+      },parent);
+
+      element('path',{
+        d:alternate
+          ? 'M63 76L87 61H94L119 76Z'
+          : 'M49 76L83 46H91L125 76Z',
+        fill:'#c9b99a'
+      },parent);
+
+      for(const x of (
+        alternate?[20,154]:[35,145]
+      )){
+
+        element('path',{
+          d:`M${x-7} 64L${x} 37L${x+7} 64Z`,
+          fill:'#416b42'
+        },parent);
+      }
+    }
+
+    function stop(){
+
+      const state=running;
+
+      running=null;
+
+      if(!state)return;
+
+      if(state.raf){
+        cancelAnimationFrame(state.raf);
+        state.raf=0;
+      }
+
+      if(state.holdTimer){
+        clearTimeout(state.holdTimer);
+        state.holdTimer=0;
+      }
+
+      state.overlay.remove();
+    }
+
+    function centeredScale(scale){
+
+      return 'translate(90 38) scale('+
+        scale+') translate(-90 -38)';
+    }
+
+    function renderFrame(state,progress){
+
+      const frame=ppiPreviewFrame(
+        state.mode,progress
+      );
+
+      state.oldImage.setAttribute(
+        'opacity',frame.oldOpacity
+      );
+
+      state.oldImage.setAttribute(
+        'transform',
+        centeredScale(frame.oldScale)
+      );
+
+      state.newImage.setAttribute(
+        'transform',
+        centeredScale(frame.newScale)
+      );
+
+      if(state.iris){
+
+        state.iris.setAttribute(
+          'r',frame.radius
+        );
+      }
+
+      if(state.spinner){
+
+        state.spinner.setAttribute(
+          'opacity',frame.spinnerOpacity
+        );
+
+        state.spinner.setAttribute(
+          'transform',
+          'rotate('+frame.spinnerAngle+' 90 38)'
+        );
+      }
+    }
+
+    function start(card){
+
+      if(
+        !active ||
+        document.hidden ||
+        reduced.matches ||
+        byId('ppi-step-design').hidden
+      ){
+        return;
+      }
+
+      const input=card.querySelector(
+        'input[name="ppi-design-transition"]'
+      );
+
+      const art=card.querySelector(
+        '.ppi-transition-art'
+      );
+
+      if(!input || !art)return;
+
+      if(running?.card===card)return;
+
+      stop();
+
+      const mode=ppiNormalizeTransition(
+        input.value
+      );
+
+      const duration=ppiPreviewDuration(
+        mode,currentDesign()
+      );
+
+      const overlay=element('g',{
+        'data-ppi-preview-v4g':'1',
+        'aria-hidden':'true',
+        'pointer-events':'none'
+      });
+
+      let iris=null;
+      let spinner=null;
+      let oldImage=null;
+      let newImage=null;
+
+      try{
+
+        // The illustration is entirely local.
+        // No network requests or WebGL resources.
+        const defs=element('defs',{},overlay);
+
+        const clipId=
+          'ppi-preview-clip-v4g-'+(++sequence);
+
+        const clip=element('clipPath',{
+          id:clipId,
+          clipPathUnits:'userSpaceOnUse'
+        },defs);
+
+        element('rect',{
+          x:0,y:0,
+          width:180,height:76
+        },clip);
+
+        const stage=element('g',{
+          'clip-path':'url(#'+clipId+')'
+        },overlay);
+
+        if(mode==='iris'){
+
+          oldImage=element('g',{},stage);
+
+          landscape(oldImage,false);
+
+          const irisId=
+            'ppi-preview-iris-v4g-'+sequence;
+
+          const irisClip=element('clipPath',{
+            id:irisId,
+            clipPathUnits:'userSpaceOnUse'
+          },defs);
+
+          iris=element('circle',{
+            cx:90,cy:38,r:0
+          },irisClip);
+
+          newImage=element('g',{
+            'clip-path':'url(#'+irisId+')'
+          },stage);
+
+          landscape(newImage,true);
+
+        }else{
+
+          newImage=element('g',{},stage);
+          landscape(newImage,true);
+
+          oldImage=element('g',{},stage);
+          landscape(oldImage,false);
+        }
+
+        if(mode==='standard'){
+
+          spinner=element('g',{
+            opacity:0
+          },stage);
+
+          element('circle',{
+            cx:90,cy:38,r:11,
+            fill:'#17212c',
+            opacity:.8
+          },spinner);
+
+          element('circle',{
+            cx:90,cy:38,r:7,
+            fill:'none',
+            stroke:'#ffffff',
+            'stroke-width':2,
+            'stroke-dasharray':'22 22',
+            'stroke-linecap':'round'
+          },spinner);
+        }
+
+        const state={
+          card,
+          art,
+          overlay,
+          oldImage,
+          newImage,
+          iris,
+          spinner,
+          mode,
+          duration,
+          tour:active,
+          raf:0,
+          holdTimer:0,
+          started:null
+        };
+
+        renderFrame(state,0);
+
+        art.appendChild(overlay);
+
+        running=state;
+
+        function tick(timestamp){
+
+          if(running!==state)return;
+
+          if(
+            document.hidden ||
+            reduced.matches ||
+            state.tour!==active ||
+            !art.isConnected ||
+            byId('ppi-step-design').hidden ||
+            !art.getClientRects().length
+          ){
+
+            stop();
+            return;
+          }
+
+          if(state.started===null){
+
+            state.started=timestamp;
+          }
+
+          const elapsed=timestamp-state.started;
+
+          /* PPI PREVIEW HOLD OPTIMIZATION V4H3 */
+
+          if(elapsed>=state.duration){
+
+            // Draw the final frame exactly once.
+            renderFrame(state,1);
+
+            state.raf=0;
+
+            const remaining=Math.max(
+              0,state.duration+350-elapsed
+            );
+
+            if(remaining===0){
+
+              stop();
+
+            }else{
+
+              state.holdTimer=setTimeout(()=>{
+
+                if(running===state){
+                  stop();
+                }
+
+              },remaining);
+            }
+
+            return;
+          }
+
+          /* END PPI PREVIEW HOLD OPTIMIZATION V4H3 */
+
+          renderFrame(
+            state,
+            elapsed/state.duration
+          );
+
+          state.raf=requestAnimationFrame(tick);
+        }
+
+        state.raf=requestAnimationFrame(tick);
+
+      }catch(error){
+
+        overlay.remove();
+
+        stop();
+
+        console.warn(
+          'Photo Sphere: Uebergangsvorschau',
+          error
+        );
+      }
+    }
+
+    for(const card of section.querySelectorAll(
+      '.ppi-transition-card'
+    )){
+
+      const input=card.querySelector(
+        'input[name="ppi-design-transition"]'
+      );
+
+      if(!input)continue;
+
+      card.addEventListener(
+        'pointerenter',
+        event=>{
+
+          if(
+            event.pointerType==='mouse' ||
+            event.pointerType==='pen'
+          ){
+            start(card);
+          }
+        }
+      );
+
+      card.addEventListener(
+        'pointerleave',
+        event=>{
+
+          if(
+            (
+              event.pointerType==='mouse' ||
+              event.pointerType==='pen'
+            ) &&
+            running?.card===card
+          ){
+            stop();
+          }
+        }
+      );
+
+      // Click also supports touch devices and replays
+      // an already selected card without changing its value.
+      input.addEventListener(
+        'click',()=>start(card)
+      );
+
+      input.addEventListener(
+        'focus',()=>{
+
+          if(input.matches(':focus-visible')){
+            start(card);
+          }
+        }
+      );
+    }
+
+    document.addEventListener(
+      'visibilitychange',()=>{
+
+        if(document.hidden)stop();
+      }
+    );
+
+    window.addEventListener(
+      'pagehide',stop
+    );
+
+    reduced.addEventListener?.(
+      'change',event=>{
+
+        if(event.matches)stop();
+      }
+    );
+  }
+
+  ppiInstallTransitionPreviews();
+
+  /* END PPI ANIMATED TRANSITION PREVIEWS V4G */
+
   function renderDesign(){
     const d=currentDesign();const select=byId('ppi-design-start');select.replaceChildren();
+    ppiRenderTransitionSettings(d);
     for(const img of active.images){const opt=node('option',img.name);opt.value=String(img.id);select.append(opt);}
     select.value=String(active.images.some(img=>Number(img.id)===Number(d.startImageId))?d.startImageId:(active.images[0]?.id||''));
     byId('ppi-tour-name').value=String(active.name||'');
@@ -7164,7 +7951,7 @@
       if(!sameSession())return;
       if(descriptionField.value.trim().length>300){notify('Beschreibung: maximal 300 Zeichen. Bitte vorhandenen Text kürzen.',true);descriptionField.focus();return;}
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
-      const display={startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
+      const display={...ppiReadTransitionSettings(),startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
         introText:byId('ppi-design-intro').value.trim(),highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
         showNavigation:byId('ppi-design-nav').checked,
       highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
@@ -7198,6 +7985,8 @@
           'Server hat die Darstellung nicht bestätigt.'
         );
       }
+
+      ppiConfirmTransitionSettings(result,display);
 
       const currentSnapshot=JSON.stringify({
         tour:active,

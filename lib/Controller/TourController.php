@@ -3354,6 +3354,127 @@ final class TourController extends Controller {
                         }
 
                         // END PPI HIGHLIGHT SIZE CONTROL V14
+
+                        // PPI PANORAMA TRANSITION SETTINGS V4C
+
+                        $transitionModes = [
+                            'standard', 'fade', 'motion', 'iris'
+                        ];
+
+                        $storedTransition = $tour['display']['panoramaTransition']
+                            ?? 'standard';
+
+                        if (!is_string($storedTransition) ||
+                            !in_array($storedTransition, $transitionModes, true)) {
+                            $storedTransition = 'standard';
+                        }
+
+                        $panoramaTransition = array_key_exists(
+                            'panoramaTransition', $input
+                        ) ? $input['panoramaTransition'] : $storedTransition;
+
+                        if (!is_string($panoramaTransition) ||
+                            !in_array($panoramaTransition, $transitionModes, true)) {
+                            return $this->error('Ungültiger Panorama-Übergang');
+                        }
+
+                        $storedDuration = $tour['display']['panoramaTransitionDuration']
+                            ?? 800;
+
+                        if (!is_int($storedDuration) ||
+                            $storedDuration < 200 ||
+                            $storedDuration > 2500 ||
+                            $storedDuration % 100 !== 0) {
+                            $storedDuration = 800;
+                        }
+
+                        $panoramaTransitionDuration = array_key_exists(
+                            'panoramaTransitionDuration', $input
+                        ) ? $input['panoramaTransitionDuration'] : $storedDuration;
+
+                        if (!is_int($panoramaTransitionDuration) ||
+                            $panoramaTransitionDuration < 200 ||
+                            $panoramaTransitionDuration > 2500 ||
+                            $panoramaTransitionDuration % 100 !== 0) {
+                            return $this->error('Ungültige Übergangsdauer');
+                        }
+
+                        // END PPI PANORAMA TRANSITION SETTINGS V4C
+
+                        // PPI INDIVIDUAL TRANSITION DURATIONS V4E1
+
+                        $durationModes = ['fade', 'motion', 'iris'];
+
+                        $validDuration = static function ($value): bool {
+                            return is_int($value) &&
+                                $value >= 200 &&
+                                $value <= 2500 &&
+                                $value % 100 === 0;
+                        };
+
+                        // Lazily migrate existing tours without a database migration.
+                        $panoramaTransitionDurations = [
+                            'fade' => $storedDuration,
+                            'motion' => $storedDuration,
+                            'iris' => $storedDuration,
+                        ];
+
+                        $storedDurations =
+                            $tour['display']['panoramaTransitionDurations']
+                            ?? [];
+
+                        if (is_array($storedDurations)) {
+                            foreach ($durationModes as $durationMode) {
+                                $value = $storedDurations[$durationMode] ?? null;
+
+                                if ($validDuration($value)) {
+                                    $panoramaTransitionDurations[$durationMode] =
+                                        $value;
+                                }
+                            }
+                        }
+
+                        if (array_key_exists(
+                            'panoramaTransitionDurations', $input
+                        )) {
+                            $incomingDurations =
+                                $input['panoramaTransitionDurations'];
+
+                            if (!is_array($incomingDurations)) {
+                                return $this->error('Ungültige Übergangsdauern');
+                            }
+
+                            foreach ($incomingDurations as $key => $value) {
+                                if (!in_array($key, $durationModes, true) ||
+                                    !$validDuration($value)) {
+                                    return $this->error('Ungültige Übergangsdauer');
+                                }
+
+                                $panoramaTransitionDurations[$key] = $value;
+                            }
+
+                        } elseif (
+                            array_key_exists(
+                                'panoramaTransitionDuration', $input
+                            ) &&
+                            in_array($panoramaTransition, $durationModes, true)
+                        ) {
+                            // Compatibility with clients using the old field.
+                            $panoramaTransitionDurations[$panoramaTransition] =
+                                $panoramaTransitionDuration;
+                        }
+
+                        // Keep the legacy field synchronized with the active mode.
+                        if (in_array(
+                            $panoramaTransition, $durationModes, true
+                        )) {
+                            $panoramaTransitionDuration =
+                                $panoramaTransitionDurations[$panoramaTransition];
+                        } else {
+                            $panoramaTransitionDuration = $storedDuration;
+                        }
+
+                        // END PPI INDIVIDUAL TRANSITION DURATIONS V4E1
                         // Preserve older tours: replace the retired chat pin when display is saved.
                         $style = (string)($input['hotspotStyle'] ?? 'classic');
                         if ($style === 'chat-pin') { $style = 'map-pin'; }
@@ -3375,6 +3496,9 @@ final class TourController extends Controller {
                             'introText' => $description,
                             'hotspotSize' => $size,
                             'highlightSize' => $highlightSize,
+                            'panoramaTransition' => $panoramaTransition,
+                            'panoramaTransitionDuration' => $panoramaTransitionDuration,
+                            'panoramaTransitionDurations' => $panoramaTransitionDurations,
                             'hotspotStyle' => $style,
                             'svgPinColor' => strtolower($svgPinColor),
                             // Legacy per-tour socialPreviewMode is superseded by global owner settings.

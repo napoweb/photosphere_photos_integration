@@ -6044,9 +6044,612 @@
 
   /* END PPI PANORAMA HIGHLIGHT DESIGN V1 */
 
+  /* PPI PANORAMA CROSSFADE V4D */
+
+  let ppiTransitionState=null;
+
+  /* PPI PANORAMA MOTION V4E */
+
+  function ppiTransitionMode(){
+    const mode=display?.panoramaTransition;
+
+    return ['fade','motion','iris'].includes(mode)
+      ? mode
+      : 'standard';
+  }
+
+  function ppiTransitionStartMotion(state){
+
+    if(!state || state.mode!=='motion'){
+      return;
+    }
+
+    if(
+      document.hidden ||
+      matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches
+    ){
+      return;
+    }
+
+    const canvas=surface.querySelector(
+      ':scope > canvas'
+    );
+
+    if(!canvas || typeof canvas.animate!=='function'){
+      // The old panorama still performs its motion fade.
+      return;
+    }
+
+    try{
+
+      state.motionAnimation=canvas.animate(
+        [
+          {
+            transform:'scale(1.12)',
+            transformOrigin:'50% 50%'
+          },
+          {
+            transform:'scale(1)',
+            transformOrigin:'50% 50%'
+          }
+        ],
+        {
+          duration:state.duration,
+          easing:'ease-in-out',
+          fill:'both'
+        }
+      );
+
+    }catch(error){
+
+      state.motionAnimation=null;
+
+      console.warn(
+        'Photo Sphere: Bewegungsuebergang',
+        error
+      );
+    }
+  }
+
+  function ppiTransitionStopMotion(state){
+
+    if(!state)return;
+
+    const animation=state.motionAnimation;
+
+    state.motionAnimation=null;
+
+    if(animation){
+
+      try{
+        animation.cancel();
+      }catch(error){}
+    }
+  }
+
+  /* END PPI PANORAMA MOTION V4E */
+
+  /* PPI INDIVIDUAL TRANSITION DURATIONS V4E1 */
+
+  function ppiTransitionDuration(){
+
+    const mode=display?.panoramaTransition;
+
+    const valid=value=>
+      Number.isInteger(value) &&
+      value>=200 &&
+      value<=2500 &&
+      value%100===0;
+
+    if(['fade','motion','iris'].includes(mode)){
+
+      const individual=
+        display?.panoramaTransitionDurations?.[mode];
+
+      if(valid(individual)){
+        return individual;
+      }
+    }
+
+    const legacy=display?.panoramaTransitionDuration;
+
+    return valid(legacy) ? legacy : 800;
+  }
+
+  /* END PPI INDIVIDUAL TRANSITION DURATIONS V4E1 */
+
+  /* PPI PANORAMA IRIS V4F */
+
+  function ppiTransitionIrisRadius(width,height){
+
+    if(
+      !Number.isFinite(width) ||
+      !Number.isFinite(height) ||
+      width<=0 ||
+      height<=0
+    ){
+      return null;
+    }
+
+    // Reach every corner, independently of aspect ratio.
+    return Math.ceil(Math.hypot(width,height)/2)+2;
+  }
+
+  function ppiTransitionStopIris(state){
+
+    if(!state)return;
+
+    const animation=state.irisAnimation;
+    const canvas=state.irisCanvas;
+
+    state.irisAnimation=null;
+    state.irisCanvas=null;
+
+    if(animation){
+      try{
+        animation.cancel();
+      }catch(error){}
+    }
+
+    canvas?.classList.remove(
+      'ppi-transition-iris-target-v4f'
+    );
+
+    state.veil?.classList.remove(
+      'ppi-transition-iris-v4f'
+    );
+  }
+
+  function ppiTransitionStartIris(state,complete){
+
+    if(
+      !state ||
+      state.mode!=='iris' ||
+      document.hidden ||
+      matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches
+    ){
+      return false;
+    }
+
+    if(
+      typeof CSS==='undefined' ||
+      !CSS.supports(
+        'clip-path',
+        'circle(72% at 50% 50%)'
+      )
+    ){
+      return false;
+    }
+
+    const canvas=surface.querySelector(
+      ':scope > canvas'
+    );
+
+    if(
+      !canvas ||
+      typeof canvas.animate!=='function'
+    ){
+      return false;
+    }
+
+    const bounds=surface.getBoundingClientRect();
+
+    const radius=ppiTransitionIrisRadius(
+      bounds.width,bounds.height
+    );
+
+    if(radius===null)return false;
+
+    try{
+
+      state.irisCanvas=canvas;
+
+      state.irisAnimation=canvas.animate(
+        [
+          {
+            clipPath:'circle(0% at 50% 50%)'
+          },
+          {
+            clipPath:'circle(72% at 50% 50%)'
+          }
+        ],
+        {
+          duration:state.duration,
+          easing:'ease-in-out',
+          fill:'both'
+        }
+      );
+
+      canvas.classList.add(
+        'ppi-transition-iris-target-v4f'
+      );
+
+      state.veil.classList.add(
+        'ppi-transition-iris-v4f'
+      );
+
+      // Keep the old image visible outside the circle.
+      // Complete only after the new image fills the view.
+      state.irisAnimation.finished.then(
+        ()=>{
+
+          if(
+            state===ppiTransitionState &&
+            state.token===loaderToken
+          ){
+            complete();
+          }
+        },
+        ()=>{}
+      );
+
+      return true;
+
+    }catch(error){
+
+      ppiTransitionStopIris(state);
+
+      console.warn(
+        'Photo Sphere: Blendenuebergang',
+        error
+      );
+
+      return false;
+    }
+  }
+
+  function ppiTransitionDiagnostic(mode,phase){
+
+    const names={
+      fade:'Ueberblenden',
+      motion:'Bewegungsuebergang',
+      iris:'Blendenuebergang'
+    };
+
+    return (names[mode]||names.fade)+' '+phase;
+  }
+
+  /* END PPI PANORAMA IRIS V4F */
+
+  function ppiTransitionRelease(state){
+    if(!state || state.released)return;
+
+    state.released=true;
+
+    if(ppiTransitionState===state){
+      ppiTransitionState=null;
+    }
+
+    state.completeTransition=null;
+
+    if(state.endListener){
+      state.veil?.removeEventListener(
+        'transitionend',state.endListener
+      );
+      state.endListener=null;
+    }
+
+    ppiTransitionStopMotion(state);
+    ppiTransitionStopIris(state);
+
+    if(state.timer){
+      clearTimeout(state.timer);
+      state.timer=0;
+    }
+
+    if(state.frame){
+      cancelAnimationFrame(state.frame);
+      state.frame=0;
+    }
+
+    state.veil?.remove();
+
+    if(state.snapshot){
+      state.snapshot.remove();
+      state.snapshot.width=0;
+      state.snapshot.height=0;
+      state.snapshot=null;
+    }
+
+    state.veil=null;
+  }
+
+  function ppiTransitionCancel(){
+    ppiTransitionRelease(ppiTransitionState);
+  }
+
+  function ppiTransitionCapture(id){
+    if(
+      ppiTransitionMode()==='standard' ||
+      document.hidden ||
+      surface.hidden ||
+      !sphere?.isReady?.() ||
+      !autoReady ||
+      Number(current)===Number(id) ||
+      matchMedia('(prefers-reduced-motion: reduce)').matches
+    ){
+      return null;
+    }
+
+    // Do not capture a partially blended scene.
+    if(ppiTransitionState)return null;
+
+    try{
+      return sphere.captureTransitionFrame?.() || null;
+    }catch(error){
+      return null;
+    }
+  }
+
+  function ppiTransitionMount(veil,snapshot,token){
+    if(!snapshot)return null;
+
+    try{
+      const state={
+        veil,
+        snapshot,
+        token,
+        duration:ppiTransitionDuration(),
+        mode:ppiTransitionMode(),
+        motionAnimation:null,
+        irisAnimation:null,
+        irisCanvas:null,
+        timer:0,
+        frame:0,
+        finishing:false,
+        released:false,
+        endListener:null,
+        completeTransition:null
+      };
+
+      veil.classList.add(
+        'ppi-transition-crossfade-v4d'
+      );
+
+      if(state.mode==='motion'){
+
+        veil.classList.add(
+          'ppi-transition-motion-v4e'
+        );
+      }
+
+      snapshot.className=
+        'ppi-transition-snapshot-v4d';
+
+      veil.prepend(snapshot);
+
+      ppiTransitionState=state;
+
+      preloadDebug(
+        ppiTransitionDiagnostic(
+          state.mode,'vorbereitet'
+        ),
+        String(state.duration)+' ms'
+      );
+
+      return state;
+
+    }catch(error){
+
+      veil.classList.remove(
+        'ppi-transition-crossfade-v4d',
+        'ppi-transition-motion-v4e'
+      );
+
+      if(ppiTransitionState?.snapshot===snapshot){
+        ppiTransitionState=null;
+      }
+
+      snapshot.remove();
+      snapshot.width=0;
+      snapshot.height=0;
+
+      return null;
+    }
+  }
+
+  function ppiTransitionFinish(state,token,complete){
+
+    if(
+      !state ||
+      state!==ppiTransitionState ||
+      state.token!==token ||
+      !state.veil?.isConnected
+    ){
+      return false;
+    }
+
+    if(state.finishing)return true;
+
+    state.finishing=true;
+
+    const finish=()=>{
+
+      if(state.released)return;
+
+      const valid=
+        token===loaderToken &&
+        state===ppiTransitionState &&
+        sphere?.isReady?.();
+
+      ppiTransitionRelease(state);
+
+      if(valid){
+        revealGyroGrip();
+        complete();
+      }
+    };
+
+    state.completeTransition=finish;
+
+    if(document.hidden){
+      finish();
+      return true;
+    }
+
+    // The texture-ready callback runs before the first
+    // rendering frame. Wait for the new canvas to paint.
+    state.frame=requestAnimationFrame(()=>{
+
+      state.frame=requestAnimationFrame(()=>{
+
+        state.frame=0;
+
+        if(
+          token!==loaderToken ||
+          state!==ppiTransitionState
+        ){
+          ppiTransitionRelease(state);
+          return;
+        }
+
+        if(!sphere?.isReady?.()){
+          ppiTransitionRelease(state);
+          return;
+        }
+
+        if(
+          document.hidden ||
+          matchMedia(
+            '(prefers-reduced-motion: reduce)'
+          ).matches
+        ){
+          finish();
+          return;
+        }
+
+        state.veil.style.setProperty(
+          '--ppi-transition-duration',
+          String(state.duration)+'ms'
+        );
+
+        ppiTransitionStartMotion(state);
+
+        if(state.mode==='iris'){
+
+          const started=
+            ppiTransitionStartIris(state,finish);
+
+          if(!started){
+
+            // If circular clipping is unavailable,
+            // use the already tested crossfade.
+            preloadDebug(
+              'Blenden-Fallback',
+              'Ueberblenden'
+            );
+          }
+        }
+
+        state.veil.classList.add(
+          'ppi-transition-crossfade-ready-v4d'
+        );
+
+        state.endListener=event=>{
+          if(
+            event.target===state.veil &&
+            event.propertyName==='opacity' &&
+            !state.irisAnimation
+          ){
+            finish();
+          }
+        };
+
+        state.veil.addEventListener(
+          'transitionend',state.endListener
+        );
+
+        state.timer=setTimeout(
+          finish,
+          state.duration+180
+        );
+
+        preloadDebug(
+          ppiTransitionDiagnostic(
+            state.mode,'gestartet'
+          ),
+          String(state.duration)+' ms'
+        );
+      });
+    });
+
+    return true;
+  }
+
+  /* PPI TRANSITION STABILITY V4H3 */
+
+  function ppiTransitionFinishReady(){
+
+    const state=ppiTransitionState;
+
+    if(
+      !state ||
+      state.released ||
+      state.token!==loaderToken ||
+      !state.finishing ||
+      !sphere?.isReady?.() ||
+      typeof state.completeTransition!=='function'
+    ){
+      return false;
+    }
+
+    state.completeTransition();
+
+    return true;
+  }
+
+  document.addEventListener(
+    'visibilitychange',()=>{
+
+      if(document.hidden){
+        ppiTransitionFinishReady();
+      }
+    }
+  );
+
+  window.addEventListener(
+    'pagehide',event=>{
+
+      if(event.persisted){
+
+        // A BFCache page can return with the same viewer.
+        // Do not discard an overlay for a pending download.
+        ppiTransitionFinishReady();
+
+      }else{
+
+        ppiTransitionCancel();
+      }
+    }
+  );
+
+  window.addEventListener(
+    'pageshow',event=>{
+
+      if(event.persisted){
+
+        ppiTransitionFinishReady();
+
+        if(autoReady && sphere?.isReady?.()){
+          scheduleAutoRotation();
+        }
+      }
+    }
+  );
+
+  /* END PPI TRANSITION STABILITY V4H3 */
+
+  /* END PPI PANORAMA CROSSFADE V4D */
+
   async function showImage(id) {
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
+    const transitionSnapshot=ppiTransitionCapture(id);
+    ppiTransitionCancel();
     current = Number(id);
 
     resetFreePitchReference();
@@ -6097,9 +6700,12 @@
     // Let it visibly paint before potentially heavy texture setup.
     for(const previous of surface.querySelectorAll('.ppi-sphere-loading'))previous.remove();
     const veil=showLoader(id);
+    const transition=ppiTransitionMount(
+      veil,transitionSnapshot,token
+    );
     preloadDebug('Ladeanzeige sichtbar',String(id));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
-    if(token!==loaderToken){veil.remove();return;}
+    if(token!==loaderToken){ppiTransitionRelease(transition);veil.remove();return;}
     sphere?.destroy();sphere=null;
     try {
       // Zoom settings can be fetched while the already-running image download
@@ -6110,7 +6716,7 @@
         const waiting=performance.now();
         preloadDebug('Laufenden Download abwarten',String(id));
         reusedImage=await cached.promise;
-        if(token!==loaderToken){veil.remove();return;}
+        if(token!==loaderToken){ppiTransitionRelease(transition);veil.remove();return;}
         preloadDebug(reusedImage?'Laufender Download übernommen':'Vorladen fehlgeschlagen – direkter Abruf',`${id} · ${Math.round(performance.now()-waiting)} ms gewartet`);
       }else if(cached?.status==='ready' && cached.image.complete && cached.image.naturalWidth>0){
         reusedImage=cached.image;
@@ -6122,7 +6728,7 @@
         await cached.preparePromise;
       }
       const zoomOptions = await zoomPromise;
-      if (token !== loaderToken) {veil.remove();return;}
+      if (token !== loaderToken) {ppiTransitionRelease(transition);veil.remove();return;}
       const readyImage=
         reusedImage &&
         cached?.status==='ready' &&
@@ -6141,7 +6747,45 @@
         () => tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
-          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');finishLoader(veil,token);scheduleNeighbourPreload(Number(id));autoReady=true;runStartZoom();scheduleAutoRotation();
+          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');
+
+            if(transition){
+
+              const completeTransition=()=>{
+
+                if(token!==loaderToken)return;
+
+                autoReady=true;
+
+                runStartZoom();
+
+                scheduleAutoRotation();
+
+                preloadDebug(
+                  ppiTransitionDiagnostic(
+                    transition.mode,'abgeschlossen'
+                  ),
+                  String(id)
+                );
+              };
+
+              if(!ppiTransitionFinish(
+                transition,token,completeTransition
+              )){
+                finishLoader(veil,token);
+                completeTransition();
+              }
+
+              scheduleNeighbourPreload(Number(id));
+
+            }else{
+
+              finishLoader(veil,token);
+              scheduleNeighbourPreload(Number(id));
+              autoReady=true;
+              runStartZoom();
+              scheduleAutoRotation();
+            }
             cinemaToggle.hidden=false;
             scheduleCinemaMode();
 
@@ -6155,6 +6799,7 @@
           }
           else if(/fehler|nicht erreichbar|nicht geladen|konnte/i.test(message)){
             cancelStartZoom(false);
+            ppiTransitionRelease(transition);
             preloadDebug('Panorama-Fehler',String(id));veil?.remove();
             if(requestedProfile==='desktop' && downgradePanorama('8192er-Panorama konnte nicht dargestellt werden')){
               queueMicrotask(()=>{if(token===loaderToken)showImage(id);});
@@ -6214,7 +6859,7 @@
       ) {
         sphere.setView(radians(display.startYaw));
       }
-    } catch(error) {preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
+    } catch(error) {ppiTransitionRelease(transition);preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }
 
@@ -8620,6 +9265,7 @@
     ++loaderToken;
     clearCinemaTimer();
     cancelStartZoom(false);autoReady=false;stopAutoRotation();
+    ppiTransitionCancel();
     stopGyro();stopGyroHint();sphere?.destroy();sphere=null;clearTimeout(messageTimer);clearTimeout(preloadTimer);
     /* PPI PRELOAD CLEANUP FIX V4.14.2 */
 
