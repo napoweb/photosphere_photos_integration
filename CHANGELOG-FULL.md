@@ -1,3 +1,28 @@
+## 0.4.75
+
+### Neue Funktionen
+
+- Neue Panorama-Übergänge für virtuelle 360°-Touren: Überblenden, Bewegung und kreisförmige Blende.
+- Individuell einstellbare Übergangsdauer von 0,2 bis 2,5 Sekunden für jede Animation.
+- Animierte Effektvorschauen direkt in den Darstellungseinstellungen des Tour-Editors.
+- Separate Speicherung der Übergangsdauer für jede Animation bei weiterhin verfügbarer Standard-Ladeanimation.
+
+### Verbesserungen
+
+- Optimierte Ressourcenverwaltung bei Panoramawechseln durch begrenzte temporäre Panorama-Momentaufnahmen.
+- Verbesserte Stabilität bei schnellen Panoramawechseln.
+- Verbesserte Behandlung von Browser-Tabwechseln und der Browser-Zurücknavigation.
+- Dynamische Anpassung der Blendenanimation an unterschiedliche Bildschirmgrößen.
+- Ressourcenschonendere animierte Effektvorschauen.
+
+### Fehlerbehebungen
+
+- Korrigierte Verankerung der Verknüpfungs-Pins beim Zoomen innerhalb der Panorama-Ansicht.
+- Korrigierte Farbschema-Synchronisierung im räumlichen Panorama-Editor.
+- Verbesserte Darstellung des Highlight-Schiebers im Dunkelmodus.
+- Verbesserter Symbolkontrast der Highlight-Schaltflächen.
+- Automatische Farbanpassung des 360°-Touren-Icons in den persönlichen Nextcloud-Einstellungen.
+
 ## 0.4.74
 
 ### Verbesserungen

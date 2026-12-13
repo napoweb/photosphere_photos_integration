@@ -30,6 +30,8 @@ Ob Urlaubserinnerungen, Immobilienrundgänge, Landschaftspanoramen oder virtuell
 - Eigene Touren aus mehreren Panoramaaufnahmen zusammenstellen
 - Interaktive Hotspots direkt in den Panoramabildern platzieren
 - Nahtlos zwischen miteinander verbundenen Standorten wechseln
+- Individuell konfigurierbare Panorama-Übergänge: Standard, Überblenden, Bewegung und Blende
+- Animierte Effektvorschauen und separat einstellbare Übergangsdauern
 - Startpanorama und Darstellung individuell konfigurieren
 - Touren übersichtlich erstellen, bearbeiten und verwalten
 - Automatische Speicherung während der Bearbeitung
@@ -94,7 +96,7 @@ Die ursprünglichen Panoramaaufnahmen und der allgemeine Nextcloud-Vorschau-Cach
 
 ### Technische Hinweise
 
-Photo Sphere unterstützt **Nextcloud 35**.
+Photo Sphere unterstützt laut App-Metadaten **Nextcloud 34 und 35**.
 
 Für die automatische serverseitige Bildoptimierung werden PHP Imagick und funktionierende Nextcloud-Hintergrundjobs benötigt. Ohne diese Voraussetzungen stehen alternative Bildladewege zur Verfügung.
 
@@ -106,7 +108,7 @@ Die App verwendet für öffentliche Inhalte serverseitige Zugriffsprüfungen. Wa
 
 Entdecke deine Panoramabilder aus einer neuen Perspektive und verwandle einzelne Aufnahmen in interaktive virtuelle Erlebnisse – direkt in deiner Nextcloud.
   ]]></description>
-  <version>0.4.74</version>
+  <version>0.4.75</version>
   <licence>AGPL-3.0-or-later</licence>
   <author>Stefan Sührer</author>
   <namespace>PhotospherePhotosIntegration</namespace>
