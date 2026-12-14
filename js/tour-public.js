@@ -6829,13 +6829,20 @@
   function timedSetup(){
 
     const v=tour.playback;
+    // V5G - keep navigation and hotspot data in the original order.
+    const customRoute=v?.order==='route';
+    const sequence=customRoute
+      ? (Array.isArray(v.route)?v.route:[]).map(id=>
+          tour.images.find(img=>Number(img.id)===id)).filter(Boolean)
+      : tour.images;
+    if(customRoute && new Set(sequence.map(img=>Number(img.id))).size!==sequence.length)return;
 
     if(
       v?.enabled!==true ||
       !['time','angle','highlights','both'].includes(v.mode) ||
       (v.mode!=='time' && (!Number.isInteger(v.angle) ||
        v.angle<90 || v.angle>720 || v.angle%45!==0)) ||
-      v.order!=='overview' ||
+      (!customRoute && v.order!=='overview') ||
       !Number.isInteger(v.time) ||
       v.time<10 ||
       v.time>180 ||
@@ -6843,7 +6850,7 @@
       v.delay<0 ||
       v.delay>60 ||
       new Set(
-        tour.images.map(x=>Number(x.id))
+        sequence.map(x=>Number(x.id))
       ).size<2
     )return;
 
@@ -7019,19 +7026,19 @@
 
     function index(){
 
-      return tour.images.findIndex(
+      return sequence.findIndex(
         x=>Number(x.id)===Number(current)
       );
     }
 
     function skip(step){
 
-      const n=tour.images.length;
+      const n=sequence.length;
       const i=index();
 
-      if(i<0 || n<2)return;
+      if(n<2)return;
 
-      const k=i+step;
+      const k=i<0?(step<0?n-1:0):i+step;
 
       if(
         !v.repeat &&
@@ -7039,7 +7046,7 @@
       )return;
 
       showImage(
-        tour.images[(k+n)%n].id,
+        sequence[(k+n)%n].id,
         'manual'
       );
     }
@@ -7165,7 +7172,7 @@
 
     function interruptCountdown(){
       forecastWait=0;
-      if(!spanMs || (!v.repeat && index()===tour.images.length-1))return;
+      if(!spanMs || (!v.repeat && index()===sequence.length-1))return;
       quiet=1000;
       remaining=null;
       if(digits){
@@ -7201,7 +7208,7 @@
 
     function meter(ready=false,dt=0){
       const timedMode=v.mode==='time'||(v.mode==='highlights'&&!hasTargets);
-      const more=v.repeat||index()<tour.images.length-1;
+      const more=v.repeat||index()<sequence.length-1;
       const limit=more?spanMs:0;
       const starting=!digits && (timedMode?left<=limit:ready);
       const hold=limit>0 && (blocked(dt) || (starting &&
@@ -7409,7 +7416,7 @@
 
       const i=index();
 
-      const n=tour.images.length;
+      const n=sequence.length;
 
       const label=
         state==='run'
@@ -7434,13 +7441,13 @@
       main.b.setAttribute('aria-label',label);
 
       prev.b.disabled=
-        !v.repeat && i<=0;
+        !v.repeat && i===0;
 
       next.b.disabled=
         !v.repeat && i>=n-1;
 
       count.textContent=
-        (i+1)+' / '+n;
+        (i<0?'–':i+1)+' / '+n;
 
       glow(bright);
     }
@@ -7499,9 +7506,9 @@
     // V5F.8 - Automatisches Ziel im vorhandenen Cache bevorzugen
     let prep=null;
     function nextId(){
-      const i=index(), n=tour.images.length;
+      const i=index(), n=sequence.length;
       if(state!=='run'||i<0||(!v.repeat && i===n-1))return null;
-      const id=Number(tour.images[(i+1)%n].id);
+      const id=Number(sequence[(i+1)%n].id);
       return Number.isSafeInteger(id) && id!==Number(current)?id:null;
     }
 
@@ -8188,7 +8195,7 @@
           !(v.read && ppiReadState),elapsed)
         ){
 
-          const ids=tour.images.map(
+          const ids=sequence.map(
             x=>Number(x.id)
           );
 
@@ -8271,6 +8278,10 @@
 
       paint();
       meter();
+      if(customRoute && index()<0){
+        change('pause');
+        return;
+      }
       if(source==='manual'){
         manual();
       }
@@ -8280,11 +8291,11 @@
 
     function toggle(){
 
-      if(state==='end'){
+      if(state==='end' || (customRoute && index()<0)){
 
         change('run');
 
-        go(tour.images[0].id);
+        go(sequence[0].id);
 
       }else{
 
@@ -8385,6 +8396,7 @@
       usesHighlights:wantsText,
       slowFade:()=>wantsText && state==='run' && !reduced.matches
     };
+    return customRoute?sequence[0].id:null;
   }
 
   // END PPI TIMED TOUR V5D
@@ -10930,8 +10942,8 @@
         startButton.disabled=true;
         viewer.hidden=false;
         landing.hidden=true;
-        timedSetup();
-        showImage(startId,'start');
+        const first=timedSetup();
+        showImage(first ?? startId,'start');
         // Correct canvas bounds after transitioning from a hidden container.
         requestAnimationFrame(()=>requestAnimationFrame(()=>sphere?.refreshMarkers()));
       },{once:true});

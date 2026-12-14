@@ -308,7 +308,7 @@ final class TourController extends Controller {
 
         $v=json_decode($raw,true,4);
 
-        if (!is_array($v) || count($v)!==12) {
+        if (!is_array($v) || count($v)!==(array_key_exists("route",$v)?13:12)) {
             return null;
         }
 
@@ -358,7 +358,27 @@ final class TourController extends Controller {
             return null;
         }
 
+        if (array_key_exists('route',$v)) {
+            $ids=$v['route'];
+            if (!is_array($ids) || !array_is_list($ids) ||
+                count($ids)<2 || count($ids)>self::MAX_IMAGES ||
+                !is_array(json_decode($raw,false,4)->route ?? null)) {
+                return null;
+            }
+            $seen=[];
+            foreach ($ids as $id) {
+                if (!is_int($id) || $id<1 || $id>9007199254740991 || isset($seen[$id])) {
+                    return null;
+                }
+                $seen[$id]=true;
+            }
+        }
+
         return $v;
+    }
+
+    private static function routeForImages(array $v, array $images): array {
+        return array_values(array_intersect($v['route'] ?? [],array_column($images,'id')));
     }
 
     /* END PPI PLAYBACK VALIDATION V5C2 */
@@ -2936,10 +2956,19 @@ final class TourController extends Controller {
                 json_encode($tour['playback'])
             );
 
+            if ($v) {
+                if ($v['order']==='route') {
+                    $v['route']=self::routeForImages($v,$images);
+                } else {
+                    unset($v['route']);
+                }
+            }
+
             if (
                 $v &&
                 $v['enabled'] &&
-                $v['order']==='overview'
+                ($v['order']==='overview' ||
+                 ($v['order']==='route' && count($v['route'])>=2))
             ) {
 
                 $manifestTour['playback']=
@@ -2951,6 +2980,7 @@ final class TourController extends Controller {
                             'mode',
                             'angle',
                             'order',
+                            'route',
                             'time',
                             'repeat',
                             'pause',
@@ -3332,6 +3362,10 @@ final class TourController extends Controller {
                             );
                         }
 
+                        if (($v['order']==='route' && !isset($v['route'])) ||
+                            (isset($v['route']) && self::routeForImages($v,$tour['images'])!==$v['route'])) {
+                            return $this->error('Bitte mindestens zwei gültige Panoramen dieser Tour auswählen.');
+                        }
                         $tour['playback']=$v;
 
                         $tour['modified']=gmdate('c');
@@ -3692,6 +3726,18 @@ final class TourController extends Controller {
                     }
                     $tour['name'] = $name;
                     $tour['images'] = array_values($verified);
+                    if (is_array($tour['playback']['route'] ?? null)) {
+                        $route=self::routeForImages($tour['playback'],$tour['images']);
+                        if (count($route)>=2) {
+                            $tour['playback']['route']=$route;
+                        } else {
+                            unset($tour['playback']['route']);
+                            if ($tour['playback']['order']==='route') {
+                                $tour['playback']['enabled']=false;
+                                $tour['playback']['order']='overview';
+                            }
+                        }
+                    }
                     $tour['links'] = array_values($verifiedLinks);
                     $tour['modified'] = gmdate('c');
                     $tour['contentRevisionNonce'] = bin2hex(random_bytes(16));

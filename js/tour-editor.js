@@ -4283,6 +4283,186 @@
 
   // PPI PLAYBACK V5B1
 
+  // V5G - route IDs only. Never sort active.images.
+  let routeIds=null, routeRows=[], routeDrag=null;
+  const routeBox=document.createElement('details');
+  routeBox.className='pv-route-box';
+  routeBox.style.gridColumn='1 / -1';
+  routeBox.hidden=true;
+  const routeTitle=document.createElement('summary');
+  const routeHint=document.createElement('p');
+  const routeList=document.createElement('div');
+  const routeReset=document.createElement('button');
+  routeReset.type='button';
+  routeReset.textContent='Reihenfolge zurücksetzen';
+  routeBox.append(routeTitle,routeHint,routeList,routeReset);
+  byId('pv-options').append(routeBox);
+  byId('pv-route').textContent='Die Route kannst du weiter unten bearbeiten.';
+  function routeAll(){
+    return (active?.images||[]).map(x=>Number(x.id)).filter(i=>Number.isSafeInteger(i)&&i>0);
+  }
+  function routeSync(){
+    const all=routeAll();
+    const selected=byId('pv-order').value==='route';
+    if(routeIds){
+      routeIds=routeIds.filter(id=>all.includes(id));
+      if(routeIds.length<2){
+        routeIds=null;
+        if(selected){
+          byId('pv-enabled').checked=false;
+          byId('pv-order').value='overview';
+        }
+      }
+    }
+    const option=byId('pv-order').querySelector('option[value="route"]');
+    option.disabled=all.length<2;
+    if(all.length<2 && byId('pv-order').value==='route')byId('pv-order').value='overview';
+    if(!routeIds && byId('pv-order').value==='route')routeIds=all.slice();
+    routeRows=routeRows.filter(id=>all.includes(id));
+    for(const id of all)if(!routeRows.includes(id))routeRows.push(id);
+  }
+  function routeUpdate(ids,focus){
+    routeIds=ids;
+    routeDraw();
+    pvChange();
+    if(focus)byId(focus)?.focus({preventScroll:true});
+  }
+  function routeMove(id,to){
+    const from=routeRows.indexOf(id);
+    if(from<0 || to<0 || to>=routeRows.length || from===to)return;
+    routeRows.splice(from,1);
+    routeRows.splice(to,0,id);
+    routeUpdate(routeRows.filter(i=>routeIds.includes(i)),
+      'pv-move-'+id+'-'+(to===0?1:to===routeRows.length-1?-1:Math.sign(to-from)));
+  }
+  // V5G.4
+  routeReset.style.marginTop='14px';
+  const compactRoute=matchMedia('(max-width:620px)');
+  const mouseRoute=matchMedia('(any-hover:hover) and (any-pointer:fine)');
+  for(const media of [compactRoute,mouseRoute]){
+    media.addEventListener('change',()=>{
+      if(active && !routeBox.hidden && !byId('ppi-step-playback').hidden)routeDraw();
+    });
+  }
+  function routeDraw(){
+    routeDrag=null;
+    routeList.replaceChildren();
+    routeBox.hidden=byId('pv-order').value!=='route' || !routeIds;
+    if(routeBox.hidden)return;
+    routeTitle.textContent='Individuelle Tourenroute · '+routeIds.length+' von '+routeRows.length+' aktiv';
+    routeHint.textContent='Ziehe die Panoramen oder nutze die Pfeile. Mindestens zwei bleiben aktiv. Die Panorama-Übersicht bleibt unverändert.';
+    routeRows.forEach((id,pos)=>{
+      const item=active.images.find(x=>Number(x.id)===id);
+      const n=routeIds.indexOf(id);
+      const title=String(item.name||'Panorama '+id);
+      const row=document.createElement('div');
+      const small=compactRoute.matches;
+      const drag=mouseRoute.matches;
+      row.style.cssText='display:grid;align-items:center;column-gap:6px;row-gap:2px;padding:7px 0;border-top:1px solid var(--color-border)';
+      row.style.gridTemplateColumns=(drag?'12px ':'')+(small
+        ?'20px clamp(48px,16vw,72px) minmax(0,1fr) 44px'
+        :'22px 100px minmax(0,1fr) auto 44px');
+      row.draggable=drag;
+      if(drag){
+        const grip=document.createElement('span');
+        grip.setAttribute('aria-hidden','true');
+        grip.style.cssText='width:12px;height:18px;background:radial-gradient(circle,currentColor 1.4px,transparent 1.6px) 0 0/6px 6px;opacity:.55';
+        row.style.cursor='grab';
+        row.append(grip);
+      }
+      const idx=document.createElement('strong');
+      idx.textContent=n<0?'–':String(n+1);
+      idx.style.cssText='width:22px;text-align:center;color:var(--color-primary-element)';
+      const pic=document.createElement('img');
+      pic.alt='';
+      pic.loading='lazy';
+      pic.draggable=false;
+      pic.style.cssText='width:clamp(58px,16vw,100px);height:auto;aspect-ratio:2;object-fit:cover;border-radius:6px;opacity:'+(n<0?'.5':'1');
+      pic.style.width='100%';
+      pic.src=previewUrl(id,200,100);
+      const text=document.createElement('div');
+      text.style.cssText='flex:1 1 98px;overflow-wrap:anywhere;min-width:0';
+      const name=document.createElement('div');
+      name.textContent=title;
+      name.title=title;
+      name.style.cssText='display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;overflow-wrap:anywhere;line-height:1.35;max-height:2.7em';
+      if(n<0)name.style.opacity='.65';
+      text.append(name);
+      const sub=document.createElement('small');
+      sub.style.display='block';
+      sub.textContent=n<0?'Übersprungen':n===0?'Startpanorama':'Station '+(n+1);
+      if(n===0){
+        sub.style.color='#0075B9';
+        sub.style.fontWeight='600';
+      }
+      text.append(sub);
+      const group=document.createElement('div');
+      group.style.cssText='display:flex;gap:5px;align-items:center;margin-left:auto';
+      for(const d of [-1,1]){
+        const btn=document.createElement('button');
+        btn.type='button';
+        btn.id='pv-move-'+id+'-'+d;
+        btn.textContent=d<0?'↑':'↓';
+        btn.style.cssText='font-size:19px;width:44px;height:44px;min-width:44px;min-height:44px;box-sizing:border-box;padding:0;margin:0';
+        btn.title=title+(d<0?' nach oben':' nach unten');
+        btn.setAttribute('aria-label',btn.title);
+        btn.disabled=pos+d<0 || pos+d>=routeRows.length;
+        btn.onclick=()=>routeMove(id,pos+d);
+        group.append(btn);
+      }
+      const hit=document.createElement('label');
+      hit.style.cssText='display:flex;align-items:center;justify-content:center;width:44px;height:44px;margin:0;padding:0;cursor:pointer';
+      const toggle=document.createElement('input');
+      toggle.type='checkbox';
+      toggle.id='pv-use-'+id;
+      toggle.checked=n>=0;
+      toggle.setAttribute('role','switch');
+      toggle.setAttribute('aria-label',title+' in der Tour');
+      toggle.disabled=n>=0 && routeIds.length<=2;
+      if(toggle.disabled)hit.style.opacity='.65';
+      toggle.onchange=event=>{
+        event.stopPropagation();
+        routeUpdate(routeRows.filter(i=>i===id?toggle.checked:routeIds.includes(i)),toggle.id);
+      };
+      toggle.oninput=event=>event.stopPropagation();
+      hit.append(toggle);
+      if(small){
+        group.style.gridColumn='1 / -1';
+        group.style.gridRow='2';
+        group.style.justifySelf='end';
+      }
+      row.append(idx,pic,text,group,hit);
+      row.ondragstart=ev=>{
+        routeDrag=id;
+        ev.dataTransfer.setData('text/plain',String(id));
+        ev.dataTransfer.effectAllowed='move';
+      };
+      row.ondragover=ev=>{
+        if(routeDrag===null)return;
+        ev.preventDefault();
+        row.style.boxShadow='inset 0 2px #0075b9';
+      };
+      row.ondragleave=()=>{row.style.boxShadow='';};
+      row.ondragend=()=>{routeDrag=null;row.style.boxShadow='';};
+      row.ondrop=ev=>{
+        ev.preventDefault();
+        row.style.boxShadow='';
+        if(routeDrag!==null)routeMove(routeDrag,pos);
+        routeDrag=null;
+      };
+      routeList.append(row);
+    });
+  }
+  routeReset.onclick=()=>{
+    routeRows=routeAll();
+    routeUpdate(routeRows.filter(i=>routeIds.includes(i)));
+  };
+  byId('pv-order').addEventListener('change',()=>{
+    routeSync();
+    routeBox.open=true;
+    routeDraw();
+  });
+
   function ppiPlaybackRefresh(){
 
     const field=key=>byId('pv-'+key);
@@ -4354,6 +4534,7 @@
           : el.value;
     }
 
+    if(routeIds)v.route=routeIds.slice();
     return v;
   }
 
@@ -4411,7 +4592,7 @@
 
       if(
         !saved ||
-        pvKeys.some(k=>saved[k]!==data[k])
+        JSON.stringify(saved.route)!==JSON.stringify(data.route) || pvKeys.some(k=>saved[k]!==data[k])
       ){
         throw new Error(
           'Wiedergabe nicht vollständig bestätigt.'
@@ -4622,6 +4803,15 @@
       }
     }
 
+    routeIds=Array.isArray(active.playback?.route)?active.playback.route.slice():null;
+    routeRows=routeIds?.slice()||[];
+    if(!routeIds && byId('pv-order').value==='route'){
+      byId('pv-order').value='overview';
+      byId('pv-enabled').checked=false;
+    }
+    routeSync();
+    routeList.replaceChildren();
+    routeBox.hidden=true;
     pvLast=JSON.stringify(pvValues());
 
     /* END PPI PLAYBACK RESTORE V5C3 */
@@ -4661,6 +4851,13 @@
 
     byId('ppi-step-highlights').hidden=!highlights;
     byId('ppi-step-playback').hidden=!playback;
+    if(playback && active){
+      routeSync();
+      routeBox.open=true;
+      routeDraw();
+      ppiPlaybackRefresh();
+      if(pvDirty())pvChange();
+    }
     byId('ppi-playback-save').hidden=!playback;
     byId('ppi-step-share').hidden=!share;
     byId('ppi-step-design').hidden=!design;
