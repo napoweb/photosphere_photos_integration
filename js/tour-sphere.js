@@ -986,7 +986,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     varying vec2 pixel;
     uniform sampler2D imageA, imageB;
     uniform vec3 viewA, viewB;
-    uniform float aspect, amount;
+    uniform float aspect, amount, iris;
     const float PI=3.14159265358979323846264;
     vec2 projectView(vec3 camera){
       float yaw=camera.x, pitch=camera.y, halfFov=camera.z;
@@ -1002,7 +1002,16 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     void main(){
       vec4 a=texture2D(imageA,projectView(viewA));
       vec4 b=texture2D(imageB,projectView(viewB));
-      gl_FragColor=mix(a,b,amount);
+      // V5F.13 - centered iris in screen space
+      float weight=amount;
+      if(iris>0.5){
+        vec2 extent=vec2(aspect,1.0);
+        float dist=length(pixel*extent);
+        float feather=0.04*min(aspect,1.0);
+        float radius=mix(-feather,length(extent)+feather,amount);
+        weight=1.0-smoothstep(radius-feather,radius+feather,dist);
+      }
+      gl_FragColor=mix(a,b,weight);
     }`;
   let blend=null, blendFailed=false;
 
@@ -1023,7 +1032,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       gl.useProgram(p);
       gl.uniform1i(u('imageA'),0);
       gl.uniform1i(u('imageB'),1);
-      const info={p,a:u('viewA'),b:u('viewB'),ratio:u('aspect'),mix:u('amount')};
+      const info={p,a:u('viewA'),b:u('viewB'),ratio:u('aspect'),mix:u('amount'),iris:u('iris')};
       if(gl.getError()!==gl.NO_ERROR || !usable())throw new Error('Blend init');
       blend=info;
       return true;
@@ -1045,7 +1054,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     if(!staged?.done || staged.ticket!==ticket || !blend || !usable() ||
        ![view?.yaw,view?.pitch,view?.fov,amount].every(Number.isFinite))return false;
     staged.view={yaw:view.yaw,pitch:cap(view.pitch,-1.54,1.54),
-      fov:cap(view.fov,MIN_FOV,MAX_FOV),amount:cap(amount,0,1)};
+      fov:cap(view.fov,MIN_FOV,MAX_FOV),amount:cap(amount,0,1),motion:view.motion===true,iris:view.iris===true};
     redraw();
     return true;
   }
@@ -1054,10 +1063,18 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     const v=staged.view;
     gl.useProgram(blend.p);
     try{
-      gl.uniform3f(blend.a,yaw,pitch,fov*Math.PI/360);
-      gl.uniform3f(blend.b,v.yaw,v.pitch,v.fov*Math.PI/360);
+      // V5F.12 - temporary projection only, preserve saved camera values
+      let a=fov*Math.PI/360, b=v.fov*Math.PI/360;
+      if(v.motion){
+        const k=.12;
+        a=Math.atan(Math.tan(a)/(1+k*v.amount));
+        b=Math.atan(Math.tan(b)/(1+k*(1-v.amount)));
+      }
+      gl.uniform3f(blend.a,yaw,pitch,a);
+      gl.uniform3f(blend.b,v.yaw,v.pitch,b);
       gl.uniform1f(blend.ratio,ratio);
       gl.uniform1f(blend.mix,v.amount);
+      gl.uniform1f(blend.iris,v.iris?1:0);
       gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }finally{
       gl.useProgram(program);
@@ -1450,7 +1467,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(!preloadedImage) image.src=url;
   else if(image.complete) queueMicrotask(()=>image?.onerror?.());
   return {
-    ...(editorMode?{}:{prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
+    ...(editorMode?{}:{motionBlend:true,irisBlend:true,prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
     getView(){return {yaw,pitch,fov};},
 
     /* PPI PANORAMA SNAPSHOT V4D */

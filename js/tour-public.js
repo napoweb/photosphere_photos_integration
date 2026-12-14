@@ -434,6 +434,52 @@
 
   /* PPI PUBLIC HIGHLIGHT INFO V1 */
 
+  // V5F.12.1 - public panorama entrance
+  let introAt=null, pinsPending=false;
+  const entrances=new WeakMap();
+  const calm=matchMedia('(prefers-reduced-motion: reduce)');
+
+  function stopEntrance(el){
+    const a=entrances.get(el);
+    if(!a)return;
+    entrances.delete(el);
+    a.cancel();
+  }
+
+  function appear(el,offset,duration){
+    stopEntrance(el);
+    if(calm.matches || !el.animate || introAt===null)return 0;
+    const delay=Math.max(0,introAt+offset-performance.now());
+    try{
+      const a=el.animate([{opacity:0,offset:0},{offset:1}],{
+        duration,delay,fill:'backwards',easing:'ease-in-out'
+      });
+      entrances.set(el,a);
+      el.inert=true;
+      const token=loaderToken;
+      a.oncancel=a.onfinish=()=>{
+        if(entrances.get(el)!==a)return;
+        entrances.delete(el);
+        if(token===loaderToken && el.dataset.visible!=='false'){
+          el.inert=false;
+          if(offset===1500)sphere?.refreshMarkers();
+        }
+      };
+      return delay+duration;
+    }catch(e){return 0;}
+  }
+
+  function beginEntrance(token){
+    if(token!==loaderToken || introAt!==null || !autoReady || startZoom)return;
+    if(surface.querySelector('.ppi-sphere-loading')){
+      requestAnimationFrame(()=>beginEntrance(token));
+      return;
+    }
+    introAt=performance.now();
+    pinsPending=true;
+    sphere?.refreshMarkers();
+  }
+
   let ppiInfoKey=null;
   let ppiInfoIndex=-1;
   let ppiInfoLastTime=-Infinity;
@@ -720,6 +766,7 @@
 
     ppiReadFrameId=0;
     ppiReadState=null;
+    stopEntrance(byId("ppi-cinematic-info"));
 
     const panel=byId('ppi-cinematic-info');
 
@@ -802,7 +849,7 @@
 
     if(!state.paused){
 
-      if(state.fadeRemaining>0){
+      if(state.fadeRemaining>0 || entrances.has(byId("ppi-cinematic-info"))){
 
         state.fadeRemaining=Math.max(
           0,state.fadeRemaining-dt
@@ -929,6 +976,7 @@
 
     panel.dataset.visible='true';
 
+    ppiReadState.fadeRemaining=appear(panel,2000,1500);
     root.dataset.ppiReading='true';
 
     ppiReadPosition();
@@ -1129,6 +1177,7 @@
 
     const panel=byId('ppi-public-highlight-info');
 
+    stopEntrance(panel);
     ppiInfoKey=null;
     ppiInfoIndex=-1;
 
@@ -1244,6 +1293,7 @@
   }
 
   function ppiHighlightInfoUpdate(time,plan){
+    if(introAt===null)return;
     if(timed?.leaving())return;
     if(display.showHighlights===false ||
        !sphere ||
@@ -1354,6 +1404,7 @@
     panel.setAttribute('aria-hidden','false');
 
     panel.dataset.visible='true';
+    appear(panel,1500,2000);
   }
 
   /* END PPI PUBLIC HIGHLIGHT INFO V1 */
@@ -1400,6 +1451,7 @@
     if (!state) return;
 
     startZoom = null;
+    beginEntrance(state.token);
 
     if (state.frame) {
       cancelAnimationFrame(state.frame);
@@ -4989,8 +5041,8 @@
       surface.focus({preventScroll:true});
     }
 
+    stopEntrance(layer);
     layer.remove();
-
     ppiAnchorStates.delete(index);
   }
 
@@ -5605,6 +5657,7 @@
   /* END PPI REALISTIC TOWN SIGN V4.6 */
 
   function ppiAnchorUpdate(view){
+    if(introAt===null)return;
     if(timed?.leaving())return;
 
     if(!ppiUsesAnchoredHighlight() ||
@@ -6047,7 +6100,9 @@
         surface.focus({preventScroll:true});
       }
 
-      n.layer.inert=fading;
+      if(fading)stopEntrance(n.layer);
+      else if(n.layer.dataset.visible!=='true')appear(n.layer,1500,2000);
+      n.layer.inert=fading || entrances.has(n.layer);
 
       n.layer.setAttribute(
         'aria-hidden',String(fading)
@@ -6404,6 +6459,7 @@
 
   function resumeView(rate,phase){
     autoReady=true;
+    if(!startZoom)beginEntrance(loaderToken);
     if(!rate || !canCarry()){
       runStartZoom();
       scheduleAutoRotation();
@@ -7055,7 +7111,60 @@
     let total=0, remaining=null, digits=0;
     let quiet=null;
 
+    // V5F.13.1 - forecast only before the countdown begins
+    let forecastWait=0;
+
+    function upcoming(limit,dt){
+      const horizon=limit+2000;
+      if(forecastWait>=horizon || !autoEnabled || gyroEnabled ||
+         display.showHighlights===false || leaving() || !autoFrame ||
+         !sphere || document.hidden)return false;
+      const image=tour.images.find(x=>Number(x.id)===Number(current));
+      const items=image?.highlights;
+      if(!Array.isArray(items))return false;
+      const targets=items.slice(0,20).filter((item,i)=>
+        !ppiReadSeen.has(i) && ppiHighlightIsVisible(item) &&
+        typeof item.description==='string' && item.description.trim() &&
+        Number.isFinite(item.yaw) && Number.isFinite(item.pitch));
+      if(!targets.length)return false;
+
+      const view={...sphere.getView(),width:surface.clientWidth,height:surface.clientHeight};
+      const plan=autoHighlightPlan?.camera===sphere?autoHighlightPlan:null;
+      const range=getAutoSpeedRange();
+      let phase=autoSpeedPhase, offset=autoSpeedOffset;
+      let speed=Number.isFinite(lastYawRate)?Math.max(0,lastYawRate):0;
+      const step=.5, rad=Math.PI/180;
+      for(let t=0;t<=horizon/1000;t+=step){
+        for(const item of targets){
+          const p=ppiAnchorProject(item,view);
+          if(p && (item.cameraEnabled===false?p.distance:p.score)<=15*rad){
+            forecastWait+=dt;
+            return true;
+          }
+        }
+        let target=0;
+        if(autoSettings.speedDynamic){
+          const w=Math.sin(phase);
+          target=w*Math.abs(w)*(w>=0?range.high-range.base:range.base-range.low);
+          phase+=step*2*Math.PI/autoSettings.speedCycle;
+        }
+        offset+=(target-offset)*(1-Math.exp(-step/.7));
+        const next=cap(range.base+offset,.5,5)*rad;
+        view.yaw+=step*(speed+next)/2;
+        speed=next;
+        if(plan?.base && plan.points.length){
+          const goal=highlightReturnView(plan,view.yaw,plan.base,
+            highlightEase(Math.min(1,plan.strength+(t+step)/1.5)));
+          const delta=highlightPitchMaxRate*step;
+          view.pitch+=cap(goal.pitch-view.pitch,-delta,delta);
+          view.fov+=limitHighlightZoom(view.fov,goal.fov,step,1);
+        }
+      }
+      return false;
+    }
+
     function interruptCountdown(){
+      forecastWait=0;
       if(!spanMs || (!v.repeat && index()===tour.images.length-1))return;
       quiet=1000;
       remaining=null;
@@ -7094,7 +7203,9 @@
       const timedMode=v.mode==='time'||(v.mode==='highlights'&&!hasTargets);
       const more=v.repeat||index()<tour.images.length-1;
       const limit=more?spanMs:0;
-      const hold=limit>0 && blocked(dt);
+      const starting=!digits && (timedMode?left<=limit:ready);
+      const hold=limit>0 && (blocked(dt) || (starting &&
+        (state!=='run' || !autoReady || startZoom || upcoming(limit,dt))));
       if(hold && timedMode)left=Math.max(left,Math.min(duration,limit));
       const portion=total?1-pending.size/total:1;
       let progress=timedMode?1-left/duration:
@@ -7113,7 +7224,7 @@
       // V5F.10.7 - use the existing preload as soon as it is ready
       if(state==='run' && autoReady && canPreload()){
         const id=nextId();
-        if(id && display.panoramaTransition==='fade' && !reduced.matches &&
+        if(id && useBlend() && !reduced.matches &&
            neighbourCache.get(id)?.status==='ready'){
           prepare(id);
         }else if(ms>0 && ms<=3000)prepare(id);
@@ -7401,8 +7512,16 @@
       if(job?.busy || job?.ticket)job.camera.cancelNextTexture(job.ticket);
     }
 
+    // V5F.12
+    function useBlend(){
+      const mode=ppiTransitionMode();
+      return mode==='fade' ||
+        (mode==='motion' && sphere?.motionBlend===true) ||
+        (mode==='iris' && sphere?.irisBlend===true);
+    }
+
     function stage(job){
-      if(job.started || ppiTransitionMode()!=='fade' || reduced.matches ||
+      if(job.started || !useBlend() || reduced.matches ||
          !sphere?.prepareNextTexture || !sphere.adoptPanorama)return;
       const e=neighbourCache.get(job.id);
       if(e?.status!=='ready' || e.preparing || e.profile!==serverPreviewProfile)return;
@@ -7424,7 +7543,9 @@
       if(!img || camera!==sphere || !canPreload() || !camera.isReady() ||
          entry!==neighbourCache.get(id) || entry.profile!==serverPreviewProfile ||
          document.hidden || reduced.matches || gyroEnabled || ppiTransitionState ||
-         ppiTransitionMode()!=='fade' || id!==nextId())return false;
+         !useBlend() || id!==nextId())return false;
+      const motion=ppiTransitionMode()==='motion';
+      const iris=ppiTransitionMode()==='iris';
       const saved=img.startView;
       const custom=saved && [saved.yaw,saved.pitch,saved.fov].every(Number.isFinite);
       const yaw=custom?saved.yaw:
@@ -7462,6 +7583,8 @@
           if(!reduced.matches && !gyroEnabled && camera.isReady()){
             camera.adjustCamera(rate*cap((now-last)/1000,0,.05),0,0);
             last=now;
+            if(motion)view.motion=true;
+            if(iris)view.iris=true;
             ok=camera.blendNextTexture(ticket,view,u*u*(3-2*u));
             if(ok && u===1)ok=camera.commitNextTexture(ticket);
           }
@@ -7469,7 +7592,9 @@
         if(ok && u<1){frame=requestAnimationFrame(step);return;}
         if(ok)cancelBlend=null;
         else abort();
-        preloadDebug(ok?'WebGL-Blende fertig':'WebGL-Rückfall',String(id));
+        const label=iris?'WebGL-Kreisblende fertig':
+          motion?'WebGL-Bewegung fertig':'WebGL-Blende fertig';
+        preloadDebug(ok?label:'WebGL-Rückfall',String(id));
         const task=showImage(id,'auto',job.zoom,ok?{rate,phase,custom}:null);
         const nextToken=loaderToken;
         task.catch(()=>fail(nextToken));
@@ -7861,7 +7986,9 @@
               ppiIndividualHighlightStyle(h.item)
             );
 
+            const label=pinned?ppiAnchorStates.get(i)?.n.layer:byId('ppi-public-highlight-info');
             const visible=
+              !entrances.has(label) &&
               Math.abs(relative)<=17*Math.PI/180 &&
               (pinned || ppiInfoIndex===i) &&
               ppiDescriptionHighlightVisible(
@@ -8127,6 +8254,7 @@
       resetProgress();
       hasTargets=pending.size>0;
       quiet=null;
+      forecastWait=0;
       total=pending.size;
       remaining=null;
 
@@ -8277,6 +8405,8 @@
     resetFreePitchReference();
 
     let token=++loaderToken;
+    introAt=null;
+    pinsPending=false;
     if(adopt)sphere.adoptPanorama(id,token);
     timed?.begin(token,source);
 
@@ -8384,7 +8514,7 @@
         neighbourCache.delete(requestedId);
       }
       sphere = makeTourSphere(surface, requestedUrl,
-        () => cancelBlend?[]:tour.links.filter(l => Number(l.from) === current),
+        () => cancelBlend || introAt===null?[]:tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
           if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');
@@ -8447,7 +8577,13 @@
           if(token!==loaderToken)return;
 
           updateTourWatermark(view);
-          if(cancelBlend)return;
+          if(cancelBlend || introAt===null)return;
+          if(pinsPending){
+            pinsPending=false;
+            for(const pin of surface.querySelectorAll('button.ppi-hotspot')){
+              appear(pin,1000,1800);
+            }
+          }
 
           if(token===loaderToken && ppiUsesAnchoredHighlight() && ppiAnchorFailedToken!==token){
             // A presentation error must never interrupt the panorama renderer.
