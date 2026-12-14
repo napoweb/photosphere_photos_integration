@@ -2955,7 +2955,9 @@ final class TourController extends Controller {
                             'repeat',
                             'pause',
                             'delay',
-                            'read'
+                            'read',
+                            'count',
+                            'seconds'
                         ])
                     );
             }
