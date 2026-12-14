@@ -2924,6 +2924,45 @@ final class TourController extends Controller {
             'display' => $tour['display'] ?? [],
         ];
 
+
+        // PPI TIMED TOUR V5D
+
+        if (
+            count($images)>1 &&
+            isset($tour['playback'])
+        ) {
+
+            $v=self::playbackInput(
+                json_encode($tour['playback'])
+            );
+
+            if (
+                $v &&
+                $v['enabled'] &&
+                $v['mode']==='time' &&
+                $v['order']==='overview'
+            ) {
+
+                $manifestTour['playback']=
+                    array_intersect_key(
+                        $v,
+                        array_flip([
+                            'enabled',
+                            'start',
+                            'mode',
+                            'order',
+                            'time',
+                            'repeat',
+                            'pause',
+                            'delay',
+                            'read'
+                        ])
+                    );
+            }
+        }
+
+        // END PPI TIMED TOUR V5D
+
         $visitorTotal = $this->visiblePublicVisitorTotal(
             $found['owner'],
             'tour',

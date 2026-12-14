@@ -680,7 +680,14 @@
       nav.offsetHeight>0 &&
       getComputedStyle(nav).visibility!=='hidden';
 
-    const bottom=navVisible
+    const dock=byId('ppi-glass-player');
+
+    const bottom=dock
+      ? Math.max(
+          16,
+          area.bottom-dock.getBoundingClientRect().top+8
+        )
+      : navVisible
       ? Math.max(
           16,
           area.bottom-nav.getBoundingClientRect().top+8
@@ -6645,7 +6652,760 @@
 
   /* END PPI PANORAMA CROSSFADE V4D */
 
-  async function showImage(id) {
+
+
+  // PPI TIMED TOUR V5D
+
+  let timed=null;
+
+  function timedSetup(){
+
+    const v=tour.playback;
+
+    if(
+      v?.enabled!==true ||
+      v.mode!=='time' ||
+      v.order!=='overview' ||
+      !Number.isInteger(v.time) ||
+      v.time<10 ||
+      v.time>180 ||
+      !Number.isInteger(v.delay) ||
+      v.delay<0 ||
+      v.delay>60 ||
+      new Set(
+        tour.images.map(x=>Number(x.id))
+      ).size<2
+    )return;
+
+    const duration=v.time*1000;
+
+    let state=
+      v.start &&
+      !matchMedia(
+        '(prefers-reduced-motion: reduce)'
+      ).matches
+        ? 'run'
+        : 'pause';
+
+    let left=duration;
+    let wait=0;
+    let stamp=null;
+    let timer=null;
+    let token=0;
+
+    const buttons=[];
+    const pointers=new Set();
+
+
+
+    // PPI GLASS PLAYER V5D1
+
+    const base=byId('ppi-public-bottom');
+
+    base.style.flexDirection='column';
+    base.style.alignItems='center';
+
+    const bar=document.createElement('div');
+
+    bar.id='ppi-glass-player';
+
+    bar.setAttribute('role','group');
+
+    bar.setAttribute(
+      'aria-label',
+      'Tourwiedergabe'
+    );
+
+    bar.style.cssText=`
+      position:relative;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      isolation:isolate;
+      box-sizing:border-box;
+      max-width:100%;
+      padding:3px 9px;
+      border-radius:28px;
+      gap:2px;
+      pointer-events:auto;
+      user-select:none;
+      touch-action:manipulation;
+      color:white;
+    `;
+
+    nav.before(bar);
+
+    // Transparente Glasfläche
+
+    const glass=document.createElement('span');
+
+    glass.style.cssText=`
+      position:absolute;
+      inset:0;
+      pointer-events:none;
+      z-index:-1;
+      border-radius:inherit;
+      border:1px solid rgba(255,255,255,.55);
+      background:linear-gradient(
+        155deg,
+        #456071,
+        #071525 85%
+      );
+      box-shadow:
+        inset 0 1px 0 #ffffff66,
+        0 5px 20px #0006;
+    `;
+
+    bar.append(glass);
+
+    // Positionsanzeige
+
+    const count=document.createElement('span');
+
+    count.style.cssText=`
+      padding:0 9px 0 12px;
+      border-left:1px solid #ffffff77;
+      margin-left:4px;
+      white-space:nowrap;
+      font:600 13px/20px system-ui;
+      font-variant-numeric:tabular-nums;
+      text-shadow:0 1px 4px #000;
+    `;
+
+    // Einheitliche SVG-Symbole
+
+    const paths={
+
+      prev:
+        'M5 5h2v14H5z M19 5v14L8 12z',
+
+      next:
+        'M17 5h2v14h-2z M5 5l11 7-11 7z',
+
+      play:
+        'M6 3.5L20 12 6 20.5Z',
+
+      pause:
+        'M5 4h5v16H5z M14 4h5v16h-5z',
+
+      restart:
+        'M4 3v7h7L8 7a6.5 6.5 0 1 1-2 7H3.5A9 9 0 1 0 6 5.2Z'
+    };
+
+    function control(label,icon,action){
+
+      const b=document.createElement('button');
+
+      b.type='button';
+      b.title=label;
+
+      b.setAttribute('aria-label',label);
+
+      b.style.cssText=`
+        display:grid!important;
+        place-items:center;
+        width:44px;
+        min-width:36px;
+        height:44px;
+        padding:0!important;
+        background:transparent!important;
+        border:0!important;
+        border-radius:50%;
+        box-shadow:none!important;
+        cursor:pointer;
+        color:white!important;
+        filter:drop-shadow(0 1px 3px #000a);
+      `;
+
+      const ns='http://www.w3.org/2000/svg';
+
+      const svg=document.createElementNS(ns,'svg');
+
+      svg.setAttribute('viewBox','0 0 24 24');
+
+      svg.setAttribute('aria-hidden','true');
+
+      const size=icon==='play'?'24':'20';
+
+      svg.setAttribute('width',size);
+      svg.setAttribute('height',size);
+
+      const path=document.createElementNS(ns,'path');
+
+      path.setAttribute('fill','white');
+
+      path.setAttribute('d',paths[icon]);
+
+      svg.append(path);
+
+      b.append(svg);
+
+      b.addEventListener('click',action);
+
+      bar.append(b);
+
+      return {b,path};
+    }
+
+    function index(){
+
+      return tour.images.findIndex(
+        x=>Number(x.id)===Number(current)
+      );
+    }
+
+    function skip(step){
+
+      const n=tour.images.length;
+      const i=index();
+
+      if(i<0 || n<2)return;
+
+      const k=i+step;
+
+      if(
+        !v.repeat &&
+        (k<0 || k>=n)
+      )return;
+
+      showImage(
+        tour.images[(k+n)%n].id,
+        'manual'
+      );
+    }
+
+    const prev=control(
+      'Vorheriges Panorama',
+      'prev',
+      ()=>skip(-1)
+    );
+
+    const main=control(
+      'Tour starten',
+      'play',
+      toggle
+    );
+
+    const next=control(
+      'Nächstes Panorama',
+      'next',
+      ()=>skip(1)
+    );
+
+    buttons.push(main.b);
+
+    bar.append(count);
+
+    // Automatisches Abblenden
+
+    let fade;
+    let hover=false;
+    let bright=true;
+
+    const reduced=matchMedia(
+      '(prefers-reduced-motion: reduce)'
+    );
+
+    function glow(on){
+
+      bright=on;
+
+      const speed=
+        reduced.matches
+          ? '0ms'
+          : on
+            ? '300ms'
+            : '800ms';
+
+      const blur=
+        on
+          ? 'blur(12px) saturate(135%)'
+          : 'blur(4px)';
+
+      bar.style.transition=
+        'backdrop-filter '+speed;
+
+      bar.style.backdropFilter=blur;
+
+      bar.style.webkitBackdropFilter=blur;
+
+      glass.style.transition=
+        'opacity '+speed;
+
+      glass.style.opacity=
+        on?'0.30':'0.10';
+
+      for(const el of [
+        prev.b,
+        main.b,
+        next.b,
+        count
+      ]){
+
+        el.style.transition=
+          'opacity '+speed;
+
+        el.style.opacity=
+          el.disabled
+            ? (on?'0.33':'0.12')
+            : (on?'0.94':'0.32');
+      }
+    }
+
+    function wake(){
+
+      clearTimeout(fade);
+
+      glow(true);
+
+      fade=setTimeout(()=>{
+
+        if(
+          !hover &&
+          !bar.querySelector(':focus-visible')
+        ){
+
+          glow(false);
+        }
+
+      },3000);
+    }
+
+    bar.addEventListener(
+      'pointerenter',
+      ev=>{
+
+        hover=ev.pointerType==='mouse';
+
+        wake();
+      }
+    );
+
+    bar.addEventListener(
+      'pointerleave',
+      ()=>{
+
+        hover=false;
+
+        wake();
+      }
+    );
+
+    bar.addEventListener(
+      'pointerdown',
+      ()=>{
+
+        wake();
+
+        glass.style.opacity='0.60';
+      }
+    );
+
+    for(const ev of [
+      'pointerup',
+      'pointercancel',
+      'focusin',
+      'focusout',
+      'click'
+    ]){
+
+      bar.addEventListener(ev,wake);
+    }
+
+    // Position bei geöffneter Panoramaübersicht
+
+    function layout(){
+
+      base.style.paddingBottom=
+        nav.hidden
+          ? 'max(35px,env(safe-area-inset-bottom))'
+          : 'max(9px,env(safe-area-inset-bottom))';
+
+      ppiReadPosition();
+    }
+
+    const observer=new MutationObserver(layout);
+
+    observer.observe(nav,{
+
+      attributes:true,
+
+      attributeFilter:['hidden']
+    });
+
+    window.addEventListener(
+      'pagehide',
+      ()=>{
+
+        observer.disconnect();
+
+        clearTimeout(fade);
+      },
+      {once:true}
+    );
+
+    layout();
+
+    wake();
+
+    // Wiedergabestatus aktualisieren
+
+    function paint(){
+
+      const i=index();
+
+      const n=tour.images.length;
+
+      const label=
+        state==='run'
+          ? 'Tour pausieren'
+          : state==='end'
+            ? 'Tour neu starten'
+            : 'Tour starten oder fortsetzen';
+
+      main.path.setAttribute(
+        'd',
+        paths[
+          state==='run'
+            ? 'pause'
+            : state==='end'
+              ? 'restart'
+              : 'play'
+        ]
+      );
+
+      main.b.title=label;
+
+      main.b.setAttribute('aria-label',label);
+
+      prev.b.disabled=
+        !v.repeat && i<=0;
+
+      next.b.disabled=
+        !v.repeat && i>=n-1;
+
+      count.textContent=
+        (i+1)+' / '+n;
+
+      glow(bright);
+    }
+
+    // END PPI GLASS PLAYER V5D1
+
+    function clear(){
+
+      clearTimeout(timer);
+
+      timer=null;
+      stamp=null;
+    }
+
+    function schedule(){
+
+      clear();
+
+      if(
+        !document.hidden &&
+        (state==='run'||state==='wait')
+      ){
+
+        timer=setTimeout(tick,150);
+      }
+    }
+
+    function change(next){
+
+      state=next;
+
+      paint();
+
+      schedule();
+    }
+
+    function fail(t){
+
+      if(
+        t!==loaderToken ||
+        token!==t
+      )return;
+
+      change('error');
+
+      for(const b of buttons){
+        b.disabled=true;
+      }
+    }
+
+    function go(id){
+
+      clear();
+
+      const task=showImage(id,'auto');
+
+      const t=loaderToken;
+
+      task.catch(()=>fail(t));
+    }
+
+    function tick(){
+
+      timer=null;
+
+      if(
+        token!==loaderToken ||
+        document.hidden ||
+        viewer.hidden ||
+        surface.hidden ||
+        (state!=='run' && state!=='wait')
+      ){
+
+        clear();
+
+        return;
+      }
+
+      if(
+        !autoReady ||
+        startZoom ||
+        ppiTransitionState ||
+        !sphere?.isReady?.() ||
+        surface.querySelector(
+          '.ppi-sphere-loading'
+        ) ||
+        (
+          v.pause &&
+          (
+            pointers.size ||
+            pressed.size ||
+            zoomPressed.size ||
+            gyroEnabled
+          )
+        )
+      ){
+
+        schedule();
+
+        return;
+      }
+
+      const now=performance.now();
+
+      const elapsed=
+        stamp===null
+          ? 0
+          : Math.min(
+              500,
+              Math.max(0,now-stamp)
+            );
+
+      stamp=now;
+
+      if(state==='wait'){
+
+        wait-=elapsed;
+
+        if(wait<=0){
+
+          change('run');
+
+          return;
+        }
+
+      }else{
+
+        left=Math.max(0,left-elapsed);
+
+        if(
+          left===0 &&
+          !(v.read && ppiReadState)
+        ){
+
+          const ids=tour.images.map(
+            x=>Number(x.id)
+          );
+
+          const i=ids.indexOf(Number(current));
+
+          if(
+            i<0 ||
+            ids.length<2 ||
+            (i===ids.length-1 && !v.repeat)
+          ){
+
+            change('end');
+
+            return;
+          }
+
+          const target=ids[
+            (i+1)%ids.length
+          ];
+
+          if(
+            !Number.isSafeInteger(target) ||
+            target===Number(current)
+          ){
+
+            change('end');
+
+            return;
+          }
+
+          go(target);
+
+          return;
+        }
+      }
+
+      timer=setTimeout(tick,150);
+    }
+
+    function manual(){
+
+      if(
+        !v.pause ||
+        (state!=='run' && state!=='wait')
+      )return;
+
+      wait=v.delay*1000;
+
+      change(wait?'wait':'pause');
+    }
+
+    function begin(t,source){
+
+      token=t;
+
+      left=duration;
+
+      if(
+        state==='error' ||
+        state==='end'
+      ){
+        change('pause');
+      }
+
+      for(const b of buttons){
+        b.disabled=false;
+      }
+
+      paint();
+      if(source==='manual'){
+        manual();
+      }
+
+      schedule();
+    }
+
+    function toggle(){
+
+      if(state==='end'){
+
+        change('run');
+
+        go(tour.images[0].id);
+
+      }else{
+
+        change(
+          state==='run'?'pause':'run'
+        );
+      }
+    }
+
+    // Maus und Touch
+
+    surface.addEventListener(
+      'pointerdown',
+      ev=>{
+
+        pointers.add(ev.pointerId);
+
+        manual();
+      },
+      true
+    );
+
+    function release(ev){
+
+      if(pointers.delete(ev.pointerId)){
+        stamp=null;
+      }
+    }
+
+    window.addEventListener(
+      'pointerup',release,true
+    );
+
+    window.addEventListener(
+      'pointercancel',release,true
+    );
+
+    surface.addEventListener(
+      'wheel',
+      manual,
+      {
+        capture:true,
+        passive:true
+      }
+    );
+
+    // Tastaturnavigation
+
+    window.addEventListener(
+      'keydown',
+      ev=>{
+
+        if(
+          keys.has(ev.key) &&
+          (pressed.size || zoomPressed.size)
+        ){
+          manual();
+        }
+      },
+      true
+    );
+
+    gyroSwitch.addEventListener(
+      'click',manual
+    );
+
+    // Hintergrund-Tab
+
+    document.addEventListener(
+      'visibilitychange',
+      ()=>{
+
+        pointers.clear();
+
+        schedule();
+      }
+    );
+
+    window.addEventListener(
+      'blur',
+      ()=>pointers.clear()
+    );
+
+    // Viewer verlassen
+
+    window.addEventListener(
+      'pagehide',
+      ()=>{
+
+        state='closed';
+
+        clear();
+      },
+      {once:true}
+    );
+
+    timed={begin,fail};
+  }
+
+  // END PPI TIMED TOUR V5D
+
+  async function showImage(id,source='manual') {
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
     const transitionSnapshot=ppiTransitionCapture(id);
@@ -6655,6 +7415,7 @@
     resetFreePitchReference();
 
     const token=++loaderToken;
+    timed?.begin(token,source);
 
     ++ppiPreloadGeneration;
 
@@ -6802,8 +7563,8 @@
             ppiTransitionRelease(transition);
             preloadDebug('Panorama-Fehler',String(id));veil?.remove();
             if(requestedProfile==='desktop' && downgradePanorama('8192er-Panorama konnte nicht dargestellt werden')){
-              queueMicrotask(()=>{if(token===loaderToken)showImage(id);});
-            }else setMessage(message);
+              queueMicrotask(()=>{if(token===loaderToken)showImage(id,'retry');});
+            }else {timed?.fail(token);setMessage(message);}
           }
         },
         // Pins must use Nextcloud's small server-side cached previews, NOT the
@@ -6859,7 +7620,7 @@
       ) {
         sphere.setView(radians(display.startYaw));
       }
-    } catch(error) {ppiTransitionRelease(transition);preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
+    } catch(error) {timed?.fail(token);ppiTransitionRelease(transition);preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }
 
@@ -9158,7 +9919,8 @@
         startButton.disabled=true;
         viewer.hidden=false;
         landing.hidden=true;
-        showImage(startId);
+        timedSetup();
+        showImage(startId,'start');
         // Correct canvas bounds after transitioning from a hidden container.
         requestAnimationFrame(()=>requestAnimationFrame(()=>sphere?.refreshMarkers()));
       },{once:true});
