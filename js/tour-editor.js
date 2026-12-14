@@ -4277,9 +4277,85 @@
       attributes: true, attributeFilter: ['hidden']
     });
   }
+
+  // PPI PLAYBACK V5B1
+
+  function ppiPlaybackRefresh(){
+
+    const field=key=>byId('pv-'+key);
+    const mode=field('mode').value;
+
+    field('options').hidden=!field('enabled').checked;
+
+    field('angle-row').hidden=
+      mode!=='angle' && mode!=='both';
+
+    field('time-row').hidden=mode!=='time';
+
+    field('resume').hidden=!field('pause').checked;
+
+    field('seconds-row').hidden=!field('count').checked;
+
+    field('route').hidden=field('order').value!=='route';
+
+    field('links').hidden=field('order').value!=='links';
+
+    field('hint').textContent={
+      both:'Wechsel, sobald der Drehwinkel erreicht ist und alle Highlights gezeigt wurden.',
+      angle:'Nur die automatische Drehung zählt.',
+      time:'Die Anzeigedauer beginnt nach dem Startzoom.',
+      highlights:'Wechsel nach dem letzten Highlight.'
+    }[mode];
+
+    for(const input of byId('pv-options').querySelectorAll('input[type=range]')){
+
+      const value=input.value+input.dataset.unit;
+
+      byId(input.id+'-value').textContent=value;
+
+      input.setAttribute('aria-valuetext',value);
+    }
+  }
+
+  function ppiPlaybackReset(){
+
+    const panel=byId('ppi-step-playback');
+
+    for(const el of panel.querySelectorAll('input,select')){
+
+      if(el.type==='checkbox'){
+        el.checked=el.defaultChecked;
+      }else if(el.tagName==='SELECT'){
+        el.selectedIndex=0;
+      }else{
+        el.value=el.defaultValue;
+      }
+    }
+
+    const mobile=window.matchMedia('(max-width:850px)').matches;
+
+    panel.querySelectorAll('details').forEach((group,i)=>{
+      group.open=i===0 ||
+        (!mobile && !group.classList.contains('pv-wide'));
+    });
+
+    ppiPlaybackRefresh();
+  }
+
+  byId('ppi-step-playback').addEventListener(
+    'input',ppiPlaybackRefresh
+  );
+
+  byId('ppi-step-playback').addEventListener(
+    'change',ppiPlaybackRefresh
+  );
+
+  // END PPI PLAYBACK V5B1
+
   function setSetupStep(step) {
     ppiRefreshGraphInformation();
-    const share=step==='share',
+    const playback=step==='playback',
+          share=step==='share',
           design=step==='design',
           highlights=step==='highlights';
 
@@ -4290,19 +4366,21 @@
     }
 
     byId('ppi-step-highlights').hidden=!highlights;
+    byId('ppi-step-playback').hidden=!playback;
+    byId('ppi-playback-save').hidden=!playback;
     byId('ppi-step-share').hidden=!share;
     byId('ppi-step-design').hidden=!design;
-    byId('ppi-step-edit').hidden=share||design||highlights;
+    byId('ppi-step-edit').hidden=share||design||highlights||playback;
 
-    if(share||design||highlights){
+    if(share||design||highlights||playback){
 
       ppiGraphTaskPauseActive();
     }
-    byId('ppi-tour-save').hidden=share||design||highlights;
+    byId('ppi-tour-save').hidden=share||design||highlights||playback;
     byId('ppi-design-save').hidden=!design;
     if(design)renderDesign();
     if(highlights)ppiRenderHighlightInformation();
-    if(!share && !design && !highlights && active){
+    if(!playback && !share && !design && !highlights && active){
 
       ppiGraphTaskRestoreView();
     }
@@ -8084,6 +8162,7 @@
     ppiStartPickMode=false;
     ppiStartUpdatePickButton();
     active=clone(tour);
+    ppiPlaybackReset();
     ppiTourAutoId=null;
     tourWatermarks=[];
     const watermarkRequest=loadTourWatermarks();

@@ -860,13 +860,21 @@ viewBox="0 0 24 24" aria-hidden="true">
         <button type="button" id="ppi-tour-delete">Tour löschen</button>
         <button type="button" class="primary" id="ppi-tour-save">Änderungen speichern</button>
         <button type="button" class="primary" id="ppi-design-save" hidden>Darstellung speichern</button>
+        <button type="button"
+                class="primary"
+                id="ppi-playback-save"
+                hidden disabled
+                title="Speichern wird in V5C ergänzt">
+          Wiedergabe speichern
+        </button>
       </div>
     </div>
     <nav class="ppi-setup-tabs" aria-label="Tour einrichten">
       <button type="button" class="ppi-setup-tab" data-step="edit" aria-current="step">1 · Tour bearbeiten</button>
       <button type="button" class="ppi-setup-tab" data-step="highlights">2 · Highlights</button>
       <button type="button" class="ppi-setup-tab" data-step="design">3 · Darstellung</button>
-      <button type="button" class="ppi-setup-tab" data-step="share">4 · Freigabe</button>
+      <button type="button" class="ppi-setup-tab" data-step="playback" aria-controls="ppi-step-playback">4 · Wiedergabe</button>
+      <button type="button" class="ppi-setup-tab" data-step="share">5 · Freigabe</button>
     </nav>
 
     <!-- PPI HIGHLIGHT MANAGEMENT V2 -->
@@ -1394,6 +1402,174 @@ viewBox="0 0 24 24" aria-hidden="true">
       </div>
 
     </section>
+
+    <!-- PPI PLAYBACK V5B1 -->
+    <section id="ppi-step-playback"
+             hidden
+             aria-labelledby="pv-title">
+
+      <h2 id="pv-title">Wiedergabe der Tour</h2>
+
+      <p class="ppi-step-help">
+        Vorschau · Änderungen gelten bis zum erneuten
+        Öffnen der Tour. Die öffentliche Wiedergabe
+        bleibt unverändert.
+      </p>
+
+      <div class="pv-main">
+        <label class="pv-line">Automatische Tour aktivieren<input type="checkbox" role="switch" id="pv-enabled"></label>
+      </div>
+
+      <div id="pv-options" hidden>
+
+        <details open>
+          <summary>Start und Reihenfolge</summary>
+
+          <label class="pv-line">Beim Öffnen starten<input type="checkbox" role="switch" id="pv-start"></label>
+
+          <label for="pv-order">Reihenfolge</label>
+
+          <select id="pv-order">
+            <option value="overview">Panorama-Übersicht</option>
+            <option value="route">Individuelle Route</option>
+            <option value="links">Verknüpfungen folgen</option>
+          </select>
+
+          <p id="pv-route" hidden>
+            Die individuelle Route lässt sich ab V5G bearbeiten.
+          </p>
+
+          <p id="pv-links" hidden>
+            Bei mehreren Verknüpfungen muss das nächste
+            Ziel noch festgelegt werden.
+          </p>
+
+          <label class="pv-line">Tour wiederholen<input type="checkbox" role="switch" id="pv-repeat" checked></label>
+
+        </details>
+
+        <details open>
+          <summary>Panoramawechsel</summary>
+
+          <label for="pv-mode">Wechselbedingung</label>
+
+          <select id="pv-mode">
+            <option value="both">Rotation und Highlights</option>
+            <option value="time">Anzeigedauer</option>
+            <option value="angle">Rotationswinkel</option>
+            <option value="highlights">Alle Highlights</option>
+          </select>
+
+          
+        <div id="pv-angle-row">
+          <label for="pv-angle">Rotationswinkel</label>
+          <div class="pv-line">
+            <input id="pv-angle"
+                   type="range"
+                   min="90"
+                   max="720"
+                   step="45"
+                   value="360"
+                   data-unit="°">
+            <output id="pv-angle-value"
+                    for="pv-angle">360°</output>
+          </div>
+        </div>
+    
+
+          
+        <div id="pv-time-row">
+          <label for="pv-time">Anzeigedauer</label>
+          <div class="pv-line">
+            <input id="pv-time"
+                   type="range"
+                   min="10"
+                   max="180"
+                   step="5"
+                   value="30"
+                   data-unit=" s">
+            <output id="pv-time-value"
+                    for="pv-time">30 s</output>
+          </div>
+        </div>
+    
+
+          <p id="pv-hint" aria-live="polite"></p>
+
+        </details>
+
+        <details open>
+          <summary>Pause und Fortsetzung</summary>
+
+          <label class="pv-line">Bei Bedienung pausieren<input type="checkbox" role="switch" id="pv-pause" checked></label>
+
+          <div id="pv-resume">
+
+            
+        <div id="pv-delay-row">
+          <label for="pv-delay">Automatisch fortsetzen nach</label>
+          <div class="pv-line">
+            <input id="pv-delay"
+                   type="range"
+                   min="0"
+                   max="60"
+                   step="5"
+                   value="10"
+                   data-unit=" s">
+            <output id="pv-delay-value"
+                    for="pv-delay">10 s</output>
+          </div>
+        </div>
+    
+
+            <p>Bei 0 Sekunden nur manuell fortsetzen.</p>
+
+          </div>
+
+        </details>
+
+        <details open>
+          <summary>Countdown und Lesezeit</summary>
+
+          <label class="pv-line">Countdown anzeigen<input type="checkbox" role="switch" id="pv-count" checked></label>
+
+          
+        <div id="pv-seconds-row">
+          <label for="pv-seconds">Countdown-Dauer</label>
+          <div class="pv-line">
+            <input id="pv-seconds"
+                   type="range"
+                   min="1"
+                   max="15"
+                   step="1"
+                   value="5"
+                   data-unit=" s">
+            <output id="pv-seconds-value"
+                    for="pv-seconds">5 s</output>
+          </div>
+        </div>
+    
+
+          <label class="pv-line">Highlight-Lesezeit abwarten<input type="checkbox" role="switch" id="pv-read" checked></label>
+
+        </details>
+
+        <details class="pv-wide">
+
+          <summary>Einstellungen je Panorama</summary>
+
+          <p>
+            Individuelle Einstellungen für Dauer, Drehung
+            und Übergang sind für V5H geplant.
+          </p>
+
+        </details>
+
+      </div>
+
+    </section>
+    <!-- END PPI PLAYBACK V5B1 -->
+
     <div id="ppi-step-share" hidden>
     <h2>Tour freigeben</h2>
     <p class="ppi-step-help">Hier verwaltest du deinen öffentlichen Tour-Link, sein Ablaufdatum und die Erneuerung des Tokens. Passwortschutz, Ablaufdatum und Token-Verwaltung stehen hier zur Verfügung.</p>
@@ -14100,4 +14276,203 @@ a svg.ppi-feedback-external {
 
 /* END PPI MOBILE RESPONSIVE CONSOLIDATED V4C */
 
+
+/* PPI PLAYBACK V5B1 */
+
+#ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs {
+    display:grid!important;
+    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+}
+
+#ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs > .ppi-setup-tab {
+    min-width:0!important;
+    width:100%!important;
+    max-width:none!important;
+    white-space:normal!important;
+    overflow-wrap:anywhere;
+    height:auto!important;
+    box-sizing:border-box;
+    line-height:1.35;
+}
+
+#ppi-tours-app #ppi-step-playback[hidden],
+#ppi-tours-app #ppi-step-playback [hidden],
+#ppi-tours-app #ppi-playback-save[hidden] {
+    display:none!important;
+}
+
+#ppi-tours-app #ppi-step-playback {
+    color:var(--color-main-text);
+    min-width:0;
+}
+
+#ppi-tours-app #pv-options {
+    display:grid;
+    grid-template-columns:repeat(2,minmax(0,1fr));
+    gap:14px;
+    align-items:start;
+}
+
+#ppi-tours-app #pv-options details,
+#ppi-tours-app #ppi-step-playback .pv-main {
+    min-width:0;
+    border:1px solid var(--color-border);
+    border-radius:12px;
+    padding:14px;
+    background:var(--color-main-background);
+}
+
+#ppi-tours-app #ppi-step-playback .pv-main {
+    background:var(--color-background-hover);
+    font-weight:600;
+    margin:14px 0;
+    padding:6px 14px;
+}
+
+#ppi-tours-app #pv-options summary {
+    cursor:pointer;
+    font-size:16px;
+    font-weight:600;
+    line-height:1.5;
+    overflow-wrap:anywhere;
+}
+
+#ppi-tours-app #pv-options details[open] summary {
+    margin-bottom:12px;
+}
+
+#ppi-tours-app #pv-options .pv-wide {
+    grid-column:1/-1;
+}
+
+#ppi-tours-app #pv-options p {
+    color:var(--color-text-maxcontrast);
+    font-size:14px;
+    margin:6px 0;
+}
+
+#ppi-tours-app #ppi-step-playback .pv-line {
+    display:flex;
+    align-items:center;
+    justify-content:space-between;
+    gap:12px;
+    min-height:44px;
+    cursor:pointer;
+    margin:0;
+}
+
+#ppi-tours-app #pv-options select {
+    width:100%;
+    min-width:0;
+    max-width:100%;
+    margin:5px 0 12px;
+    box-sizing:border-box;
+}
+
+#ppi-tours-app #pv-options input[type=range] {
+    flex:1;
+    min-width:0;
+    width:100%;
+    padding:0;
+    accent-color:var(--color-primary-element);
+}
+
+#ppi-tours-app #pv-options output {
+    flex:none;
+    min-width:52px;
+    text-align:center;
+    padding:4px;
+    border-radius:8px;
+    font-weight:600;
+    background:var(--color-background-hover);
+}
+
+#ppi-tours-app #ppi-step-playback input[role=switch] {
+    appearance:none!important;
+    display:block!important;
+    position:static!important;
+    opacity:1!important;
+    flex:0 0 40px;
+    width:40px!important;
+    height:24px!important;
+    min-height:24px!important;
+    padding:3px!important;
+    margin:0!important;
+    box-sizing:border-box;
+    border:0!important;
+    border-radius:16px!important;
+    background:var(--color-text-maxcontrast)!important;
+    cursor:pointer;
+}
+
+#ppi-tours-app #ppi-step-playback input[role=switch]::before {
+    content:"";
+    display:block;
+    width:18px;
+    height:18px;
+    border-radius:50%;
+    background:var(--color-main-background);
+}
+
+#ppi-tours-app #ppi-step-playback input[role=switch]:checked {
+    background:var(--color-primary-element)!important;
+}
+
+#ppi-tours-app #ppi-step-playback input[role=switch]:checked::before {
+    margin-inline-start:16px;
+    background:var(--color-primary-element-text,#fff);
+}
+
+#ppi-tours-app #ppi-step-playback :focus-visible {
+    outline:2px solid var(--color-primary-element);
+    outline-offset:3px;
+}
+
+@media(max-width:850px) {
+
+    #ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs {
+        grid-template-columns:repeat(2,minmax(0,1fr))!important;
+        gap:6px!important;
+    }
+
+    #ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs > [data-step=share] {
+        grid-column:1/-1!important;
+    }
+
+    #ppi-tours-app #pv-options {
+        grid-template-columns:minmax(0,1fr);
+        gap:10px;
+    }
+
+    #ppi-tours-app #pv-options details {
+        padding:12px;
+    }
+}
+
+@media(forced-colors:active) {
+
+    #ppi-tours-app #ppi-step-playback input[role=switch] {
+        appearance:auto!important;
+    }
+
+    #ppi-tours-app #ppi-step-playback input[role=switch]::before {
+        display:none;
+    }
+}
+
+/* PPI PLAYBACK V5B2 */
+
+#ppi-tours-app #pv-options > details.pv-wide {
+    display:none !important;
+}
+
+@media (min-width:851px) {
+
+    #ppi-tours-app #pv-options > details[open] {
+        align-self:stretch;
+    }
+}
+
+/* END PPI PLAYBACK V5B2 */
+/* END PPI PLAYBACK V5B1 */
 </style>
