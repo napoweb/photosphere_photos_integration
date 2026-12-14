@@ -138,6 +138,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   const ppiGpuResources=[];
 
   let ppiGpuReleased=false;
+  let staged=null, activePixels=0;
 
   const ppiGpuAllocate=(create,remove,label)=>{
 
@@ -163,6 +164,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     if(ppiGpuReleased)return;
 
     ppiGpuReleased=true;
+    staged=null;
 
     for(
       let i=ppiGpuResources.length-1;
@@ -979,14 +981,102 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
 
   /* END PPI PANORAMA HIGHLIGHTS V1 */
 
+  // V5F.10.4 - Two independent views, one WebGL context
+  const blendSource=`precision highp float;
+    varying vec2 pixel;
+    uniform sampler2D imageA, imageB;
+    uniform vec3 viewA, viewB;
+    uniform float aspect, amount;
+    const float PI=3.14159265358979323846264;
+    vec2 projectView(vec3 camera){
+      float yaw=camera.x, pitch=camera.y, halfFov=camera.z;
+      vec3 forward=vec3(sin(yaw)*cos(pitch),sin(pitch),-cos(yaw)*cos(pitch));
+      vec3 right=vec3(cos(yaw),0.,sin(yaw));
+      vec3 up=normalize(cross(right,forward));
+      vec3 ray=normalize(forward+right*pixel.x*tan(halfFov)+up*pixel.y*tan(halfFov)/aspect);
+      float longitude=atan(ray.x,-ray.z);
+      float latitude=asin(clamp(ray.y,-1.,1.));
+      vec2 uv=vec2(fract(longitude/(2.*PI)+.5),.5+latitude/PI);
+      return uv;
+    }
+    void main(){
+      vec4 a=texture2D(imageA,projectView(viewA));
+      vec4 b=texture2D(imageB,projectView(viewB));
+      gl_FragColor=mix(a,b,amount);
+    }`;
+  let blend=null, blendFailed=false;
+
+  function ensureBlend(){
+    if(blend)return true;
+    if(editorMode || blendFailed || !usable())return false;
+    const mark=ppiGpuResources.length;
+    try{
+      const fragment=shader(gl.FRAGMENT_SHADER,blendSource);
+      const p=ppiGpuAllocate(()=>gl.createProgram(),x=>gl.deleteProgram(x),'Blend');
+      gl.attachShader(p,vs);
+      gl.attachShader(p,fragment);
+      gl.bindAttribLocation(p,gl.getAttribLocation(program,'point'),'point');
+      gl.linkProgram(p);
+      if(!gl.getProgramParameter(p,gl.LINK_STATUS))
+        throw new Error(gl.getProgramInfoLog(p)||'Blend link');
+      const u=name=>gl.getUniformLocation(p,name);
+      gl.useProgram(p);
+      gl.uniform1i(u('imageA'),0);
+      gl.uniform1i(u('imageB'),1);
+      const info={p,a:u('viewA'),b:u('viewB'),ratio:u('aspect'),mix:u('amount')};
+      if(gl.getError()!==gl.NO_ERROR || !usable())throw new Error('Blend init');
+      blend=info;
+      return true;
+    }catch(error){
+      blendFailed=true;
+      gl.useProgram(program);
+      while(ppiGpuResources.length>mark){
+        const x=ppiGpuResources.pop();
+        x.remove(x.resource);
+      }
+      console.warn('Photo Sphere: Blend unavailable',error);
+      return false;
+    }finally{
+      gl.useProgram(program);
+    }
+  }
+
+  function blendNextTexture(ticket,view,amount){
+    if(!staged?.done || staged.ticket!==ticket || !blend || !usable() ||
+       ![view?.yaw,view?.pitch,view?.fov,amount].every(Number.isFinite))return false;
+    staged.view={yaw:view.yaw,pitch:cap(view.pitch,-1.54,1.54),
+      fov:cap(view.fov,MIN_FOV,MAX_FOV),amount:cap(amount,0,1)};
+    redraw();
+    return true;
+  }
+
+  function drawBlend(ratio){
+    const v=staged.view;
+    gl.useProgram(blend.p);
+    try{
+      gl.uniform3f(blend.a,yaw,pitch,fov*Math.PI/360);
+      gl.uniform3f(blend.b,v.yaw,v.pitch,v.fov*Math.PI/360);
+      gl.uniform1f(blend.ratio,ratio);
+      gl.uniform1f(blend.mix,v.amount);
+      gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }finally{
+      gl.useProgram(program);
+    }
+  }
+
   function draw(snapshotOnly=false){
     raf=0;if(dead||ppiContextLost||!ready||!canvas.isConnected)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
     const w=Math.max(1,Math.floor(canvas.clientWidth*scale));
     const h=Math.max(1,Math.floor(canvas.clientHeight*scale));
     if(w!==canvas.width||h!==canvas.height){canvas.width=w;canvas.height=h;gl.viewport(0,0,w,h);}
-    gl.uniform1f(un.yaw,yaw);gl.uniform1f(un.pitch,pitch);gl.uniform1f(un.fov,fov*Math.PI/360);
-    gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);drawMarkers();if(editorMode)drawEditorHighlights();
+    if(staged?.view && staged.view.amount>0){
+      drawBlend(w/h);
+    }else{
+      gl.uniform1f(un.yaw,yaw);gl.uniform1f(un.pitch,pitch);gl.uniform1f(un.fov,fov*Math.PI/360);
+      gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
+    }
+    drawMarkers();if(editorMode)drawEditorHighlights();
     if (snapshotOnly!==true && typeof onViewChange === 'function') onViewChange({yaw,pitch,fov,ready, width:canvas.clientWidth,height:canvas.clientHeight});
   }
   const redraw=()=>{if(!dead&&!ppiContextLost&&!raf)raf=requestAnimationFrame(draw);};
@@ -1030,6 +1120,179 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   let ppiContextLost=false;
 
   let ppiImageProcessing=false;
+
+  // V5F.10.3 - One optional secondary texture in the same context.
+  function dropTexture(t){
+    const i=ppiGpuResources.findIndex(x=>x.resource===t);
+    if(i<0)return;
+    ppiGpuResources.splice(i,1);
+    gl.deleteTexture(t);
+  }
+
+  function cancelNextTexture(ticket){
+    if(!staged || (ticket!==undefined && staged.ticket!==ticket))return false;
+    const job=staged;
+    staged=null;
+    job.wake?.();
+    if(job.tex)dropTexture(job.tex);
+    if(job.view && usable())redraw();
+    return true;
+  }
+
+  function usable(){
+    return ready && !dead && !ppiContextLost && !ppiGpuReleased &&
+      !gl.isContextLost();
+  }
+
+  async function prepareNextTexture(img,flipped=null){
+    if(editorMode || staged || !usable() || !img?.complete ||
+       !img.naturalWidth || !img.naturalHeight)return null;
+    const job=staged={ticket:{},tex:null};
+    let owned=null;
+    try{
+      const mobile=mobileTouch || maxPanoramaTexture===4096;
+      const limit=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),mobile?4096:8192);
+      const factor=Math.min(1,limit/img.naturalWidth,limit/img.naturalHeight);
+      const w=Math.max(1,Math.floor(img.naturalWidth*factor));
+      const h=Math.max(1,Math.floor(img.naturalHeight*factor));
+      job.pixels=w*h;
+      const budget=(mobile?64:256)*1024*1024;
+      if(!limit || 4*(activePixels+job.pixels)>budget ||
+         gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<2)return null;
+
+      const started=performance.now();
+      if(!ensureBlend())return null;
+      // V5F.10.8
+      const valid=()=>staged===job && usable() && !document.hidden;
+      let src=img;
+      const cached=flipped && flipped.width===w && flipped.height===h;
+      const before=performance.now();
+      if(!cached && typeof img.decode==='function'){
+        try{await img.decode();}catch(e){if(!img.naturalWidth)return null;}
+      }
+      if(!valid())return null;
+      const decoded=performance.now();
+      if(cached)src=flipped;
+      else if(typeof createImageBitmap==='function' && (!mobile || factor<1)){
+        try{
+          const options={imageOrientation:'flipY'};
+          if(factor<1)Object.assign(options,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'});
+          owned=await createImageBitmap(img,options);
+          if(!valid())return null;
+          if(owned.width===w && owned.height===h)src=owned;
+        }catch(e){if(!valid())return null;}
+      }
+      if(src===img && factor<1)return null;
+      const bitmap=performance.now();
+      const flip=gl.getParameter(gl.UNPACK_FLIP_Y_WEBGL);
+      try{
+        gl.activeTexture(gl.TEXTURE1);
+        job.tex=ppiGpuAllocate(()=>gl.createTexture(),t=>gl.deleteTexture(t),'Panorama B');
+        const target=gl.TEXTURE_2D;
+        gl.bindTexture(target,job.tex);
+        gl.texParameteri(target,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(target,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+        gl.texParameteri(target,gl.TEXTURE_MIN_FILTER,gl.LINEAR);
+        gl.texParameteri(target,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+        gl.texImage2D(target,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);
+      }finally{
+        gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
+        gl.activeTexture(gl.TEXTURE0);
+      }
+      if(gl.getError()!==gl.NO_ERROR || !usable())return null;
+      const strip=document.createElement('canvas');
+      const max=Math.min(h,Math.max(1,Math.floor(393216/w)));
+      const min=Math.min(max,Math.max(1,Math.floor(65536/w)));
+      let rows=Math.min(max,Math.max(min,Math.floor(131072/w)));
+      strip.width=w;
+      strip.height=rows;
+      const ctx=strip.getContext('2d',{willReadFrequently:true});
+      if(!ctx)return null;
+      let gap=0,last=performance.now(),parts=0,fast=0;
+      const alloc=last-bitmap;
+      let draw=0,upload=0,di=0,ui=0;
+      try{
+        for(let y=0;y<h;){
+          await new Promise(resolve=>{
+            const frame=requestAnimationFrame(resolve);
+            job.wake=()=>{cancelAnimationFrame(frame);resolve();};
+          });
+          job.wake=null;
+          if(staged!==job || !usable() || document.hidden)return null;
+          const now=performance.now();
+          gap=Math.max(gap,now-last);
+          last=now;
+          ++parts;
+          const n=Math.min(rows,h-y);
+          if(n!==strip.height)strip.height=n;
+          const sy=src===img?h-y-n:y;
+          ctx.drawImage(src,0,sy,w,n,0,0,w,n);
+          const drawn=performance.now();
+          if(drawn-now>draw){draw=drawn-now;di=parts;}
+          try{
+            gl.activeTexture(gl.TEXTURE1);
+            gl.bindTexture(gl.TEXTURE_2D,job.tex);
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,src===img);
+            gl.texSubImage2D(gl.TEXTURE_2D,0,0,y,gl.RGBA,gl.UNSIGNED_BYTE,strip);
+          }finally{
+            gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,flip);
+            gl.activeTexture(gl.TEXTURE0);
+          }
+          const end=performance.now();
+          if(end-drawn>upload){upload=end-drawn;ui=parts;}
+          y+=n;
+          if(end-now>5){
+            rows=Math.max(min,Math.floor(rows/2));
+            fast=0;
+          }else if(end-now<2){
+            if(++fast>=6){rows=Math.min(max,rows*2);fast=0;}
+          }else fast=0;
+        }
+      }finally{
+        strip.width=strip.height=0;
+      }
+      if(gl.getError()!==gl.NO_ERROR || !usable())return null;
+      const ms=x=>x.toFixed(1)+' ms';
+      onTexturePhase?.('Textur B',parts+' Teile, '+(src===img?'Bild':'Bitmap')+
+        ', Decode '+ms(decoded-before)+', Bitmap '+ms(bitmap-decoded)+
+        ', Setup '+ms(before-started+alloc)+', Zeichnen max. '+ms(draw)+' (#'+di+')'+
+        ', WebGL max. '+ms(upload)+' (#'+ui+'), Frame-Abstand max. '+ms(gap));
+      job.done=true;
+      return job.ticket;
+    }catch(error){
+      console.warn('Photo Sphere: Textur B',error);
+      return null;
+    }finally{
+      if(!job.done)cancelNextTexture(job.ticket);
+      owned?.close();
+    }
+  }
+
+  function commitNextTexture(ticket){
+    if(!staged?.done || staged.ticket!==ticket || !usable())return false;
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D,staged.tex);
+    if(gl.getError()!==gl.NO_ERROR || !usable()){
+      gl.bindTexture(gl.TEXTURE_2D,tex);
+      cancelNextTexture(ticket);
+      return false;
+    }
+    const previous=tex;
+    if(staged.view){
+      yaw=staged.view.yaw;
+      pitch=staged.view.pitch;
+      fov=staged.view.fov;
+    }
+    tex=staged.tex;
+    activePixels=staged.pixels;
+    staged=null;
+    gl.activeTexture(gl.TEXTURE1);
+    gl.bindTexture(gl.TEXTURE_2D,null);
+    gl.activeTexture(gl.TEXTURE0);
+    dropTexture(previous);
+    redraw();
+    return true;
+  }
 
   const ppiOnContextLost=()=>{
 
@@ -1147,6 +1410,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,source);
       if(gl.getError()!==gl.NO_ERROR)throw new Error('Grafiktreiber konnte die JPEG-Textur nicht laden');
       onTexturePhase?.('GPU-Upload',`${Math.round(performance.now()-uploaded)} ms`);
+      activePixels=targetW*targetH;
       ready=true;report('360°-Panorama geladen. Zum Platzieren „Wechselpunkt setzen“ auswählen.');redraw();
     }catch(e){
 
@@ -1186,6 +1450,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(!preloadedImage) image.src=url;
   else if(image.complete) queueMicrotask(()=>image?.onerror?.());
   return {
+    ...(editorMode?{}:{prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
     getView(){return {yaw,pitch,fov};},
 
     /* PPI PANORAMA SNAPSHOT V4D */

@@ -6768,6 +6768,7 @@
   // PPI TIMED TOUR V5D
 
   let timed=null;
+  let cancelBlend=null;
 
   function timedSetup(){
 
@@ -7109,7 +7110,14 @@
       }
       if(state==='end')progress=1;
       fill.style.transform='scaleX('+Math.min(1,Math.max(0,progress))+')';
-      if(state==='run' && ms>0 && ms<=3000)prepare(nextId());
+      // V5F.10.7 - use the existing preload as soon as it is ready
+      if(state==='run' && autoReady && canPreload()){
+        const id=nextId();
+        if(id && display.panoramaTransition==='fade' && !reduced.matches &&
+           neighbourCache.get(id)?.status==='ready'){
+          prepare(id);
+        }else if(ms>0 && ms<=3000)prepare(id);
+      }
       const n=Math.ceil(ms/1000);
       if(n || digits){
         const fresh=!digits || ms>ringStart;
@@ -7354,7 +7362,7 @@
       if(next!=='run')cancelExit();
 
       state=next;
-      if(next!=='run')prep=null;
+      if(next!=='run'){cancelBlend?.();discard();}
       else if(nextId() && autoReady && !neighbourCache.has(nextId()))
         scheduleNeighbourPreload(Number(current));
 
@@ -7386,10 +7394,96 @@
       return Number.isSafeInteger(id) && id!==Number(current)?id:null;
     }
 
+    // V5F.10.5
+    function discard(){
+      const job=prep;
+      prep=null;
+      if(job?.busy || job?.ticket)job.camera.cancelNextTexture(job.ticket);
+    }
+
+    function stage(job){
+      if(job.started || ppiTransitionMode()!=='fade' || reduced.matches ||
+         !sphere?.prepareNextTexture || !sphere.adoptPanorama)return;
+      const e=neighbourCache.get(job.id);
+      if(e?.status!=='ready' || e.preparing || e.profile!==serverPreviewProfile)return;
+      const camera=job.camera=sphere;
+      job.entry=e;
+      job.started=job.busy=true;
+      camera.prepareNextTexture(e.image,e.prepared).then(ticket=>{
+        job.busy=false;
+        if(prep!==job || camera!==sphere){
+          if(ticket)camera.cancelNextTexture(ticket);
+        }else job.ticket=ticket;
+      },()=>{job.busy=false;});
+    }
+
+    // V5F.10.6
+    function blend(job){
+      const {id,ticket,camera,entry}=job;
+      const img=tour.images.find(x=>Number(x.id)===id);
+      if(!img || camera!==sphere || !canPreload() || !camera.isReady() ||
+         entry!==neighbourCache.get(id) || entry.profile!==serverPreviewProfile ||
+         document.hidden || reduced.matches || gyroEnabled || ppiTransitionState ||
+         ppiTransitionMode()!=='fade' || id!==nextId())return false;
+      const saved=img.startView;
+      const custom=saved && [saved.yaw,saved.pitch,saved.fov].every(Number.isFinite);
+      const yaw=custom?saved.yaw:
+        (id===Number(display.startImageId||tour.images[0]?.id)?radians(display.startYaw):0);
+      const pitch=custom?saved.pitch:0;
+      const fov=custom?camera.getDeviceFovForSavedView(saved.fov):camera.getDefaultFov();
+      const ms=ppiTransitionDuration(), t=loaderToken, phase=autoSpeedPhase;
+      const start=performance.now();
+      const rate=autoFrame && canCarry() && start-autoPreviousTime<200?lastYawRate:0;
+      let last=rate?autoPreviousTime:start, frame=0;
+      prep=null;
+      autoReady=false;
+      stopAutoRotation();
+      ppiAnchorHide();
+      cancelBlend=abort;
+      function abort(){
+        if(cancelBlend!==abort)return;
+        cancelBlend=null;
+        cancelAnimationFrame(frame);
+        camera.cancelNextTexture(ticket);
+        if(t===loaderToken && camera===sphere){
+          autoReady=true;
+          camera.refreshMarkers();
+          if(state!=='closed')scheduleAutoRotation();
+        }
+      }
+      function step(now){
+        if(cancelBlend!==abort)return;
+        if(t!==loaderToken || camera!==sphere || state!=='run')return abort();
+        if(document.hidden){abort();schedule();return;}
+        const u=cap((now-start)/ms,0,1);
+        const view={yaw:yaw-rate*ms*(1-u)/1000,pitch,fov};
+        let ok=false;
+        try{
+          if(!reduced.matches && !gyroEnabled && camera.isReady()){
+            camera.adjustCamera(rate*cap((now-last)/1000,0,.05),0,0);
+            last=now;
+            ok=camera.blendNextTexture(ticket,view,u*u*(3-2*u));
+            if(ok && u===1)ok=camera.commitNextTexture(ticket);
+          }
+        }catch(error){console.warn('Photo Sphere: WebGL',error);}
+        if(ok && u<1){frame=requestAnimationFrame(step);return;}
+        if(ok)cancelBlend=null;
+        else abort();
+        preloadDebug(ok?'WebGL-Blende fertig':'WebGL-Rückfall',String(id));
+        const task=showImage(id,'auto',job.zoom,ok?{rate,phase,custom}:null);
+        const nextToken=loaderToken;
+        task.catch(()=>fail(nextToken));
+      }
+      frame=requestAnimationFrame(step);
+      return true;
+    }
+
     function prepare(id){
+      if(prep){stage(prep);return;}
       if(!id || prep || !canPreload() || !autoReady)return;
       const job=prep={id,done:false,wait:0,zoom:null};
       if(!neighbourCache.has(id))preloadNeighbours(current);
+      stage(job);
       Promise.resolve().then(()=>fetchTourZoomSettings()).then(
         value=>{job.zoom=value;job.done=true;},
         ()=>{job.done=true;}
@@ -7401,7 +7495,7 @@
       if(!prep || prep.id!==id || !canPreload())return false;
       const entry=neighbourCache.get(id);
       prep.wait+=dt;
-      return prep.wait<3000 && (!prep.done ||
+      return prep.wait<3000 && (prep.busy || !prep.done ||
         (entry?.profile===serverPreviewProfile &&
         (entry.status==='loading'||entry.preparing)));
     }
@@ -7410,6 +7504,7 @@
 
       clear();
 
+      if(prep?.ticket && prep.id===id && blend(prep))return;
       const task=showImage(id,'auto',prep?.id===id?prep.zoom:null);
 
       const t=loaderToken;
@@ -8011,6 +8106,7 @@
     }
 
     function manual(){
+      if(cancelBlend){cancelBlend();schedule();}
 
       if(
         !v.pause ||
@@ -8026,7 +8122,7 @@
 
       token=t;
 
-      prep=null;
+      discard();
       left=duration;
       resetProgress();
       hasTargets=pending.size>0;
@@ -8134,7 +8230,7 @@
       ()=>{
 
         pointers.clear();
-
+        if(document.hidden){cancelBlend?.();discard();}
         schedule();
       }
     );
@@ -8150,7 +8246,7 @@
       'pagehide',
       ()=>{
 
-        state='closed';
+        state='closed';cancelBlend?.();discard();
 
         clear();
       },
@@ -8165,21 +8261,23 @@
 
   // END PPI TIMED TOUR V5D
 
-  async function showImage(id,source='manual',zoomHint=null) {
+  async function showImage(id,source='manual',zoomHint=null,adopt=null) {
+    cancelBlend?.();
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
     const carry=source==='auto' && autoFrame && autoReady &&
       !gyroEnabled && !document.hidden && performance.now()-autoPreviousTime<200 &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches ? lastYawRate : 0;
     const phase=autoSpeedPhase;
-    const transitionSnapshot=ppiTransitionCapture(id);
+    const transitionSnapshot=adopt?null:ppiTransitionCapture(id);
     const previousView=carry && transitionSnapshot?sphere.getView():null;
     ppiTransitionCancel();
     current = Number(id);
 
     resetFreePitchReference();
 
-    const token=++loaderToken;
+    let token=++loaderToken;
+    if(adopt)sphere.adoptPanorama(id,token);
     timed?.begin(token,source);
 
     ++ppiPreloadGeneration;
@@ -8219,6 +8317,20 @@
     autoBaseFov=null;
     autoElapsed=0;
     stopGyro();stopGyroHint();
+    if(adopt){
+      ppiCancelPreloadEntry(cached);
+      neighbourCache.delete(requestedId);
+      setMessage('');
+      if(adopt.custom)prepareStartZoom(sphere,null,token);
+      resumeView(adopt.rate,adopt.phase);
+      scheduleNeighbourPreload(requestedId);
+      cinemaToggle.hidden=false;
+      scheduleCinemaMode();
+      for(const b of nav.querySelectorAll('button'))
+        b.setAttribute('aria-current',String(b.dataset.id===String(id)));
+      window.PPIVisitorStatistics?.record(root);
+      return;
+    }
     if(mobile()){shell.style.visibility='hidden';shell.style.pointerEvents='none';setGyroPanelOpen(false);}
     surface.hidden=false;
     setMessage('');
@@ -8272,7 +8384,7 @@
         neighbourCache.delete(requestedId);
       }
       sphere = makeTourSphere(surface, requestedUrl,
-        () => tour.links.filter(l => Number(l.from) === current),
+        () => cancelBlend?[]:tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
           if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');
@@ -8335,6 +8447,7 @@
           if(token!==loaderToken)return;
 
           updateTourWatermark(view);
+          if(cancelBlend)return;
 
           if(token===loaderToken && ppiUsesAnchoredHighlight() && ppiAnchorFailedToken!==token){
             // A presentation error must never interrupt the panorama renderer.
@@ -8363,6 +8476,7 @@
         requestedProfile==='mobile'?4096:8192,
         ppiSpatialDepthScale
       );
+      sphere.adoptPanorama=(next,t)=>{id=next;token=t;};
       // The sphere preserves the active loading veil throughout construction.
       // No detach/reattach: that would reset the CSS animation.
       /* PPI PANORAMA START VIEW V1 */
