@@ -2939,7 +2939,6 @@ final class TourController extends Controller {
             if (
                 $v &&
                 $v['enabled'] &&
-                $v['mode']==='time' &&
                 $v['order']==='overview'
             ) {
 
@@ -2950,6 +2949,7 @@ final class TourController extends Controller {
                             'enabled',
                             'start',
                             'mode',
+                            'angle',
                             'order',
                             'time',
                             'repeat',

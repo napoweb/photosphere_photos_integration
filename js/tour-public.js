@@ -1024,6 +1024,7 @@
   /* END PPI HIGHLIGHT DESCRIPTION SYNC V8 */
 
   function ppiReadObserve(view){
+    if(timed?.leaving())return;
 
     /* PPI HIGHLIGHT READING LIFECYCLE V2 */
 
@@ -1241,6 +1242,7 @@
   }
 
   function ppiHighlightInfoUpdate(time,plan){
+    if(timed?.leaving())return;
     if(display.showHighlights===false ||
        !sphere ||
        !autoEnabled ||
@@ -1271,6 +1273,11 @@
 
     if(!selected){
 
+      if(ppiInfoIndex>=0 && timed?.slowFade()){
+        const box=byId('ppi-public-highlight-info');
+        if(box)box.style.transition=
+          'opacity 1s ease-in-out, transform 1s ease-in-out, visibility 0s linear 1s';
+      }
       ppiHighlightInfoHide();
       return;
     }
@@ -1285,6 +1292,7 @@
 
     ppiHighlightInfoBind(panel);
 
+    if(timed?.usesHighlights)panel.style.removeProperty('transition');
     ppiInfoKey=key;
     ppiInfoIndex=selected.index;
 
@@ -2280,7 +2288,7 @@
     const nextYaw=actual.yaw+deltaYaw;
     const strength=highlightEase(plan.strength);
 
-    const target=highlightReturnView(
+    const target=timed?.returnTarget(plan,actual,dt) ?? highlightReturnView(
       plan,
       nextYaw,
       plan.base,
@@ -2538,6 +2546,7 @@
     );
 
     // Observe the completed camera movement.
+    timed?.turn(deltaYaw);
     ppiHighlightInfoUpdate(time,highlightPlan);
 
     autoFrame=requestAnimationFrame(autoRotationTick);
@@ -5571,6 +5580,7 @@
   /* END PPI REALISTIC TOWN SIGN V4.6 */
 
   function ppiAnchorUpdate(view){
+    if(timed?.leaving())return;
 
     if(!ppiUsesAnchoredHighlight() ||
        display.showHighlights===false ||
@@ -6664,7 +6674,9 @@
 
     if(
       v?.enabled!==true ||
-      v.mode!=='time' ||
+      !['time','angle','highlights','both'].includes(v.mode) ||
+      (v.mode!=='time' && (!Number.isInteger(v.angle) ||
+       v.angle<90 || v.angle>720 || v.angle%45!==0)) ||
       v.order!=='overview' ||
       !Number.isInteger(v.time) ||
       v.time<10 ||
@@ -7114,6 +7126,7 @@
     }
 
     function change(next){
+      if(next!=='run')cancelExit();
 
       state=next;
 
@@ -7146,6 +7159,481 @@
 
       task.catch(()=>fail(t));
     }
+
+
+    // PPI PLAYBACK V5E
+
+    const wantsText=
+      v.mode==='both' ||
+      v.mode==='highlights';
+
+    const target=v.angle*Math.PI/180;
+
+    let radiansDone=0;
+    let lastProgress=0;
+    let stalled=0;
+
+    const pending=new Map();
+
+    // PPI V5E1
+
+    let exit=null;
+    let presented=false;
+
+    function cancelExit(){
+
+      if(exit){
+
+        for(const a of exit.fades){
+
+          a.cancel();
+        }
+      }
+
+      exit=null;
+    }
+
+    function leaving(){
+
+      return Boolean(
+        exit &&
+        state==='run' &&
+        token===loaderToken
+      );
+    }
+
+    function returnTarget(plan,actual,dt){
+
+      if(!leaving()){
+        return null;
+      }
+
+      if(exit.plan!==plan){
+
+        exit.plan=plan;
+
+        exit.to={
+          pitch:plan.base.pitch,
+          fov:plan.base.fov
+        };
+
+        exit.from={
+          pitch:actual.pitch,
+          fov:actual.fov
+        };
+
+        // PPI V5E2 - shared pitch and FOV easing
+        const pitchTime=Math.abs(exit.to.pitch-exit.from.pitch)/highlightPitchMaxRate;
+        const zoomTime=Math.abs(exit.to.fov-exit.from.fov)/autoZoomMaxRate;
+        exit.seconds=Math.max(4,4/3*pitchTime,4/3*zoomTime);
+        exit.phase=0;
+        exit.quiet=null;
+      }
+
+      exit.phase=Math.min(1,exit.phase+dt/exit.seconds);
+      const t=highlightZoomEase(exit.phase);
+
+      return {
+
+        pitch:
+          exit.from.pitch+
+          (exit.to.pitch-exit.from.pitch)*t,
+
+        fov:
+          exit.from.fov+
+          (exit.to.fov-exit.from.fov)*t
+      };
+    }
+
+    function afterPresentation(dt){
+
+      // Keine zusätzliche Verzögerung ohne
+      // tatsächlich präsentierte Highlights.
+
+      if(!wantsText || !presented){
+        return true;
+      }
+
+      // Aktive Beschreibung vollständig abwarten.
+
+      if(ppiReadState){
+        return false;
+      }
+
+      if(!exit){
+
+        // Geöffnete Highlight-Karten schützen.
+
+        if(
+          [...ppiAnchorStates.values()]
+            .some(x=>x.open)
+        ){
+          return false;
+        }
+
+        // Normale Highlight-Anzeige auslaufen lassen.
+
+        if(
+          autoEnabled &&
+          !gyroEnabled &&
+          ppiInfoIndex>=0
+        ){
+          return false;
+        }
+
+        exit={
+          plan:null,
+          quiet:null,
+          fades:[]
+        };
+
+        // Verankerte Highlights und Ortsschilder
+        // sanft ausblenden.
+
+        for(const entry of ppiAnchorStates.values()){
+
+          const el=entry.n.layer;
+
+          if(el.animate && !reduced.matches){
+
+            exit.fades.push(
+
+              el.animate(
+                [
+                  {
+                    opacity:getComputedStyle(el).opacity
+                  },
+                  {
+                    opacity:0
+                  }
+                ],
+                {
+                  duration:1000,
+                  fill:'forwards',
+                  easing:'ease-out'
+                }
+              )
+            );
+
+          }else{
+
+            ppiAnchorRemove(entry.index);
+          }
+        }
+
+        ppiHighlightInfoHide();
+
+        return false;
+      }
+
+      const panel=byId('ppi-public-highlight-info');
+
+      // Vollständiges Ausblenden abwarten.
+
+      if(
+        exit.fades.some(
+          a=>a.playState==='running'||a.pending
+        ) ||
+        panel?.dataset.visible==='true' ||
+        panel?.getAnimations?.().some(
+          a=>a.playState==='running'
+        ) ||
+        performance.now()<ppiReadNextTime
+      ){
+
+        exit.quiet=null;
+
+        return false;
+      }
+
+      // Tatsächliche Kameraposition prüfen.
+
+      if(
+        autoEnabled &&
+        !gyroEnabled &&
+        autoHighlightPlan?.points.length
+      ){
+
+        const view=sphere.getView();
+
+        if(
+          exit.plan!==autoHighlightPlan ||
+          exit.phase<1 ||
+          Math.abs(
+            view.pitch-exit.to.pitch
+          )>0.002 ||
+          Math.abs(
+            view.fov-exit.to.fov
+          )>0.1
+        ){
+
+          exit.quiet=null;
+
+          return false;
+        }
+      }
+
+      // Drei Sekunden Nachlauf erst nach
+      // vollständiger Kamerarückführung.
+
+      if(exit.quiet===null){
+
+        exit.quiet=0;
+
+      }else{
+
+        exit.quiet+=dt;
+      }
+
+      return exit.quiet>=3000;
+    }
+
+    // END PPI V5E1
+
+
+
+    function resetProgress(){
+
+      radiansDone=0;
+      lastProgress=0;
+      stalled=0;
+
+      pending.clear();
+      cancelExit();
+      presented=false;
+
+      if(
+        !wantsText ||
+        display.showHighlights===false
+      )return;
+
+      const image=tour.images.find(
+        x=>Number(x.id)===Number(current)
+      );
+
+      if(!Array.isArray(image?.highlights)){
+        return;
+      }
+
+      image.highlights.slice(0,20).forEach(
+        (item,i)=>{
+
+          if(
+            !ppiHighlightIsVisible(item) ||
+            item.cameraEnabled===false ||
+            !Number.isFinite(item.yaw) ||
+            !Number.isFinite(item.pitch)
+          )return;
+
+          pending.set(i,{
+            item,
+            text:!!item.description?.trim(),
+            shown:0
+          });
+        }
+      );
+    }
+
+    function turn(delta){
+
+      if(
+        v.mode==='time' ||
+        state!=='run' ||
+        stamp===null ||
+        token!==loaderToken ||
+        document.hidden ||
+        !autoReady ||
+        startZoom ||
+        ppiTransitionState ||
+        !Number.isFinite(delta)
+      )return;
+
+      radiansDone+=Math.abs(delta);
+
+      if(delta!==0){
+        stalled=0;
+      }
+    }
+
+    function readyToAdvance(dt){
+
+      // Bestehender Zeitmodus
+
+      if(v.mode==='time'){
+        return left===0;
+      }
+
+      // Vollständig präsentierte Highlights
+
+      if(wantsText && pending.size){
+
+        let view=null;
+
+        for(const [i,h] of pending){
+
+          if(h.text){
+
+            // Erst nach vollständiger Lesezeit.
+
+            if(!ppiReadSeen.has(i)){
+              continue;
+            }
+
+          }else{
+
+            // Highlights ohne Beschreibung.
+
+            if(!view){
+
+              view={
+                ...sphere.getView(),
+                ready:true,
+                width:surface.clientWidth,
+                height:surface.clientHeight
+              };
+            }
+
+
+
+            // PPI TEXTLESS HIGHLIGHT V5E1
+            if(h.afterCenter===undefined)h.afterCenter=0;
+
+            const d=h.item.yaw-view.yaw;
+
+            const relative=Math.atan2(
+              Math.sin(d),
+              Math.cos(d)
+            );
+
+            const pinned=ppiIsAnchoredStyle(
+              ppiIndividualHighlightStyle(h.item)
+            );
+
+            const visible=
+              Math.abs(relative)<=17*Math.PI/180 &&
+              (pinned || ppiInfoIndex===i) &&
+              ppiDescriptionHighlightVisible(
+                h.item,
+                i,
+                view,
+                false
+              );
+
+            if(visible){
+
+              if(h.active){
+                h.shown+=dt;
+                if(h.passed && relative<=0)h.afterCenter+=dt;
+              }
+
+              h.active=true;
+
+              // Der horizontale Mittelpunkt muss
+              // tatsächlich erreicht worden sein.
+
+              if(relative<=0){
+                h.passed=true;
+              }
+
+            }else{
+
+              h.active=false;
+            }
+
+            // Mindestanzeige und Mittelpunkt erforderlich.
+
+            if(
+              h.shown<3000 ||
+              h.afterCenter<1500 ||
+              !h.passed
+            ){
+              continue;
+            }
+
+            // END PPI TEXTLESS HIGHLIGHT V5E1
+          }
+
+          presented=true;
+
+          pending.delete(i);
+
+          lastProgress=radiansDone;
+        }
+      }
+
+      // Laufende Highlight-Beschreibungen schützen.
+
+      if(wantsText && ppiReadState){
+        return false;
+      }
+
+      // Keine relevanten Highlights vorhanden.
+
+      if(
+        v.mode==='highlights' &&
+        !hasTargets
+      ){
+
+        return left===0;
+      }
+
+      // Reiner Highlight-Modus.
+
+      if(
+        v.mode==='highlights' &&
+        !pending.size
+      ){
+
+        return true;
+      }
+
+      // Zeitbasierte Rückfalllösung bei
+      // deaktivierter Autorotation.
+
+      if(!autoEnabled || gyroEnabled){
+
+        stalled+=dt;
+
+        return stalled>=duration;
+      }
+
+      stalled=0;
+
+      // Schutz vor endlosen Drehungen,
+      // wenn Highlights nicht erreichbar sind.
+
+      if(
+        pending.size &&
+        radiansDone-lastProgress>=4*Math.PI
+      ){
+
+        lastProgress=radiansDone;
+
+        change('pause');
+
+        setMessage(
+          'Tour pausiert: Nicht alle Highlights waren sichtbar. '+
+          'Weiter mit ▶ oder nächstes Panorama wählen.'
+        );
+
+        return false;
+      }
+
+      // Im kombinierten Modus müssen auch
+      // alle relevanten Highlights abgeschlossen sein.
+
+      if(pending.size){
+        return false;
+      }
+
+      // Rotationswinkel erreicht.
+
+      return radiansDone+1e-8>=target;
+    }
+
+    let hasTargets=false;
+
+    // END PPI PLAYBACK V5E
 
     function tick(){
 
@@ -7216,7 +7704,8 @@
         left=Math.max(0,left-elapsed);
 
         if(
-          left===0 &&
+          readyToAdvance(elapsed) &&
+          afterPresentation(elapsed) &&
           !(v.read && ppiReadState)
         ){
 
@@ -7257,7 +7746,7 @@
         }
       }
 
-      timer=setTimeout(tick,150);
+      if(state==='run'||state==='wait')timer=setTimeout(tick,150);
     }
 
     function manual(){
@@ -7277,6 +7766,8 @@
       token=t;
 
       left=duration;
+      resetProgress();
+      hasTargets=pending.size>0;
 
       if(
         state==='error' ||
@@ -7400,7 +7891,10 @@
       {once:true}
     );
 
-    timed={begin,fail};
+    timed={begin,fail,turn,leaving,returnTarget,
+      usesHighlights:wantsText,
+      slowFade:()=>wantsText && state==='run' && !reduced.matches
+    };
   }
 
   // END PPI TIMED TOUR V5D
