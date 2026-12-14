@@ -862,9 +862,7 @@ viewBox="0 0 24 24" aria-hidden="true">
         <button type="button" class="primary" id="ppi-design-save" hidden>Darstellung speichern</button>
         <button type="button"
                 class="primary"
-                id="ppi-playback-save"
-                hidden disabled
-                title="Speichern wird in V5C ergänzt">
+                id="ppi-playback-save" hidden>
           Wiedergabe speichern
         </button>
       </div>
@@ -1409,12 +1407,6 @@ viewBox="0 0 24 24" aria-hidden="true">
              aria-labelledby="pv-title">
 
       <h2 id="pv-title">Wiedergabe der Tour</h2>
-
-      <p class="ppi-step-help">
-        Vorschau · Änderungen gelten bis zum erneuten
-        Öffnen der Tour. Die öffentliche Wiedergabe
-        bleibt unverändert.
-      </p>
 
       <div class="pv-main">
         <label class="pv-line">Automatische Tour aktivieren<input type="checkbox" role="switch" id="pv-enabled"></label>

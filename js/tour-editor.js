@@ -4210,6 +4210,7 @@
         row.insertBefore(status, add);
       }
     } else if (
+      step === 'playback' ||
       step === 'design' ||
       step === 'share' ||
       step === 'highlights'
@@ -4245,6 +4246,7 @@
 
     for(const step of [
       'highlights',
+      'playback',
       'design',
       'share',
       'edit'
@@ -4265,6 +4267,7 @@
   const ppiTourStatusPanels = [
     'ppi-step-edit',
     'ppi-step-highlights',
+    'ppi-step-playback',
     'ppi-step-design',
     'ppi-step-share'
   ]
@@ -4317,6 +4320,268 @@
     }
   }
 
+
+
+  /* PPI PLAYBACK PERSISTENCE V5C3 */
+
+  const pvKeys=[
+    'enabled',
+    'start',
+    'order',
+    'repeat',
+    'mode',
+    'angle',
+    'time',
+    'pause',
+    'delay',
+    'count',
+    'seconds',
+    'read'
+  ];
+
+  function pvValues(){
+
+    const v={};
+
+    for(const k of pvKeys){
+
+      const el=byId('pv-'+k);
+
+      v[k]=el.type==='checkbox'
+        ? el.checked
+        : el.type==='range'
+          ? Number(el.value)
+          : el.value;
+    }
+
+    return v;
+  }
+
+  let pvLast='';
+  let pvTimer=null;
+  let pvJob=null;
+
+  function pvDirty(){
+
+    return Boolean(
+      active &&
+      pvLast &&
+      JSON.stringify(pvValues())!==pvLast
+    );
+  }
+
+  async function pvWrite(session){
+
+    while(ppiTourAutoBusy || ppiTourAutoManual){
+
+      await new Promise(
+        resolve=>setTimeout(resolve,40)
+      );
+
+      if(active!==session)return false;
+    }
+
+    if(active!==session)return false;
+
+    if(!pvDirty())return true;
+
+    ppiTourAutoBusy=true;
+
+    try{
+
+      const data=pvValues();
+
+      ppiTourAutoMessage(
+        'Wiedergabe wird gespeichert …'
+      );
+
+      const result=await request(
+        api+'/'+encodeURIComponent(session.id),
+        'POST',
+        {
+          name:'',
+          playbackOnly:'1',
+          playback:JSON.stringify(data)
+        }
+      );
+
+      if(active!==session)return false;
+
+      const saved=result.tour.playback;
+
+      if(
+        !saved ||
+        pvKeys.some(k=>saved[k]!==data[k])
+      ){
+        throw new Error(
+          'Wiedergabe nicht vollständig bestätigt.'
+        );
+      }
+
+      session.playback=clone(saved);
+
+      pvLast=JSON.stringify(data);
+
+      ppiTourAutoMessage(
+        pvDirty()
+          ? 'Neuere Änderungen vorhanden.'
+          : 'Gespeichert ✓'
+      );
+
+      return true;
+
+    }catch(error){
+
+      if(active===session){
+
+        ppiTourAutoMessage(
+          'Nicht gespeichert: '+error.message,
+          true
+        );
+      }
+
+      return false;
+
+    }finally{
+
+      ppiTourAutoBusy=false;
+
+      if(active===session && !ppiTourAutoFailed){
+        ppiTourAutoSchedule();
+      }
+    }
+  }
+
+  async function pvSave(){
+
+    const session=active;
+
+    if(!session)return false;
+
+    do{
+
+      clearTimeout(pvTimer);
+
+      if(!pvJob){
+
+        pvJob=pvWrite(session).finally(()=>{
+          pvJob=null;
+        });
+      }
+
+      if(!await pvJob || active!==session){
+        return false;
+      }
+
+    }while(pvDirty());
+
+    if(
+      !ppiTourAutoBusy &&
+      !ppiTourAutoFailed &&
+      !ppiTourConflictedSessions.has(session) &&
+      ppiTourAutoSignature(ppiTourAutoValues())
+        ===ppiTourAutoLast
+    ){
+      ppiTourAutoMessage('Gespeichert ✓');
+    }
+
+    return true;
+  }
+
+  function pvChange(){
+
+    if(!active)return;
+
+    clearTimeout(pvTimer);
+
+    if(pvDirty() || pvJob){
+
+      ppiTourAutoMessage(
+        'Wiedergabe geändert …'
+      );
+
+      pvTimer=setTimeout(pvSave,500);
+
+    }else if(
+      !ppiTourAutoFailed &&
+      !ppiTourAutoBusy &&
+      !ppiTourConflictedSessions.has(active) &&
+      ppiTourAutoSignature(ppiTourAutoValues())
+        ===ppiTourAutoLast
+    ){
+
+      ppiTourAutoMessage('Gespeichert ✓');
+    }
+  }
+
+  for(const name of ['change','input']){
+
+    byId('ppi-step-playback')
+      .addEventListener(name,pvChange);
+  }
+
+  byId('ppi-playback-save')
+    .addEventListener('click',pvSave);
+
+  root.addEventListener('click',async event=>{
+
+    const button=event.target.closest(
+      '.ppi-setup-tab,#ppi-tour-back'
+    );
+
+    if(
+      !button ||
+      byId('ppi-step-playback').hidden ||
+      !(pvDirty() || pvJob)
+    )return;
+
+    event.preventDefault();
+
+    event.stopImmediatePropagation();
+
+    const session=active;
+
+    const ok=await pvSave();
+
+    if(
+      active!==session ||
+      byId('ppi-step-playback').hidden
+    )return;
+
+    if(ok){
+
+      button.click();
+
+    }else if(
+      button.id==='ppi-tour-back' &&
+      confirm(
+        'Speichern fehlgeschlagen. '+
+        'Ungespeicherte Eingaben verwerfen '+
+        'und zur Übersicht wechseln?'
+      )
+    ){
+
+      clearTimeout(pvTimer);
+
+      pvLast='';
+
+      button.click();
+    }
+
+  },true);
+
+  window.addEventListener('beforeunload',event=>{
+
+    if(pvDirty() || pvJob){
+
+      event.preventDefault();
+
+      event.returnValue='';
+    }
+  });
+
+  /* END PPI PLAYBACK PERSISTENCE V5C3 */
+
   function ppiPlaybackReset(){
 
     const panel=byId('ppi-step-playback');
@@ -4331,6 +4596,35 @@
         el.value=el.defaultValue;
       }
     }
+
+
+    /* PPI PLAYBACK RESTORE V5C3 */
+
+    clearTimeout(pvTimer);
+
+    for(const k of pvKeys){
+
+      if(!Object.prototype.hasOwnProperty.call(
+        active.playback || {},k
+      )){
+        continue;
+      }
+
+      const el=byId('pv-'+k);
+
+      if(el.type==='checkbox'){
+
+        el.checked=active.playback[k];
+
+      }else{
+
+        el.value=active.playback[k];
+      }
+    }
+
+    pvLast=JSON.stringify(pvValues());
+
+    /* END PPI PLAYBACK RESTORE V5C3 */
 
     const mobile=window.matchMedia('(max-width:850px)').matches;
 

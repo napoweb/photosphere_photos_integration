@@ -297,6 +297,72 @@ final class TourController extends Controller {
     /** Never include a password hash in a response, even for the tour owner. */
     /* PPI TOUR CONTENT REVISION V4.15DF2 */
 
+
+    /* PPI PLAYBACK VALIDATION V5C2 */
+
+    private static function playbackInput(mixed $raw): ?array {
+
+        if (!is_string($raw) || strlen($raw)>2048) {
+            return null;
+        }
+
+        $v=json_decode($raw,true,4);
+
+        if (!is_array($v) || count($v)!==12) {
+            return null;
+        }
+
+        foreach (
+            ['enabled','start','repeat','pause','count','read']
+            as $k
+        ) {
+            if (!is_bool($v[$k] ?? null)) {
+                return null;
+            }
+        }
+
+        $ranges=[
+            'angle'=>[90,720,45],
+            'time'=>[10,180,5],
+            'delay'=>[0,60,5],
+            'seconds'=>[1,15,1]
+        ];
+
+        foreach ($ranges as $k=>[$a,$b,$step]) {
+
+            $n=$v[$k] ?? null;
+
+            if (
+                !is_int($n) ||
+                $n<$a ||
+                $n>$b ||
+                ($n-$a)%$step!==0
+            ) {
+                return null;
+            }
+        }
+
+        if (!in_array(
+            $v['mode'] ?? null,
+            ['both','time','angle','highlights'],
+            true
+        )) {
+            return null;
+        }
+
+        if (!in_array(
+            $v['order'] ?? null,
+            ['overview','route','links'],
+            true
+        )) {
+            return null;
+        }
+
+        return $v;
+    }
+
+    /* END PPI PLAYBACK VALIDATION V5C2 */
+
     private function tourContentRevision(array $tour): string {
         return hash(
             'sha256',
@@ -306,6 +372,9 @@ final class TourController extends Controller {
                 'images' => $tour['images'] ?? [],
                 'links' => $tour['links'] ?? [],
                 'display' => $tour['display'] ?? null,
+                ...(isset($tour['playback'])
+                    ? ['playback'=>$tour['playback']]
+                    : []),
                 'nonce' => $tour['contentRevisionNonce'] ?? '',
             ], JSON_THROW_ON_ERROR |
                 JSON_UNESCAPED_UNICODE |
@@ -3200,6 +3269,45 @@ final class TourController extends Controller {
                     }
 
                     /* END PPI TOUR REVISION CHECK V4.15DF2 */
+
+                    /* PPI PLAYBACK SAVE V5C2 */
+
+                    if (
+                        $this->request->getParam('playbackOnly')
+                        !== null
+                    ) {
+
+                        $v=self::playbackInput(
+                            $this->request->getParam('playback')
+                        );
+
+                        if (
+                            $v===null ||
+                            $this->request->getParam('playbackOnly')
+                            !=='1'
+                        ) {
+                            return $this->error(
+                                'Ungültige Wiedergabeeinstellungen'
+                            );
+                        }
+
+                        $tour['playback']=$v;
+
+                        $tour['modified']=gmdate('c');
+
+                        $tour['contentRevisionNonce']=
+                            bin2hex(random_bytes(16));
+
+                        $this->persist($uid,$tours);
+
+                        return new JSONResponse([
+                            'success'=>true,
+                            'tour'=>$this->publicRecord($tour)
+                        ]);
+                    }
+
+                    /* END PPI PLAYBACK SAVE V5C2 */
+
 
                     $name = trim((string)$this->request->getParam('name', $tour['name']));
                     if ($name === '' || mb_strlen($name) > 100) { return $this->error('Ungültiger Tourname'); }
