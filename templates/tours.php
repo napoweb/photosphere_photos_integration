@@ -1452,7 +1452,7 @@ viewBox="0 0 24 24" aria-hidden="true">
             <option value="highlights">Alle Highlights</option>
           </select>
 
-          
+
         <div id="pv-angle-row">
           <label for="pv-angle">Rotationswinkel</label>
           <div class="pv-line">
@@ -1467,9 +1467,9 @@ viewBox="0 0 24 24" aria-hidden="true">
                     for="pv-angle">360°</output>
           </div>
         </div>
-    
 
-          
+
+
         <div id="pv-time-row">
           <label for="pv-time">Anzeigedauer</label>
           <div class="pv-line">
@@ -1484,7 +1484,7 @@ viewBox="0 0 24 24" aria-hidden="true">
                     for="pv-time">30 s</output>
           </div>
         </div>
-    
+
 
           <p id="pv-hint" aria-live="polite"></p>
 
@@ -1497,7 +1497,7 @@ viewBox="0 0 24 24" aria-hidden="true">
 
           <div id="pv-resume">
 
-            
+
         <div id="pv-delay-row">
           <label for="pv-delay">Automatisch fortsetzen nach</label>
           <div class="pv-line">
@@ -1512,7 +1512,7 @@ viewBox="0 0 24 24" aria-hidden="true">
                     for="pv-delay">10 s</output>
           </div>
         </div>
-    
+
 
             <p>Bei 0 Sekunden nur manuell fortsetzen.</p>
 
@@ -1525,7 +1525,7 @@ viewBox="0 0 24 24" aria-hidden="true">
 
           <label class="pv-line">Countdown anzeigen<input type="checkbox" role="switch" id="pv-count" checked></label>
 
-          
+
         <div id="pv-seconds-row">
           <label for="pv-seconds">Countdown-Dauer</label>
           <div class="pv-line">
@@ -1540,7 +1540,7 @@ viewBox="0 0 24 24" aria-hidden="true">
                     for="pv-seconds">5 s</output>
           </div>
         </div>
-    
+
 
           <label class="pv-line">Highlight-Lesezeit abwarten<input type="checkbox" role="switch" id="pv-read" checked></label>
 

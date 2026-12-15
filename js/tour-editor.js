@@ -4654,6 +4654,666 @@
     routeDraw();
   });
 
+  // V5G.12 - interactive playback guide
+  const pvGuide=(()=>{
+    const host=document.createElement('div');
+    host.id='pv-playback-guide';
+    host.hidden=true;
+
+    const panel=byId('ppi-step-playback');
+    const editor=byId('ppi-tour-editor');
+    const box=host.attachShadow({mode:'open'});
+
+    const css=`
+      *{box-sizing:border-box}
+      :host{
+        display:block;
+        color:var(--color-main-text,#202b31);
+        font:14px/1.5 system-ui,sans-serif;
+        margin:16px 0 2px;
+      }
+      :host([hidden]){display:none!important}
+      h2{font-size:16px;margin:0 0 6px}
+      p{margin:0 0 16px}
+      .scene{
+        position:relative;
+        height:160px;
+        overflow:hidden;
+        isolation:isolate;
+        border-radius:10px;
+        background:linear-gradient(
+          #95c7ec,#f9dfae 58%,
+          #83bdc6 58%,#216586
+        );
+      }
+      .view{
+        position:absolute;
+        width:100%;
+        height:100%;
+      }
+      .bar{
+        display:flex;
+        align-items:center;
+        position:absolute;
+        left:50%;
+        transform:translateX(-50%);
+        bottom:17px;
+        border-radius:30px;
+        background:linear-gradient(155deg,#254359bb,#061522c9);
+        box-shadow:inset 0 0 0 1px #fff5,0 6px 14px #07202d50;
+        backdrop-filter:blur(12px);
+        -webkit-backdrop-filter:blur(12px);
+        padding:4px 8px 7px;
+        gap:1px;
+        color:white;
+      }
+      button{
+        cursor:pointer;
+        background:none;
+        color:inherit;
+        font:inherit;
+        border:0;
+        padding:0;
+      }
+      .bar button{
+        height:40px;
+        min-width:40px;
+        border-radius:22px;
+        display:grid;
+        place-items:center;
+      }
+      .bar button:hover,
+      .bar button:focus-visible{
+        background:#ffffff33;
+      }
+      .bar svg{
+        width:18px;
+        fill:currentColor;
+      }
+      #pos{
+        font-size:12px;
+        font-weight:600;
+        white-space:nowrap;
+        padding:0 7px;
+        border-radius:0;
+        border-left:1px solid #fff6;
+        height:21px;
+      }
+      .ring{
+        display:grid;
+        place-items:center;
+        width:34px;
+        height:34px;
+        border-radius:50%;
+        border:3px solid #36d6b0;
+        font:bold 17px system-ui;
+      }
+      .blue{border-color:#36b9ff}
+      .track{
+        position:absolute;
+        bottom:4px;
+        left:19px;
+        width:calc(100% - 38px);
+        height:3px;
+        background:#ffffff55;
+        border-radius:5px;
+      }
+      .track i{
+        display:block;
+        height:100%;
+        background:#48bcff;
+        border-radius:5px;
+        transition:width 350ms ease;
+      }
+      .tag{
+        position:absolute;
+        top:10px;
+        left:12px;
+        border-radius:20px;
+        padding:3px 10px;
+        color:#184663;
+        background:#ffffffbf;
+        font-size:11px;
+        font-weight:600;
+      }
+      aside{
+        background:#eff7fc;
+        border-radius:9px;
+        padding:11px 14px;
+        margin:10px 0 16px;
+        color:#174e6d;
+        min-height:84px;
+      }
+      .legend{
+        display:grid;
+        grid-template-columns:1fr 1fr;
+        gap:14px 22px;
+      }
+      .legend div{
+        display:flex;
+        gap:10px;
+        align-items:flex-start;
+      }
+      .legend span{font-size:13px}
+      .legend b{
+        display:block;
+        margin-bottom:2px;
+      }
+      .icon{
+        flex:none;
+        display:grid;
+        place-items:center;
+        width:44px;
+        height:36px;
+        color:#14516e;
+        background:#ecf5fa;
+        border-radius:9px;
+        font-weight:700;
+        font-size:13px;
+      }
+      .icon.r{background:#233e51}
+      .r .ring{
+        color:white;
+        width:26px;
+        height:26px;
+        font-size:13px;
+        border-width:2px;
+      }
+      .icon svg{
+        width:17px;
+        fill:currentColor;
+      }
+      .example-track{
+        width:29px;
+        height:4px;
+        border-radius:6px;
+        background:linear-gradient(
+          90deg,#0075b9 60%,#c6dae3 60%
+        );
+      }
+      footer{
+        margin-top:17px;
+        border-top:1px solid #dde5e8;
+        padding-top:12px;
+        font-size:12px;
+      }
+      #demo{
+        font-weight:650;
+        color:#006aa5;
+        margin-top:8px;
+        min-height:30px;
+        text-align:left;
+      }
+      #demo:hover{text-decoration:underline}
+      button:focus-visible{
+        outline:3px solid #ffab20;
+        outline-offset:2px;
+      }
+      .bar button:focus-visible{outline-offset:0}
+      #info{line-height:1.45}
+      #digit{
+        border:0;
+      }
+      #digit span{
+        display:grid;
+        place-items:center;
+        width:28px;
+        height:28px;
+        border-radius:50%;
+        background:#1d3545;
+        color:white;
+        font-size:17px;
+      }
+      @media(max-width:570px){
+        .legend{grid-template-columns:1fr}
+        .scene{height:140px}
+        .bar{padding-inline:5px}
+        .bar button{min-width:35px}
+        #pos{padding-inline:4px;font-size:11px}
+      }
+      @media(max-width:430px){
+        aside{min-height:120px}
+      }
+      @media(prefers-reduced-motion:reduce){
+        .track i{transition:none}
+      }
+    `;
+
+    box.innerHTML=`
+      <section id="help">
+
+        <h2>So funktioniert die automatische Tour</h2>
+
+        <p>
+          Die Tour führt deine Besucher von Panorama zu Panorama.
+          Du legst die Route fest und entscheidest, wann das Bild
+          wechselt – nach einer bestimmten Zeit, einer Drehung oder
+          dem letzten Highlight. Drehung und Highlights lassen sich
+          auch kombinieren.
+        </p>
+
+        <div class="scene">
+
+          <svg class="view"
+               viewBox="0 0 760 160"
+               preserveAspectRatio="xMidYMid slice"
+               aria-hidden="true">
+
+            <defs>
+              <linearGradient id="ridge" x2="0" y2="1">
+                <stop stop-color="#4f8498"/>
+                <stop offset="1" stop-color="#214f65"/>
+              </linearGradient>
+
+              <g id="tree">
+                <path d="M0 0l-6 13h3l-6 10h4l-6 12h22L5 23h4L3 13h3Z"/>
+                <path d="M-1 35h2v5h-2z"/>
+              </g>
+            </defs>
+
+            <circle cx="465" cy="48" r="20" fill="#fff9dc"/>
+
+            <path fill="#90aeb7"
+              d="M0 88L113 27 171 51 214 36 324 75
+                 366 60 458 82 531 41 558 50 640 15 760 66V96H0Z"/>
+
+            <path fill="url(#ridge)"
+              d="M0 23Q87 44 179 66T373 94H0Z
+                 M760 27Q676 44 590 68T425 94H760Z"/>
+
+            <path
+              d="M0 93H760M415 98h90m-62 5h47m-37 6h20
+                 m-86 10h115m-100 10h95m-250-26h57
+                 m-112 18h89m275-13h60"
+              stroke="#fff4cc"
+              stroke-opacity=".6"
+              stroke-width="2"/>
+
+            <g fill="#17465a">
+              <path d="M0 75Q130 90 255 148L310 160H0Z
+                       M760 61Q641 76 536 139L490 160H760Z"/>
+              <g id="forest"></g>
+            </g>
+
+            <path d="M327 36q5-4 9 2 4-6 10-4m-37 16q4-3 7 1 4-4 7-3"
+              stroke="#39586c" fill="none" stroke-width="1.6"/>
+          </svg>
+
+          <span class="tag">Beispiel · Seerundgang</span>
+
+          <div class="bar"
+               role="group"
+               aria-label="Wiedergabe ausprobieren">
+
+            <button type="button" id="prev"
+              title="Zurück"
+              aria-label="Vorheriges Panorama"></button>
+
+            <button type="button" id="play"
+              aria-label="Abspielen"></button>
+
+            <button type="button" id="next"
+              title="Weiter"
+              aria-label="Nächstes Panorama"></button>
+
+            <button type="button" id="pos"
+              aria-label="Position erklären">Pano 2/4</button>
+
+            <button type="button" id="counter"
+              aria-label="Ring erklären">
+              <span class="ring" id="digit">
+                <span id="number">3</span>
+              </span>
+            </button>
+
+            <div class="track">
+              <i id="fill"></i>
+            </div>
+
+          </div>
+        </div>
+
+        <aside>
+          <div id="info" aria-live="polite">
+            Drücke auf ▶, um den Ablauf zu testen.
+            Mit den Pfeilen wechselst du das Panorama.
+            Tippe auf die Zahl im Ring, um ihre Bedeutung zu sehen.
+          </div>
+
+          <button type="button" id="demo">
+            Blauen Countdown ausprobieren
+          </button>
+        </aside>
+
+        <div class="legend">
+
+          <div>
+            <strong class="icon" id="arrows"></strong>
+            <span>
+              <b>Zurück und weiter</b>
+              Zum vorherigen oder nächsten Panorama der Route wechseln.
+            </span>
+          </div>
+
+          <div>
+            <strong class="icon" id="playicons"></strong>
+            <span>
+              <b>Start und Pause</b>
+              Die Tour anhalten oder fortsetzen.
+              Pause stoppt auch den Countdown.
+            </span>
+          </div>
+
+          <div>
+            <strong class="icon">2/4</strong>
+            <span>
+              <b>Position in der Tour</b>
+              Du bist beim zweiten von vier Panoramen.
+            </span>
+          </div>
+
+          <div>
+            <strong class="icon">
+              <i class="example-track"></i>
+            </strong>
+            <span>
+              <b>Fortschrittsbalken</b>
+              Zeigt, wie weit die Wiedergabe im aktuellen Panorama ist.
+            </span>
+          </div>
+
+          <div>
+            <strong class="icon r">
+              <i class="ring">3</i>
+            </strong>
+            <span>
+              <b>Türkis · Offene Highlights</b>
+              Noch drei Highlights sind offen.
+              Nach jedem abgeschlossenen Highlight sinkt die Zahl um eins.
+            </span>
+          </div>
+
+          <div>
+            <strong class="icon r">
+              <i class="ring blue">5</i>
+            </strong>
+            <span>
+              <b>Blau · Sekunden bis zum Wechsel</b>
+              Bei 0 beginnt der Wechsel.
+              Drücke auf Pause, wenn du länger bleiben möchtest.
+            </span>
+          </div>
+
+        </div>
+
+        <footer>
+          Die Vorschau zeigt „Alle Highlights“ mit aktiviertem Countdown.
+          Das Beispiel ändert keine Einstellungen.
+        </footer>
+
+      </section>
+    `;
+
+    try{
+      const sheet=new CSSStyleSheet();
+      sheet.replaceSync(css);
+      box.adoptedStyleSheets=[sheet];
+    }catch(e){
+      const style=document.createElement('style');
+      style.textContent=css;
+      box.prepend(style);
+    }
+
+    byId('pv-options').before(host);
+
+    box.addEventListener('click',ev=>{
+      ev.stopPropagation();
+    });
+
+    box.addEventListener('keydown',ev=>{
+      if(ev.key==='Enter'||ev.key===' '){
+        ev.stopPropagation();
+      }
+    });
+
+    const get=id=>box.getElementById(id);
+
+    for(let i=0;i<60;i++){
+
+      const x=i*4.4;
+      const h=23+20*Math.sin(i*12.7);
+      const y=80+x*x*.00095;
+
+      for(const side of [0,1]){
+
+        const tree=document.createElementNS(
+          'http://www.w3.org/2000/svg','use'
+        );
+
+        tree.setAttribute('href','#tree');
+
+        tree.setAttribute(
+          'transform',
+          'translate('+(side?760-x:x)+' '+(y-h)+') scale('+h/35+')'
+        );
+
+        get('forest').append(tree);
+      }
+    }
+
+    const paths={
+      prev:'M5 5h2v14H5z M19 5v14L8 12z',
+      next:'M17 5h2v14h-2z M5 5l11 7-11 7z',
+      play:'M6 3.5L20 12 6 20.5Z',
+      pause:'M5 4h5v16H5z M14 4h5v16h-5z'
+    };
+
+    function icon(k){
+      return '<svg viewBox="0 0 24 24" aria-hidden="true">'+
+        '<path d="'+paths[k]+'"/></svg>';
+    }
+
+    for(const k of ['prev','next']){
+      get(k).innerHTML=icon(k);
+    }
+
+    for(const [k,a,b] of [
+      ['arrows','prev','next'],
+      ['playicons','play','pause']
+    ]){
+      get(k).style.display='flex';
+      get(k).style.justifyContent='center';
+      get(k).innerHTML=icon(a)+icon(b);
+    }
+
+    let pano=2;
+    let t=0;
+    let run=false;
+    let timer=null;
+
+    const initial=get('info').textContent.trim();
+
+    function reset(step){
+      pano=(pano+step+3)%4+1;
+      t=0;
+    }
+
+    function draw(text){
+
+      const blue=t>=7;
+
+      const n=blue
+        ? 12-t
+        : 3-Math.floor(t/2);
+
+      const part=blue?n/5:n/3;
+
+      get('pos').textContent='Pano '+pano+'/4';
+
+      get('number').textContent=String(n);
+
+      get('digit').style.background=
+        'conic-gradient('+
+        (blue?'#36b9ff':'#36d6b0')+
+        ' '+part*100+'%,#ffffff38 0)';
+
+      get('counter').setAttribute(
+        'aria-label',
+        (blue?'Sekunden bis zum Wechsel ':'Offene Highlights ')+n
+      );
+
+      get('fill').style.width=
+        Math.min(100,t/6*100)+'%';
+
+      get('play').innerHTML=icon(run?'pause':'play');
+
+      get('play').setAttribute(
+        'aria-label',
+        run?'Pausieren':'Abspielen'
+      );
+
+      if(text!==undefined){
+
+        const message=text||(
+          blue
+            ? 'Der blaue Ring zählt die Sekunden bis zum nächsten Panorama. Mit Pause kannst du den Wechsel anhalten.'
+            : n
+              ? 'Der türkise Ring zählt die offenen Highlights in diesem Panorama. Im Beispiel wird alle zwei Sekunden eines abgeschlossen.'
+              : 'Alle Highlights sind erledigt. Gleich beginnt der Countdown.'
+        );
+
+        if(get('info').textContent!==message){
+          get('info').textContent=message;
+        }
+      }
+    }
+
+    function shown(){
+      return !host.hidden &&
+        !panel.hidden &&
+        !editor.hidden &&
+        !document.hidden &&
+        !byId('pv-enabled').checked &&
+        host.isConnected;
+    }
+
+    function schedule(){
+
+      clearInterval(timer);
+      timer=null;
+
+      if(run){
+
+        timer=setInterval(()=>{
+
+          if(!shown()){
+            stop();
+            return;
+          }
+
+          if(++t>=12){
+            reset(1);
+          }
+
+          draw('');
+
+        },1000);
+      }
+    }
+
+    get('play').onclick=()=>{
+
+      run=!run;
+
+      draw(
+        run?'':
+        'Die Tour ist angehalten. Mit ▶ setzt du sie an dieser Stelle fort.'
+      );
+
+      schedule();
+    };
+
+    get('prev').onclick=()=>{
+
+      reset(-1);
+
+      draw(
+        'Vorheriges Panorama der Route. Die Zählung beginnt von vorn.'
+      );
+
+      schedule();
+    };
+
+    get('next').onclick=()=>{
+
+      reset(1);
+
+      draw(
+        'Nächstes Panorama der Route. Die Zählung beginnt von vorn.'
+      );
+
+      schedule();
+    };
+
+    get('pos').onclick=()=>{
+
+      draw(
+        'Panorama '+pano+
+        ' von 4. Diese Zahl ändert sich erst beim Panoramawechsel.'
+      );
+    };
+
+    get('counter').onclick=()=>draw('');
+
+    get('demo').onclick=()=>{
+
+      t=7;
+      run=true;
+
+      draw('');
+      schedule();
+    };
+
+    function stop(){
+
+      clearInterval(timer);
+
+      timer=null;
+      run=false;
+      t=0;
+      pano=2;
+
+      draw(initial);
+    }
+
+    function sync(){
+
+      host.hidden=byId('pv-enabled').checked;
+
+      host.style.display=host.hidden?'none':'block';
+
+      if(!shown())stop();
+    }
+
+    const observer=new MutationObserver(sync);
+
+    for(const node of [editor,panel]){
+
+      observer.observe(node,{
+        attributes:true,
+        attributeFilter:['hidden']
+      });
+    }
+
+    document.addEventListener('visibilitychange',sync);
+    window.addEventListener('pagehide',stop);
+
+    stop();
+
+    return {sync,stop};
+
+  })();
+
   function ppiPlaybackRefresh(){
     explainOrder();
 
@@ -4661,11 +5321,13 @@
     const mode=field('mode').value;
 
     field('options').hidden=!field('enabled').checked;
+    pvGuide.sync();
 
     field('angle-row').hidden=
       mode!=='angle' && mode!=='both';
 
     field('time-row').hidden=mode!=='time';
+    pvHiddenBox.hidden=mode!=='highlights' && mode!=='both';
 
     field('resume').hidden=!field('pause').checked;
 
@@ -4696,7 +5358,25 @@
 
   /* PPI PLAYBACK PERSISTENCE V5C3 */
 
+  const pvHiddenBox=document.createElement('div');
+  pvHiddenBox.hidden=true;
+  const pvHiddenLabel=document.createElement('label');
+  pvHiddenLabel.className='pv-line';
+  pvHiddenLabel.textContent='Unsichtbare Kameraziele berücksichtigen';
+  const pvHiddenInput=document.createElement('input');
+  pvHiddenInput.type='checkbox';
+  pvHiddenInput.id='pv-hiddenTargets';
+  pvHiddenInput.setAttribute('role','switch');
+  pvHiddenInput.setAttribute('aria-describedby','pv-hidden-help');
+  pvHiddenLabel.append(pvHiddenInput);
+  const pvHiddenHelp=document.createElement('p');
+  pvHiddenHelp.id='pv-hidden-help';
+  pvHiddenHelp.textContent='Ausgeblendete Highlights zählen mit, wenn Kamera aktiv ist. Sind beide Haken aus, wird das Highlight übersprungen.';
+  pvHiddenBox.append(pvHiddenLabel,pvHiddenHelp);
+  byId('pv-hint').after(pvHiddenBox);
+
   const pvKeys=[
+    'hiddenTargets',
     'enabled',
     'start',
     'order',
@@ -4960,6 +5640,7 @@
   /* END PPI PLAYBACK PERSISTENCE V5C3 */
 
   function ppiPlaybackReset(){
+    pvGuide.stop();
 
     const panel=byId('ppi-step-playback');
 

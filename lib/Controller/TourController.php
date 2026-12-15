@@ -308,7 +308,7 @@ final class TourController extends Controller {
 
         $v=json_decode($raw,true,4);
 
-        if (!is_array($v) || count($v)!==12+(int)array_key_exists("route",$v)+(int)array_key_exists("exits",$v)+(int)array_key_exists("transit",$v)) {
+        if (!is_array($v) || count($v)!==12+(int)array_key_exists("route",$v)+(int)array_key_exists("exits",$v)+(int)array_key_exists("transit",$v)+(int)array_key_exists("hiddenTargets",$v)) {
             return null;
         }
 
@@ -358,6 +358,9 @@ final class TourController extends Controller {
             return null;
         }
 
+        if (array_key_exists('hiddenTargets',$v) && !is_bool($v['hiddenTargets'])) {
+            return null;
+        }
         if (array_key_exists('transit',$v)) {
             $pass=json_decode($raw,false,4)->transit ?? null;
             if (!is_array($pass) || count($pass)!==2 || !is_int($pass[0]) ||
@@ -3012,6 +3015,7 @@ final class TourController extends Controller {
                             'route',
                             'exits',
                             'transit',
+                            'hiddenTargets',
                             'time',
                             'repeat',
                             'pause',

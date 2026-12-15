@@ -713,6 +713,18 @@
 
   /* END PPI CINEMATIC MOTION V1.1 */
 
+  function wrapDescription(el){
+    if(!el)return;
+    const css=el.style;
+    css.setProperty('box-sizing','border-box','important');
+    css.setProperty('min-width','0','important');
+    css.setProperty('max-width','100%','important');
+    css.setProperty('white-space','pre-wrap','important');
+    css.setProperty('overflow-wrap','anywhere','important');
+    css.setProperty('overflow-x','hidden','important');
+    css.setProperty('overflow-y','auto','important');
+  }
+
   function ppiReadPosition(){
 
     const panel=byId('ppi-cinematic-info');
@@ -953,6 +965,7 @@
 
     const body=byId('ppi-cinematic-info-text');
 
+    wrapDescription(body);
     body.textContent=text;
     body.scrollTop=0;
 
@@ -1397,8 +1410,9 @@
 
     button.disabled=!hasDescription;
 
-    byId('ppi-public-highlight-info-text')
-      .textContent=description;
+    const infoText=byId('ppi-public-highlight-info-text');
+    wrapDescription(infoText);
+    infoText.textContent=description;
 
     ppiHighlightInfoSetOpen(false);
 
@@ -4242,6 +4256,21 @@
     window.addEventListener('resize',rest);
     paint();
   }
+  // V5G.11 - keep the native return link and its activation.
+  for(const home of document.querySelectorAll('a[href*="#ppi-tour-card-"]')){
+    if(!/^#ppi-tour-card-[a-f0-9]{64}$/.test(home.hash))continue;
+    if(home.origin!==location.origin)continue;
+    const matchHomeShape=()=>{
+      const radius=getComputedStyle(cinemaToggle).borderRadius;
+      if(radius)home.style.setProperty('border-radius',radius,'important');
+    };
+    matchHomeShape();
+    window.addEventListener('resize',matchHomeShape,{passive:true});
+    home.style.setProperty('border-color','transparent','important');
+    home.style.setProperty('color','#fff','important');
+    if(!home.getAttribute('aria-label'))home.setAttribute('aria-label','Zurück zur Startseite');
+    menuGlass(home);
+  }
   menuGlass(cinemaToggle);
   if(mobile())menuGlass(gyroGrip);
 
@@ -5039,6 +5068,7 @@
     n.title.textContent=name;
     n.label.title=name;
 
+    wrapDescription(n.description);
     n.description.textContent=description;
 
     /* PPI COMPACT TOWN SIGN V4.7 */
@@ -5750,7 +5780,8 @@
   function ppiAnchorUpdate(view){
     if(timed?.omit())return;
     if(introAt===null)return;
-    if(timed?.leaving())return;
+    const exiting=timed?.leaving();
+    if(exiting && !timed.fadingAnchors())return;
 
     if(!ppiUsesAnchoredHighlight() ||
        display.showHighlights===false ||
@@ -5835,6 +5866,7 @@
       }
 
       let state=ppiAnchorStates.get(index);
+      if(exiting && (!state || state.fresh))continue;
 
       const valid=Number.isFinite(item?.fov) &&
         item.fov>0 && item.fov<180;
@@ -6172,6 +6204,9 @@
 
         n.cardLine.setAttribute('hidden','');
       }
+
+      // Keep tracking the panorama while the exit animation owns opacity.
+      if(exiting)continue;
 
       // Finish geometry before starting the fade-in.
 
@@ -7242,7 +7277,8 @@
       ring.append(c);
       return c;
     }
-    circle('white').setAttribute('stroke-opacity','0.40');
+    const rim=circle('white');
+    rim.setAttribute('stroke-opacity','0.40');
     const arc=circle('#36B9FF');
     arc.setAttribute('transform','rotate(-90 18 18)');
     arc.setAttribute('pathLength','100');
@@ -7329,7 +7365,7 @@
       const fading=el=>el?.getAnimations?.().some(a=>
         a.pending || a.playState==='running');
       if(ppiReadState || film?.dataset.visible==='true' ||
-         performance.now()<ppiReadNextTime || fading(film) ||
+         performance.now()<ppiReadNextTime-(leaving()?500:0) || fading(film) ||
          (panel?.dataset.visible==='true' && card && !card.hidden) ||
          (panel?.dataset.visible==='false' && fading(panel)) ||
          [...ppiAnchorStates.values()].some(x=>x.open)){
@@ -7337,14 +7373,33 @@
         return true;
       }
       if(quiet===null)return false;
+      if(leaving())quiet=Math.min(quiet,300);
       if(quiet>0){quiet=Math.max(0,quiet-dt);return true;}
       quiet=null;
       return false;
     }
 
+    // V5G.8 - pending highlights share the countdown ring
+    let openCount=null, pulse=0;
+    function pulseRing(rest){
+      clearTimeout(pulse);
+      pulse=0;
+      if(rest!==null){
+        pulse=setTimeout(()=>{
+          pulse=0;
+          shade();
+        },1800);
+      }
+    }
     function shade(){
-      clock.style.maxWidth=digits?'36px':'0px';
-      clock.style.opacity=digits?'1':'0';
+      const visible=digits>0 || openCount!==null;
+      clock.style.maxWidth=visible?'36px':'0px';
+      const lit=digits>0 || bright || pulse!==0;
+      const ms=digits?600:lit?220:850;
+      clock.style.transition=reduced.matches?'none':
+        'opacity '+ms+'ms ease, max-width 200ms ease';
+      clock.style.opacity=visible?(lit?'1':'0.32'):'0';
+      clock.setAttribute('aria-hidden',String(!visible));
     }
 
     function meter(ready=false,dt=0){
@@ -7357,7 +7412,7 @@
       if(hold && timedMode)left=Math.max(left,Math.min(duration,limit));
       const portion=total?1-pending.size/total:1;
       let progress=timedMode?1-left/duration:
-        (!autoEnabled||gyroEnabled)?stalled/duration:
+        v.mode!=='both' && (!autoEnabled||gyroEnabled)?stalled/duration:
         v.mode==='highlights'?portion:Math.min(portion,radiansDone/target);
       let ms=0;
       if(!hold && limit && timedMode){
@@ -7378,16 +7433,37 @@
         }else if(ms>0 && ms<=3000)prepare(id);
       }
       const n=Math.ceil(ms/1000);
-      if(n || digits){
+      const rest=!n && !digits && total && !passing && wantsText &&
+        (!ready || (directFinish() && !limit)) && state!=='end' && state!=='error' ? pending.size : null;
+      const changed=rest!==openCount || n!==digits;
+      const moving=!reduced.matches && state==='run';
+      if(rest!==null && changed){
+        arc.style.transition=moving && openCount!==null
+          ?'stroke-dashoffset 450ms ease-in-out':'none';
+        rim.setAttribute('stroke','#36D6B0');
+        arc.setAttribute('stroke','#36D6B0');
+        arc.style.strokeDashoffset=String(-100*(1-rest/total));
+        number.textContent=String(rest);
+        clock.setAttribute('aria-label','Offene Highlights: '+rest);
+      }else if(n || digits){
         const fresh=!digits || ms>ringStart;
         if(fresh)ringStart=ms;
-        const smooth=!fresh && !reduced.matches && state==='run';
-        arc.style.transition=smooth?'stroke-dashoffset 150ms linear':'none';
+        const effects=[];
+        if(moving && !fresh)effects.push('stroke-dashoffset 150ms linear');
+        if(moving)effects.push('stroke 400ms ease');
+        arc.style.transition=effects.join(',')||'none';
+        rim.setAttribute('stroke','white');
+        arc.setAttribute('stroke','#36B9FF');
         arc.style.strokeDashoffset=String(-100*(1-ms/(ringStart||1)));
+        if(n && changed){
+          number.textContent=String(n);
+          clock.setAttribute('aria-label','Sekunden bis zum nächsten Panorama: '+n);
+        }
       }
-      if(n!==digits){
+      if(changed){
+        pulseRing(rest);
+        openCount=rest;
         digits=n;
-        if(n)number.textContent=String(n);
         glow(bright);
       }
       return !hold && ready && ms===0;
@@ -7409,7 +7485,6 @@
       const active=digits>0;
       on=on||active;
       fill.style.transition=reduced.matches?'none':'transform 150ms linear';
-      clock.style.transition=reduced.matches?'none':(active?'opacity 600ms, max-width 200ms':'opacity 200ms, max-width 200ms');
       shade();
 
       const speed=
@@ -7588,7 +7663,7 @@
         !repeat && i>=n-1;
 
       count.textContent=
-        (i<0?'–':i+1)+' / '+n;
+        'Pano '+(i<0?'–':i+1)+'/'+n;
 
       glow(bright);
     }
@@ -7818,6 +7893,10 @@
       exit=null;
     }
 
+    function fadingAnchors(){
+      return exit?.fades.some(a=>a.pending || a.playState==='running');
+    }
+
     function leaving(){
 
       return Boolean(
@@ -7851,7 +7930,8 @@
         const pitchTime=Math.abs(exit.to.pitch-exit.from.pitch)/highlightPitchMaxRate;
         const zoomTime=Math.abs(exit.to.fov-exit.from.fov)/autoZoomMaxRate;
         exit.seconds=Math.max(4,4/3*pitchTime,4/3*zoomTime);
-        exit.phase=0;
+        exit.phase=Math.abs(actual.pitch-exit.to.pitch)<=0.002 &&
+          Math.abs(actual.fov-exit.to.fov)<=0.1 ? 1 : 0;
         exit.quiet=null;
       }
 
@@ -7868,6 +7948,10 @@
           exit.from.fov+
           (exit.to.fov-exit.from.fov)*t
       };
+    }
+
+    function directFinish(){
+      return v.mode==='highlights' && !passing && total>0 && !pending.size;
     }
 
     function afterPresentation(dt){
@@ -7902,7 +7986,8 @@
         if(
           autoEnabled &&
           !gyroEnabled &&
-          ppiInfoIndex>=0
+          ppiInfoIndex>=0 &&
+          byId('ppi-public-highlight-info-card')?.hidden===false
         ){
           return false;
         }
@@ -7910,7 +7995,7 @@
         exit={
           plan:null,
           quiet:null,
-          fades:[]
+          elapsed:0, fades:[]
         };
 
         // Verankerte Highlights und Ortsschilder
@@ -7954,6 +8039,7 @@
 
       const panel=byId('ppi-public-highlight-info');
 
+      exit.elapsed+=dt;
       // Vollständiges Ausblenden abwarten.
 
       if(
@@ -7964,13 +8050,18 @@
         panel?.getAnimations?.().some(
           a=>a.playState==='running'
         ) ||
-        performance.now()<ppiReadNextTime
-      ){
+        performance.now()<ppiReadNextTime-500
+      )return false;
 
-        exit.quiet=null;
+      const film=byId('ppi-cinematic-info');
+      return exit.elapsed>=500 && film?.dataset.visible!=='true' &&
+        !film?.getAnimations?.().some(a=>a.pending || a.playState==='running');
+    }
 
-        return false;
-      }
+    // V5G.10 - camera recovery and countdown run in parallel.
+    function cameraReady(dt){
+      if(!exit || !leaving() || !autoEnabled || gyroEnabled ||
+         reduced.matches || !autoHighlightPlan?.points.length)return true;
 
       // Tatsächliche Kameraposition prüfen.
 
@@ -7999,8 +8090,7 @@
         }
       }
 
-      // Drei Sekunden Nachlauf erst nach
-      // vollständiger Kamerarückführung.
+      // Brief settling time after camera recovery.
 
       if(exit.quiet===null){
 
@@ -8011,7 +8101,7 @@
         exit.quiet+=dt;
       }
 
-      return exit.quiet>=3000;
+      return exit.quiet>=500;
     }
 
     // END PPI V5E1
@@ -8029,10 +8119,7 @@
       presented=false;
       if(passing)return;
 
-      if(
-        !wantsText ||
-        display.showHighlights===false
-      )return;
+      if(!wantsText)return;
 
       const image=tour.images.find(
         x=>Number(x.id)===Number(current)
@@ -8045,16 +8132,22 @@
       image.highlights.slice(0,20).forEach(
         (item,i)=>{
 
+          if(!item)return;
+          const hidden=item.visible===false;
+          if(hidden){
+            if(v.hiddenTargets!==true || item.cameraEnabled===false ||
+               reduced.matches || !Number.isFinite(item.fov) ||
+               item.fov<=0 || item.fov>=180)return;
+          }else if(display.showHighlights===false)return;
           if(
-            !ppiHighlightIsVisible(item) ||
-            item.cameraEnabled===false ||
+            Math.abs(item.yaw)>Math.PI || Math.abs(item.pitch)>1.54 ||
             !Number.isFinite(item.yaw) ||
             !Number.isFinite(item.pitch)
           )return;
 
           pending.set(i,{
             item,
-            text:!!item.description?.trim(),
+            hidden, text:!hidden && !!item.description?.trim(),
             shown:0
           });
         }
@@ -8099,7 +8192,26 @@
 
         for(const [i,h] of pending){
 
-          if(h.text){
+          if(h.hidden){
+            const cam=sphere.getView();
+            const d=h.item.yaw-cam.yaw;
+            const angle=Math.abs(Math.atan2(Math.sin(d),Math.cos(d)));
+            const zoom=sphere.getDeviceFovForSavedView(h.item.fov);
+            const near=autoEnabled && !gyroEnabled && !!autoFrame &&
+              !reduced.matches && angle<=17*Math.PI/180 &&
+              Math.abs(cam.pitch-h.item.pitch)<=6*Math.PI/180 &&
+              Math.abs(cam.fov-zoom)<=8;
+            if(!near){
+              h.active=false;
+              h.shown=0;
+              h.center=false;
+              continue;
+            }
+            if(h.active)h.shown+=dt;
+            h.active=true;
+            if(angle<=3*Math.PI/180)h.center=true;
+            if(!h.center || h.shown<3000)continue;
+          }else if(h.text){
 
             // Erst nach vollständiger Lesezeit.
 
@@ -8224,6 +8336,15 @@
 
         stalled+=dt;
 
+        if(v.mode==='both'){
+          if(!pending.size && radiansDone+1e-8>=target)return true;
+          if(stalled>=duration){
+            stalled=0;
+            change('pause');
+            setMessage('Tour pausiert. Für Rotation und Highlights bitte Autorotation einschalten oder das nächste Panorama wählen.');
+          }
+          return false;
+        }
         return stalled>=duration;
       }
 
@@ -8333,11 +8454,12 @@
 
         left=Math.max(0,left-elapsed);
 
-        if(
-          meter(readyToAdvance(elapsed) &&
-          afterPresentation(elapsed) &&
-          !(v.read && ppiReadState),elapsed)
-        ){
+        const ready=readyToAdvance(elapsed) &&
+          afterPresentation(elapsed) && !(v.read && ppiReadState);
+        // V5G.10.1 - meter owns the deadline when a countdown is enabled.
+        const countdown=spanMs>0 && !passing && (repeat || index()<sequence.length-1);
+        const settled=countdown || cameraReady(elapsed);
+        if(meter(ready,elapsed) && settled){
 
           const ids=sequence.map(
             x=>Number(x.id)
@@ -8370,7 +8492,7 @@
             return;
           }
 
-          if(waiting(target,elapsed)){
+          if(!countdown && waiting(target,elapsed)){
             timer=setTimeout(tick,150);
             return;
           }
@@ -8413,6 +8535,10 @@
       hasTargets=pending.size>0;
       quiet=null;
       forecastWait=0;
+      pulseRing(null);
+      openCount=null;
+      digits=0;
+      ringStart=0;
       total=pending.size;
       remaining=null;
 
@@ -8537,6 +8663,7 @@
       'pagehide',
       ()=>{
 
+        pulseRing(null);
         state='closed';cancelBlend?.();discard();
 
         clear();
@@ -8544,7 +8671,7 @@
       {once:true}
     );
 
-    timed={passing:()=>passing,omit:()=>passing && !passText,
+    timed={fadingAnchors,passing:()=>passing,omit:()=>passing && !passText,
       noRead:()=>passing && (!passText || left===0),
       playing:()=>state==='run',nextId,begin,fail,turn,leaving,returnTarget,interruptCountdown,
       usesHighlights:wantsText,
