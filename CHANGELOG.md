@@ -1,3 +1,36 @@
+## 0.4.76
+
+### Neue Funktionen
+
+- Automatische Wiedergabe virtueller 360°-Touren mit optionalem Start beim Öffnen und wiederholter Wiedergabe.
+- Eigener Bereich „Wiedergabe“ im Tour-Editor mit interaktiver Funktionsübersicht bei deaktivierter automatischer Tour.
+- Individuelle Panorama-Reihenfolge mit Drag-and-drop, Sortierpfeilen und optionalem Überspringen einzelner Panoramen.
+- Automatische Routenberechnung anhand vorhandener Verknüpfungen mit bevorzugten Ausgängen und visueller Routenvorschau.
+- Einstellbare Durchgangszeiten für bereits besuchte Panoramen.
+- Panoramawechsel nach Anzeigedauer, Drehwinkel, abgeschlossenen Highlights oder einer Kombination aus Drehwinkel und Highlights.
+- Optionale Berücksichtigung unsichtbarer Highlights mit aktivierter Kamerasteuerung.
+- Konfigurierbarer Countdown mit animiertem Fortschrittsring und Anzeige der verbleibenden Highlights.
+- Wiedergabesteuerung mit vorherigem und nächstem Panorama, Pause, Fortsetzung und Panorama-Positionsanzeige.
+- Automatische Wiedergabepause bei Benutzerinteraktionen mit einstellbarer Fortsetzung.
+
+### Verbesserungen
+
+- Fließende WebGL-Übergänge während der automatischen Panoramadrehung für Überblenden, Bewegung und Kreisblende auf unterstützten Geräten.
+- Optimiertes Vorladen nachfolgender Panoramen und schrittweise Übertragung der Bilddaten an die Grafikkarte.
+- Verbesserte Abstimmung der Kamerabewegungen, Highlight-Lesezeiten und Panoramawechsel.
+- Vorausschauende Berücksichtigung bevorstehender Highlight-Beschreibungen beim Countdown.
+- Sanfteres, zeitversetztes Einblenden von Highlights und Verknüpfungspunkten.
+- Einheitliches transparentes Glasdesign für Wiedergabesteuerung, Menü, Titelfenster, Autorotation und Rückkehr zur Startseite.
+- Verbesserte mobile Darstellung und Bedienung des Tour-Editors.
+- Separate Speicherung der Wiedergabeeinstellungen für jede Tour mit Prüfung der Eingabewerte und Schutz vor konkurrierenden Änderungen.
+
+### Fehlerbehebungen
+
+- Verbesserte zeitliche Abstimmung zwischen Highlight-Präsentation, Countdown und Panoramawechsel.
+- Korrigiertes automatisches Öffnen des oberen Menüs bei aufeinanderfolgenden Panoramawechseln.
+- Verbesserte Darstellung längerer Highlight-Beschreibungen.
+- Präzisere Berücksichtigung von Highlights ohne Beschreibung bei der automatischen Wiedergabe.
+
 ## 0.4.75
 
 ### Neue Funktionen

@@ -37,6 +37,17 @@ Ob Urlaubserinnerungen, Immobilienrundgänge, Landschaftspanoramen oder virtuell
 - Automatische Speicherung während der Bearbeitung
 - Optionaler Zugriff über das Nextcloud-App-Menü
 
+### ▶ Automatische 360°-Touren
+
+- Virtuelle Rundgänge automatisch abspielen und optional wiederholen
+- Individuelle Panorama-Reihenfolge festlegen oder vorhandenen Verknüpfungen folgen
+- Berechnete Rundgänge vorab in einer visuellen Routenvorschau prüfen
+- Panoramawechsel nach Zeit, Drehwinkel oder abgeschlossenen Highlights steuern
+- Highlight-Beschreibungen und Kamerabewegungen in den Tourablauf einbeziehen
+- Countdown, Lesezeiten und automatische Fortsetzung individuell einstellen
+- Wiedergabe jederzeit pausieren, fortsetzen oder zum nächsten Panorama wechseln
+- Transparente Wiedergabesteuerung mit animierten Fortschrittsanzeigen
+
 ### 🎬 Dynamische Autorotation und Kinomodus
 
 **Erlebe virtuelle Rundgänge mit einer sanften automatischen Kamerafahrt.**
@@ -108,7 +119,7 @@ Die App verwendet für öffentliche Inhalte serverseitige Zugriffsprüfungen. Wa
 
 Entdecke deine Panoramabilder aus einer neuen Perspektive und verwandle einzelne Aufnahmen in interaktive virtuelle Erlebnisse – direkt in deiner Nextcloud.
   ]]></description>
-  <version>0.4.75</version>
+  <version>0.4.76</version>
   <licence>AGPL-3.0-or-later</licence>
   <author>Stefan Sührer</author>
   <namespace>PhotospherePhotosIntegration</namespace>

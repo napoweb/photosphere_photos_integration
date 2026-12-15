@@ -32,6 +32,52 @@ Unter **Gespeicherte Wasserzeichen → Ordnerzuweisungen** lassen sich Ordner ü
 
 Angemeldete Benutzer können eigene Touren aus ihren berechtigten Panorama-Dateien zusammenstellen, Bilder mit Hotspots verknüpfen und Touren verwalten. Öffentliche Tourfreigaben besitzen eigenständige Links und können je nach Freigabe mit Passwort, Ablaufdatum und Aktivierungsstatus verwaltet werden. Die bestehende Tourenübersicht kann optional über einen zusätzlichen Eintrag im Nextcloud-App-Menü geöffnet werden.
 
+## Automatische Wiedergabe von 360°-Touren
+
+Im Tour-Editor lässt sich unter **Wiedergabe** für jede Tour ein eigener automatischer Rundgang konfigurieren. Bei deaktivierter automatischer Tour erklärt eine interaktive Vorschau die Bedienelemente.
+
+### Start und Reihenfolge
+
+- **Beim Öffnen starten** beginnt die Wiedergabe beim Aufruf der Tour.
+- **Reihenfolge der Übersicht** verwendet die vorhandene Panorama-Reihenfolge.
+- **Individuelle Route** ermöglicht eine eigene Sortierung und das Überspringen ausgewählter Panoramen. Die Panorama-Übersicht bleibt unverändert.
+- **Verknüpfungen folgen** berechnet den Rundgang anhand der vorhandenen Verbindungen. Bei gleich kurzen Wegen können bevorzugte Ausgänge festgelegt werden.
+- **Tour wiederholen** startet nach dem letzten Panorama einen weiteren Durchlauf.
+
+Bereits besuchte Panoramen können als verkürzte Durchgangsstationen dienen, wenn sie für den Weg zum nächsten Ziel benötigt werden.
+
+### Bedingungen für den Panoramawechsel
+
+| Einstellung | Verhalten |
+|---|---|
+| Anzeigedauer | Wechsel nach der festgelegten Zeit |
+| Drehwinkel | Wechsel nach der festgelegten Drehung |
+| Highlights | Wechsel nach Abschluss der berücksichtigten Highlights |
+| Drehwinkel und Highlights | Beide Bedingungen müssen erfüllt sein |
+
+Je nach Einstellung werden die Lesezeiten von Highlight-Beschreibungen abgewartet. Unsichtbare Highlights mit aktivierter Kamerasteuerung können optional einbezogen werden. Vollständig deaktivierte Highlights bleiben unberücksichtigt.
+
+### Wiedergabesteuerung
+
+Die transparente Steuerungsleiste befindet sich am unteren Bildschirmrand.
+
+| Anzeige | Funktion |
+|---|---|
+| Vorheriges Panorama | Zur vorherigen Station wechseln |
+| Wiedergabe und Pause | Automatischen Rundgang starten, anhalten oder fortsetzen |
+| Nächstes Panorama | Zur nächsten Station wechseln |
+| Panorama-Position | Aktuelle Position innerhalb der Route |
+| Türkiser Ring | Anzahl der noch ausstehenden Highlights |
+| Blauer Ring | Verbleibende Sekunden bis zum Panoramawechsel |
+
+Bei manueller Bedienung kann die automatische Wiedergabe pausieren und nach einer einstellbaren Wartezeit fortgesetzt werden. Eine Wartezeit von null Sekunden erfordert die manuelle Fortsetzung.
+
+### Panorama-Übergänge
+
+Die automatische Wiedergabe berücksichtigt die im Bereich **Darstellung** gewählten Übergänge. Auf unterstützten Geräten können Überblenden, Bewegung und Kreisblende mit fortlaufender Panoramadrehung dargestellt werden.
+
+Das nächste Panorama wird nach Möglichkeit vorab geladen. Eine schrittweise Texturübertragung reduziert längere Unterbrechungen der Darstellung. Bei eingeschränkten Grafikressourcen steht der bisherige Übergangsmechanismus als Rückfalllösung zur Verfügung.
+
 ## Dynamische Autorotation und Kinomodus
 
 Öffentliche 360°-Touren bieten drei Autorotationsmodi:

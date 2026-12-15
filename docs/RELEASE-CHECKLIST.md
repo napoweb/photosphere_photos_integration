@@ -1,3 +1,62 @@
+# Veröffentlichungsvorbereitung – Photo Sphere 0.4.76
+
+Status **In Vorbereitung – noch nicht veröffentlicht**
+
+## Abgeschlossene Entwicklungsprüfungen
+
+- [x] Entwicklungsbranch develop/0.4.76 geprüft.
+- [x] JavaScript-Syntax aller 11 Dateien geprüft.
+- [x] PHP-Syntax aller 33 Dateien geprüft.
+- [x] XML-Ausgangsstand geprüft.
+- [x] Alle 58 verglichenen Entwicklungsdateien stimmen mit dem Docker-Testsystem überein.
+- [x] Bestehende Signaturdatei im Docker-Testsystem als zusätzliche Datei dokumentiert.
+- [x] 66 serverseitige Validierungstests der Wiedergabeeinstellungen bestanden.
+- [x] Git-Integrität und Formatierungsprüfung bestanden.
+- [x] Entwicklung mit Commit 40334be gesichert.
+- [x] Git-Bundle erstellt und Wiederherstellung erfolgreich geprüft.
+
+## Dokumentation und Release-Metadaten
+
+- [ ] Versionsnummer 0.4.76 und App-Beschreibung abschließend prüfen.
+- [ ] README und beide Changelogs abschließend prüfen.
+- [ ] App-Store-Screenshots und Funktionsbeschreibung prüfen.
+- [ ] Lizenzhinweise und Paketinhalt prüfen.
+- [ ] Release-Commit erstellen und prüfen.
+
+## Installation und Funktionsprüfung
+
+- [ ] Release-Paket erstellen und signieren.
+- [ ] Signatur und Paketinhalt prüfen.
+- [ ] Upgrade von 0.4.75 auf 0.4.76 im Docker-Testsystem prüfen.
+- [ ] Bestehende Touren und Freigaben nach dem Upgrade prüfen.
+- [ ] Neue Tour und Speicherung der Wiedergabeeinstellungen prüfen.
+- [ ] Berechtigungen und Schutz vor konkurrierenden Änderungen prüfen.
+- [ ] Automatische Wiedergabe mit allen vier Wechselbedingungen prüfen.
+- [ ] Individuelle Route und Verknüpfungsnavigation prüfen.
+- [ ] Durchgangsstationen und Wiederholung prüfen.
+- [ ] Sichtbare, unsichtbare und deaktivierte Highlights prüfen.
+- [ ] Countdown, Pause und automatische Fortsetzung prüfen.
+- [ ] Übergänge, Autorotation und manuelle Navigation prüfen.
+- [ ] Mobile Darstellung, Desktop und Vollbild prüfen.
+- [ ] Öffentliche Tour mit und ohne Passwort prüfen.
+- [ ] Rückkehr zur Startseite prüfen.
+- [ ] Nextcloud-Protokoll und App-Integrität prüfen.
+- [ ] Kompatibilitätsangaben für Nextcloud 34 und 35 überprüfen.
+
+## Veröffentlichung
+
+- [ ] Abschließende Freigabe zur Veröffentlichung.
+- [ ] Git-Tag v0.4.76 erstellen und veröffentlichen.
+- [ ] GitHub Release mit geprüftem signiertem Paket erstellen.
+- [ ] Download und SHA256-Prüfsumme überprüfen.
+- [ ] Nextcloud App Store aktualisieren.
+
+---
+
+## Historische Checkliste
+
+Die nachfolgenden Einträge dokumentieren einen früheren Entwicklungsstand.
+
 # Veröffentlichungsvorbereitung – Photo Sphere 0.4.62.92
 
 Status: **UNSIGNIERTER VERÖFFENTLICHUNGSKANDIDAT – NOCH NICHT IM APP STORE EINREICHEN**
