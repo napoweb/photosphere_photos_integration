@@ -302,13 +302,13 @@ final class TourController extends Controller {
 
     private static function playbackInput(mixed $raw): ?array {
 
-        if (!is_string($raw) || strlen($raw)>2048) {
+        if (!is_string($raw) || strlen($raw)>4096) {
             return null;
         }
 
         $v=json_decode($raw,true,4);
 
-        if (!is_array($v) || count($v)!==(array_key_exists("route",$v)?13:12)) {
+        if (!is_array($v) || count($v)!==12+(int)array_key_exists("route",$v)+(int)array_key_exists("exits",$v)+(int)array_key_exists("transit",$v)) {
             return null;
         }
 
@@ -358,6 +358,23 @@ final class TourController extends Controller {
             return null;
         }
 
+        if (array_key_exists('transit',$v)) {
+            $pass=json_decode($raw,false,4)->transit ?? null;
+            if (!is_array($pass) || count($pass)!==2 || !is_int($pass[0]) ||
+                $pass[0]<3 || $pass[0]>30 || !is_bool($pass[1])) return null;
+        }
+        if (array_key_exists('exits',$v)) {
+            $pairs=json_decode($raw,false,4)->exits ?? null;
+            if (!is_array($pairs) || count($pairs)>self::MAX_IMAGES) return null;
+            $sources=[];
+            foreach ($pairs as $pair) {
+                if (!is_array($pair) || count($pair)!==2) return null;
+                [$a,$b]=$pair;
+                if (!is_int($a) || !is_int($b) || $a<1 || $b<1 || $a===$b ||
+                    max($a,$b)>9007199254740991 || isset($sources[$a])) return null;
+                $sources[$a]=true;
+            }
+        }
         if (array_key_exists('route',$v)) {
             $ids=$v['route'];
             if (!is_array($ids) || !array_is_list($ids) ||
@@ -375,6 +392,12 @@ final class TourController extends Controller {
         }
 
         return $v;
+    }
+
+    private static function validExits(array $pairs,array $links): array {
+        $allowed=[];
+        foreach ($links as $l) $allowed[(int)$l['from']][(int)$l['to']]=true;
+        return array_values(array_filter($pairs,static fn($p)=>isset($allowed[$p[0]][$p[1]])));
     }
 
     private static function routeForImages(array $v, array $images): array {
@@ -2957,6 +2980,11 @@ final class TourController extends Controller {
             );
 
             if ($v) {
+                if ($v['order']==='links' && isset($v['exits'])) {
+                    $v['exits']=self::validExits($v['exits'],$links);
+                } else {
+                    unset($v['exits'],$v['transit']);
+                }
                 if ($v['order']==='route') {
                     $v['route']=self::routeForImages($v,$images);
                 } else {
@@ -2968,6 +2996,7 @@ final class TourController extends Controller {
                 $v &&
                 $v['enabled'] &&
                 ($v['order']==='overview' ||
+                 ($v['order']==='links' && isset($v['exits'])) ||
                  ($v['order']==='route' && count($v['route'])>=2))
             ) {
 
@@ -2981,6 +3010,8 @@ final class TourController extends Controller {
                             'angle',
                             'order',
                             'route',
+                            'exits',
+                            'transit',
                             'time',
                             'repeat',
                             'pause',
@@ -3366,6 +3397,9 @@ final class TourController extends Controller {
                             (isset($v['route']) && self::routeForImages($v,$tour['images'])!==$v['route'])) {
                             return $this->error('Bitte mindestens zwei gültige Panoramen dieser Tour auswählen.');
                         }
+                        if (isset($v['exits']) && self::validExits($v['exits'],$tour['links'] ?? [])!==$v['exits']) {
+                            return $this->error('Ausgang gehört nicht mehr zur Tour.');
+                        }
                         $tour['playback']=$v;
 
                         $tour['modified']=gmdate('c');
@@ -3739,6 +3773,9 @@ final class TourController extends Controller {
                         }
                     }
                     $tour['links'] = array_values($verifiedLinks);
+                    if (isset($tour['playback']['exits'])) {
+                        $tour['playback']['exits']=self::validExits($tour['playback']['exits'],$tour['links']);
+                    }
                     $tour['modified'] = gmdate('c');
                     $tour['contentRevisionNonce'] = bin2hex(random_bytes(16));
                     $this->persist($uid, $tours);

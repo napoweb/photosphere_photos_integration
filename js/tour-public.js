@@ -1073,6 +1073,7 @@
   /* END PPI HIGHLIGHT DESCRIPTION SYNC V8 */
 
   function ppiReadObserve(view){
+    if(timed?.noRead())return;
     if(timed?.leaving())return;
 
     /* PPI HIGHLIGHT READING LIFECYCLE V2 */
@@ -1293,6 +1294,7 @@
   }
 
   function ppiHighlightInfoUpdate(time,plan){
+    if(timed?.omit())return;
     if(introAt===null)return;
     if(timed?.leaving())return;
     if(display.showHighlights===false ||
@@ -1468,6 +1470,7 @@
 
   function prepareStartZoom(camera, veil, token) {
     cancelStartZoom(false);
+    if(timed?.passing())return;
 
     // Respect accessibility preferences.
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -1836,6 +1839,7 @@
   }
 
   function getAutoHighlightPlan(){
+    if(timed?.omit())return null;
 
     if(matchMedia(
       '(prefers-reduced-motion: reduce)'
@@ -2868,6 +2872,34 @@
       </div>
     `;
 
+    applyTourGlass(panel);
+    // V5G.7.3
+    for(const key of ['backdrop-filter','-webkit-backdrop-filter'])
+      panel.style.setProperty(key,'blur(18px) saturate(135%)','important');
+    panel.style.textShadow='0 1px 3px #000,0 0 5px #0008';
+    try{
+      const sheet=new CSSStyleSheet();
+      const p='#ppi-public-auto-settings#ppi-public-auto-settings';
+      const r=p+' input[type=range]:enabled';
+      sheet.replaceSync(`
+        @media (forced-colors: none){
+          ${p} input[type=checkbox]:checked:enabled{
+            accent-color:#0075B9;
+            background-color:#0075B9!important;
+            border-color:#0075B9!important;
+          }
+          ${r}{
+            accent-color:#0075B9;
+            --ppi-blue-track:linear-gradient(to right,#0075B9 var(--ppi-range-progress),#ffffff55 var(--ppi-range-progress));
+            background:var(--ppi-blue-track) center/100% 4px no-repeat!important;
+          }
+          ${r}::-webkit-slider-runnable-track{background:transparent!important}
+          ${r}::-moz-range-track{background:transparent!important}
+          ${r}::-moz-range-progress{background:transparent!important}
+        }
+      `);
+      document.adoptedStyleSheets=[...document.adoptedStyleSheets,sheet];
+    }catch(error){console.warn('Photo Sphere: Standardregler',error);}
     autoSettingsPanel=panel;
 
     panel.addEventListener('pointerenter',event=>{
@@ -4092,75 +4124,135 @@
 
   /* PPI CINEMA MOUSEOVER V1 */
 
-  let ppiCinemaHoverOpenTimer=0;
+  // V5G.7.1 - glass toolbar and direct mouse hover
+  const iconBar=cinemaTopbar.querySelector('.ppi-public-toolbar');
+  function applyTourGlass(element){
+    if(!element)return;
+    const css=element.style;
+    const blur='blur(12px) saturate(135%)';
+    css.setProperty('background-color','transparent','important');
+    css.setProperty('background-image','linear-gradient(155deg,rgba(69,96,113,.30),rgba(7,21,37,.30) 85%)','important');
+    css.setProperty('backdrop-filter',blur,'important');
+    css.setProperty('-webkit-backdrop-filter',blur,'important');
+    css.setProperty('box-shadow','inset 0 0 0 1px #ffffff38,0 3px 12px #0002','important');
+  }
+  applyTourGlass(iconBar);
+  const titleBox=cinemaTopbar.querySelector('.ppi-public-tourname');
+  applyTourGlass(titleBox);
+  if(titleBox)titleBox.style.textShadow='0 1px 3px #000b';
+  let menuHoverTimer=0;
+  function cancelMenuHover(){
+    clearTimeout(menuHoverTimer);
+    menuHoverTimer=0;
+  }
+  cinemaToggle.addEventListener('pointerdown',cancelMenuHover);
+  window.addEventListener('blur',cancelMenuHover);
 
+  let cinemaStarted=false;
   const ppiCinemaHoverTargets=new Set();
-
   function ppiClearCinemaHover(){
-
-    clearTimeout(ppiCinemaHoverOpenTimer);
-    ppiCinemaHoverOpenTimer=0;
-
+    cancelMenuHover();
     ppiCinemaHoverTargets.clear();
   }
-
-  function ppiCinemaMouseEvent(event){
-
-    return event.pointerType==='mouse' &&
-      matchMedia(
-        '(any-hover: hover) and (any-pointer: fine)'
-      ).matches;
-  }
-
   function ppiCinemaHoverEnter(event){
-
-    if(!ppiCinemaMouseEvent(event))return;
-    if(cinemaToggle.hidden || document.hidden)return;
-    if(!cinemaToggle.getClientRects().length)return;
-
-    const target=event.currentTarget;
-
-    ppiCinemaHoverTargets.add(target);
-
+    if(event.pointerType!=='mouse' || cinemaToggle.hidden || document.hidden)return;
+    if(cinemaTopbar.classList.contains('ppi-cinema-hidden')){
+      if(event.currentTarget!==cinemaToggle || event.buttons || !cinemaStarted)return;
+      cancelMenuHover();
+      menuHoverTimer=setTimeout(()=>{
+        menuHoverTimer=0;
+        if(document.hidden || cinemaToggle.hidden ||
+           !cinemaToggle.matches(':hover') ||
+           !cinemaTopbar.classList.contains('ppi-cinema-hidden'))return;
+        ppiCinemaHoverTargets.add(cinemaToggle);
+        clearCinemaTimer();
+        setCinemaVisible(true);
+      },120);
+      return;
+    }
+    ppiCinemaHoverTargets.add(event.currentTarget);
     clearCinemaTimer();
-
-    if(target!==cinemaToggle)return;
-
-    if(!cinemaTopbar.classList.contains(
-      'ppi-cinema-hidden'
-    ))return;
-
-    clearTimeout(ppiCinemaHoverOpenTimer);
-
-    ppiCinemaHoverOpenTimer=setTimeout(()=>{
-
-      ppiCinemaHoverOpenTimer=0;
-
-      if(document.hidden ||
-         cinemaToggle.hidden ||
-         !ppiCinemaHoverTargets.has(cinemaToggle)){
-
-        return;
-      }
-
-      setCinemaVisible(true);
-
-    },100);
   }
+
+  function cinemaReady(){
+    if(cinemaStarted)return;
+    cinemaStarted=true;
+    cinemaToggle.hidden=false;
+    setCinemaVisible(true);
+    scheduleCinemaMode(4000);
+  }
+
+  function menuGlass(button){
+    if(!button)return;
+    const reduced=matchMedia('(prefers-reduced-motion: reduce)');
+    const art=getComputedStyle(button).backgroundImage;
+    const icon=art.includes('url(')?art+',':'';
+    let near=0,level=-1,frame=0,x=0,y=0,touch=0;
+    function paint(){
+      const lit=touch || button.matches(':focus-visible');
+      const n=lit?1:near;
+      if(level===n)return;
+      const ms=reduced.matches || level<0?0:n>level?300:800;
+      level=n;
+      const alpha=.32+.62*n;
+      const bg=(.10+.20*n)/alpha;
+      const blur='blur('+(4+8*n)+'px) saturate('+(100+35*n)+'%)';
+      const style=button.style;
+      style.setProperty('transition','opacity '+ms+'ms,backdrop-filter '+ms+'ms','important');
+      style.setProperty('opacity',String(alpha),'important');
+      style.setProperty('background-color','transparent','important');
+      style.setProperty('background-image',icon+'linear-gradient(155deg,rgba(69,96,113,'+bg+'),rgba(7,21,37,'+bg+') 85%)','important');
+      style.setProperty('backdrop-filter',blur,'important');
+      style.setProperty('-webkit-backdrop-filter',blur,'important');
+      style.setProperty('box-shadow','inset 0 0 0 1px #ffffff38,0 3px 12px #0002','important');
+    }
+    function measure(){
+      frame=0;
+      const r=button.getBoundingClientRect();
+      const dx=Math.max(r.left-x,0,x-r.right);
+      const dy=Math.max(r.top-y,0,y-r.bottom);
+      near=r.width && r.height?Math.max(0,1-Math.hypot(dx,dy)/120):0;
+      paint();
+    }
+    function rest(){
+      cancelAnimationFrame(frame);
+      frame=0;
+      near=0;
+      clearTimeout(touch);
+      touch=0;
+      paint();
+    }
+    window.addEventListener('pointermove',ev=>{
+      if(ev.pointerType!=='mouse' || button.hidden || document.hidden)return;
+      x=ev.clientX;
+      y=ev.clientY;
+      if(!frame)frame=requestAnimationFrame(measure);
+    },{passive:true,capture:true});
+    button.addEventListener('pointerdown',ev=>{
+      if(ev.pointerType==='mouse')return;
+      clearTimeout(touch);
+      touch=setTimeout(()=>{touch=0;paint();},3000);
+      paint();
+    },{passive:true});
+    button.addEventListener('focus',paint);
+    button.addEventListener('blur',paint);
+    document.documentElement.addEventListener('pointerleave',rest);
+    window.addEventListener('blur',rest);
+    window.addEventListener('pagehide',rest);
+    window.addEventListener('resize',rest);
+    paint();
+  }
+  menuGlass(cinemaToggle);
+  if(mobile())menuGlass(gyroGrip);
 
   function ppiCinemaHoverLeave(event){
+    if(event.currentTarget===cinemaToggle)cancelMenuHover();
 
     if(event.pointerType!=='mouse')return;
 
     ppiCinemaHoverTargets.delete(
       event.currentTarget
     );
-
-    if(event.currentTarget===cinemaToggle){
-
-      clearTimeout(ppiCinemaHoverOpenTimer);
-      ppiCinemaHoverOpenTimer=0;
-    }
 
     if(ppiCinemaHoverTargets.size)return;
 
@@ -4242,8 +4334,7 @@
 
   cinemaToggle.addEventListener('click',()=>{
 
-    clearTimeout(ppiCinemaHoverOpenTimer);
-    ppiCinemaHoverOpenTimer=0;
+    ppiClearCinemaHover();
     const currentlyHidden=cinemaTopbar.classList.contains(
       'ppi-cinema-hidden'
     );
@@ -5657,6 +5748,7 @@
   /* END PPI REALISTIC TOWN SIGN V4.6 */
 
   function ppiAnchorUpdate(view){
+    if(timed?.omit())return;
     if(introAt===null)return;
     if(timed?.leaving())return;
 
@@ -6826,16 +6918,60 @@
   let timed=null;
   let cancelBlend=null;
 
+  function linkPlan(t,prefs,repeat){
+    const ids=t.images.map(x=>Number(x.id));
+    const edges=new Map(ids.map(i=>[i,[]]));
+    for(const l of t.links||[]){
+      const a=Number(l.from),b=Number(l.to),list=edges.get(a);
+      if(list && a!==b && edges.has(b) && !list.includes(b))list.push(b);
+    }
+    const choice=new Map(prefs);
+    for(const [i,list] of edges){
+      list.sort((a,b)=>Number(b===choice.get(i))-Number(a===choice.get(i)) ||
+        Number(!edges.get(a).length)-Number(!edges.get(b).length) ||
+        ids.indexOf(a)-ids.indexOf(b));
+    }
+    const start=Number(t.display?.startImageId);
+    const first=edges.has(start)?start:ids[0];
+    const path=ids.length?[first]:[],seen=new Set(path);
+    function find(goal){
+      const here=path[path.length-1],queue=[[here]],used=new Set([here]);
+      for(const row of queue){
+        for(const id of edges.get(row[row.length-1])){
+          if(used.has(id))continue;
+          const next=row.concat(id);
+          if(goal(id))return next.slice(1);
+          used.add(id);
+          queue.push(next);
+        }
+      }
+      return [];
+    }
+    while(seen.size<ids.length){
+      const step=find(id=>!seen.has(id));
+      if(!step.length)break;
+      path.push(...step);
+      seen.add(step[step.length-1]);
+    }
+    const back=repeat && path.length>1?find(id=>id===first):[];
+    if(back.length)path.push(...back.slice(0,-1));
+    return {path,edges,loop:back.length>0,visited:seen.size};
+  }
+
   function timedSetup(){
 
     const v=tour.playback;
     // V5G - keep navigation and hotspot data in the original order.
-    const customRoute=v?.order==='route';
+    const linked=v?.order==='links';
+    const walk=linked?linkPlan(tour,v.exits||[],v.repeat):null;
+    const repeat=linked?walk.loop:v?.repeat;
+    let pos=0;
+    const customRoute=linked || v?.order==='route';
     const sequence=customRoute
-      ? (Array.isArray(v.route)?v.route:[]).map(id=>
+      ? (linked?walk.path:Array.isArray(v.route)?v.route:[]).map(id=>
           tour.images.find(img=>Number(img.id)===id)).filter(Boolean)
       : tour.images;
-    if(customRoute && new Set(sequence.map(img=>Number(img.id))).size!==sequence.length)return;
+    if(!linked && customRoute && new Set(sequence.map(img=>Number(img.id))).size!==sequence.length)return;
 
     if(
       v?.enabled!==true ||
@@ -6854,7 +6990,10 @@
       ).size<2
     )return;
 
-    const duration=v.time*1000;
+    // V5G.6.4
+    let passing=false,duration=v.time*1000;
+    const passTime=Number.isInteger(v.transit?.[0])?cap(v.transit[0],3,30):5;
+    const passText=v.transit?.[1]===true;
 
     let state=
       v.start &&
@@ -7026,6 +7165,7 @@
 
     function index(){
 
+      if(linked && Number(sequence[pos]?.id)===Number(current))return pos;
       return sequence.findIndex(
         x=>Number(x.id)===Number(current)
       );
@@ -7041,10 +7181,11 @@
       const k=i<0?(step<0?n-1:0):i+step;
 
       if(
-        !v.repeat &&
+        !repeat &&
         (k<0 || k>=n)
       )return;
 
+      if(linked)pos=(k+n)%n;
       showImage(
         sequence[(k+n)%n].id,
         'manual'
@@ -7172,7 +7313,7 @@
 
     function interruptCountdown(){
       forecastWait=0;
-      if(!spanMs || (!v.repeat && index()===sequence.length-1))return;
+      if(!spanMs || (!repeat && index()===sequence.length-1))return;
       quiet=1000;
       remaining=null;
       if(digits){
@@ -7207,9 +7348,9 @@
     }
 
     function meter(ready=false,dt=0){
-      const timedMode=v.mode==='time'||(v.mode==='highlights'&&!hasTargets);
-      const more=v.repeat||index()<sequence.length-1;
-      const limit=more?spanMs:0;
+      const timedMode=passing||v.mode==='time'||(v.mode==='highlights'&&!hasTargets);
+      const more=repeat||index()<sequence.length-1;
+      const limit=more&&!passing?spanMs:0;
       const starting=!digits && (timedMode?left<=limit:ready);
       const hold=limit>0 && (blocked(dt) || (starting &&
         (state!=='run' || !autoReady || startZoom || upcoming(limit,dt))));
@@ -7441,10 +7582,10 @@
       main.b.setAttribute('aria-label',label);
 
       prev.b.disabled=
-        !v.repeat && i===0;
+        !repeat && i===0;
 
       next.b.disabled=
-        !v.repeat && i>=n-1;
+        !repeat && i>=n-1;
 
       count.textContent=
         (i<0?'–':i+1)+' / '+n;
@@ -7507,7 +7648,7 @@
     let prep=null;
     function nextId(){
       const i=index(), n=sequence.length;
-      if(state!=='run'||i<0||(!v.repeat && i===n-1))return null;
+      if(state!=='run'||i<0||(!repeat && i===n-1))return null;
       const id=Number(sequence[(i+1)%n].id);
       return Number.isSafeInteger(id) && id!==Number(current)?id:null;
     }
@@ -7730,6 +7871,7 @@
     }
 
     function afterPresentation(dt){
+      if(passing)return true;
 
       // Keine zusätzliche Verzögerung ohne
       // tatsächlich präsentierte Highlights.
@@ -7885,6 +8027,7 @@
       pending.clear();
       cancelExit();
       presented=false;
+      if(passing)return;
 
       if(
         !wantsText ||
@@ -7940,6 +8083,7 @@
     }
 
     function readyToAdvance(dt){
+      if(passing)return left===0 && (!passText || !blocked(dt));
 
       // Bestehender Zeitmodus
 
@@ -8199,12 +8343,12 @@
             x=>Number(x.id)
           );
 
-          const i=ids.indexOf(Number(current));
+          const i=index();
 
           if(
             i<0 ||
             ids.length<2 ||
-            (i===ids.length-1 && !v.repeat)
+            (i===ids.length-1 && !repeat)
           ){
 
             change('end');
@@ -8253,8 +8397,15 @@
     }
 
     function begin(t,source){
-
+      if(linked){
+        const next=(pos+1)%sequence.length;
+        pos=source==='auto' && Number(sequence[next].id)===Number(current)
+          ?next:index();
+      }
       token=t;
+      passing=linked && source==='auto' && pos>0 &&
+        walk.path.indexOf(Number(current))<pos;
+      duration=(passing?passTime:v.time)*1000;
 
       discard();
       left=duration;
@@ -8295,6 +8446,7 @@
 
         change('run');
 
+        if(linked)pos=0;
         go(sequence[0].id);
 
       }else{
@@ -8392,7 +8544,9 @@
       {once:true}
     );
 
-    timed={playing:()=>state==='run',nextId,begin,fail,turn,leaving,returnTarget,interruptCountdown,
+    timed={passing:()=>passing,omit:()=>passing && !passText,
+      noRead:()=>passing && (!passText || left===0),
+      playing:()=>state==='run',nextId,begin,fail,turn,leaving,returnTarget,interruptCountdown,
       usesHighlights:wantsText,
       slowFade:()=>wantsText && state==='run' && !reduced.matches
     };
@@ -8437,7 +8591,7 @@
 
     root.dataset.highlightStyle=
       ppiEffectiveHighlightStyle;
-    resetCinemaMode();
+    if(!cinemaStarted)resetCinemaMode();
     clearTimeout(preloadTimer);
     // Keep the requested image's in-flight preload alive. Cancelling it here
     // used to trigger an expensive second full-resolution network request on
@@ -8466,8 +8620,7 @@
       if(adopt.custom)prepareStartZoom(sphere,null,token);
       resumeView(adopt.rate,adopt.phase);
       scheduleNeighbourPreload(requestedId);
-      cinemaToggle.hidden=false;
-      scheduleCinemaMode();
+      cinemaReady();
       for(const b of nav.querySelectorAll('button'))
         b.setAttribute('aria-current',String(b.dataset.id===String(id)));
       window.PPIVisitorStatistics?.record(root);
@@ -8562,8 +8715,7 @@
               scheduleNeighbourPreload(Number(id));
               resumeView(carry,phase);
             }
-            cinemaToggle.hidden=false;
-            scheduleCinemaMode();
+            cinemaReady();
 
             // PPI VISITOR COUNT VIEWER V1
 

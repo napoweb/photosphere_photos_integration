@@ -4301,7 +4301,197 @@
   function routeAll(){
     return (active?.images||[]).map(x=>Number(x.id)).filter(i=>Number.isSafeInteger(i)&&i>0);
   }
+  function linkPlan(t,prefs,repeat){
+    const ids=t.images.map(x=>Number(x.id));
+    const edges=new Map(ids.map(i=>[i,[]]));
+    for(const l of t.links||[]){
+      const a=Number(l.from),b=Number(l.to),list=edges.get(a);
+      if(list && a!==b && edges.has(b) && !list.includes(b))list.push(b);
+    }
+    const choice=new Map(prefs);
+    for(const [i,list] of edges){
+      list.sort((a,b)=>Number(b===choice.get(i))-Number(a===choice.get(i)) ||
+        Number(!edges.get(a).length)-Number(!edges.get(b).length) ||
+        ids.indexOf(a)-ids.indexOf(b));
+    }
+    const start=Number(t.display?.startImageId);
+    const first=edges.has(start)?start:ids[0];
+    const path=ids.length?[first]:[],seen=new Set(path);
+    function find(goal){
+      const here=path[path.length-1],queue=[[here]],used=new Set([here]);
+      for(const row of queue){
+        for(const id of edges.get(row[row.length-1])){
+          if(used.has(id))continue;
+          const next=row.concat(id);
+          if(goal(id))return next.slice(1);
+          used.add(id);
+          queue.push(next);
+        }
+      }
+      return [];
+    }
+    while(seen.size<ids.length){
+      const step=find(id=>!seen.has(id));
+      if(!step.length)break;
+      path.push(...step);
+      seen.add(step[step.length-1]);
+    }
+    const back=repeat && path.length>1?find(id=>id===first):[];
+    if(back.length)path.push(...back.slice(0,-1));
+    return {path,edges,loop:back.length>0,visited:seen.size};
+  }
+
+  let exits=[];
+  let transit=[5,false];
+  const branch=document.createElement('details');
+  branch.style.gridColumn='1 / -1';
+  branch.hidden=true;
+  byId('pv-options').append(branch);
+  // V5G.6.3
+  const orderMenu=byId('pv-order');
+  orderMenu.querySelector('option[value="links"]').textContent='Automatischer Rundgang';
+  const helpOrder=document.createElement('p');
+  orderMenu.after(helpOrder);
+  function explainOrder(){
+    helpOrder.hidden=orderMenu.value!=='overview';
+    helpOrder.textContent='Alle Panoramen laufen in der Reihenfolge der Übersicht.';
+    byId('pv-route').textContent='Du bestimmst unten die Reihenfolge und kannst Bilder überspringen.';
+    byId('pv-links').textContent='Die Tour folgt deinen Wechselpunkten. Unten siehst du den Weg und kannst Ausgänge bevorzugen.';
+  }
+  const narrowWalk=matchMedia('(max-width:620px)');
+  narrowWalk.addEventListener('change',()=>{
+    if(!branch.hidden && branch.open && !byId('ppi-step-playback').hidden)showBranches();
+  });
+  function showBranches(){
+    explainOrder();
+    branch.hidden=orderMenu.value!=='links';
+    if(branch.hidden || !active)return;
+    const repeat=byId('pv-repeat').checked;
+    const {path,edges,visited,loop}=linkPlan(active,exits,repeat);
+    const names=new Map(active.images.map(x=>[Number(x.id),x.name||'Panorama '+x.id]));
+    const prefs=new Map(exits);
+    const mobile=narrowWalk.matches;
+    const steps=loop?path.concat(path[0]):path;
+    const unique=[...new Set(path)];
+    const lastNew=path.indexOf(unique[unique.length-1]);
+    branch.replaceChildren();
+    branch.open=true;
+    function put(parent,tag,txt='',css=''){
+      const el=document.createElement(tag);
+      el.style.cssText='min-width:0;overflow-wrap:anywhere;'+css;
+      el.textContent=txt;
+      parent.append(el);
+      return el;
+    }
+    function photo(parent,id){
+      const pic=put(parent,'img','','width:76px;height:38px;object-fit:cover;border-radius:6px;flex:none');
+      pic.alt='';
+      pic.loading='lazy';
+      pic.src=previewUrl(id,160,80);
+    }
+    put(branch,'summary','Automatischer Rundgang · '+visited+' von '+names.size+' Panoramen');
+    put(branch,'p','Die Tour sucht den kürzesten Weg zu einem noch nicht gezeigten Bild. Bei gleich kurzen Wegen entscheidet dein bevorzugter Ausgang.');
+    if(path.length<2){
+      put(branch,'p','Am Start fehlt ein Wechselpunkt zu einem anderen Panorama. Die automatische Tour bleibt inaktiv.');
+    }
+    const box=put(branch,'div','','display:flex;gap:6px;padding:8px 0;'+
+      (mobile?'flex-direction:column;max-height:360px;overflow-y:auto':'flex-wrap:wrap;max-height:350px;overflow-y:auto'));
+    box.setAttribute('aria-label','Reihenfolge der Wiedergabe');
+    box.setAttribute('role','list');
+    steps.forEach((id,i)=>{
+      const restart=i===path.length;
+      const title=!i?'Start':restart?'Neustart':i>lastNew?'Rückweg':path.indexOf(id)<i?'Durchgang':'Station';
+      const cell=put(box,'div','','display:flex;align-items:center;gap:5px;'+(mobile?'':'flex:1 0 145px;max-width:190px'));
+      cell.setAttribute('role','listitem');
+      put(cell,'b',restart?'↻':i?(mobile?'↓':'→'):'▶','color:var(--color-primary-element);width:18px;text-align:center');
+      const card=put(cell,'div','','display:flex;align-items:center;gap:6px;flex:1;padding:8px;border-radius:9px;border:1px solid '+(i&&!restart?'var(--color-border)':'#0075B9')+';'+(mobile?'':'flex-direction:column;text-align:center'));
+      photo(card,id);
+      const info=put(card,'div');
+      put(info,'strong',(restart?'':(i+1)+' · ')+title,'display:block;font-size:13px;color:var(--color-primary-element)');
+      const name=put(info,'div',names.get(id),'font-size:13px;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden');
+      name.title=names.get(id);
+    });
+    const status=put(branch,'p',path.length+' Stationen'+(loop?' · Zurück zum Start':repeat && path.length>1?' · Kein Rückweg zum Start. Die Tour endet hier.':' · Keine Wiederholung'));
+    status.setAttribute('aria-live','polite');
+    const missed=[...names.keys()].filter(i=>!unique.includes(i));
+    if(missed.length)put(branch,'p','Bei dieser Auswahl ausgelassen: '+missed.map(i=>names.get(i)).join(', '));
+    // V5G.6.4
+    const stops=path.flatMap((id,i)=>path.indexOf(id)<i?[i+1]:[]);
+    const panel=put(branch,'div','','margin:12px 0;padding:12px;border:1px solid var(--color-border);border-radius:10px');
+    put(panel,'strong','Durchgangsstationen');
+    put(panel,'p',stops.length?'Gilt für Station '+stops.join(', ')+'. Bereits besuchte Panoramen werden nur kurz gezeigt.':'Aktuell wird kein Panorama zweimal besucht.');
+    const line=put(panel,'div','','display:flex;align-items:center;gap:12px');
+    const caption=put(line,'label','Anzeigedauer','flex:1');
+    const value=put(line,'output',transit[0]+' s');
+    value.id='pv-transit-value';
+    const slider=put(panel,'input','','width:100%');
+    slider.type='range';
+    slider.min='3';
+    slider.max='30';
+    slider.step='1';
+    slider.id='pv-transit';
+    slider.dataset.unit=' s';
+    slider.value=String(transit[0]);
+    caption.htmlFor=slider.id;
+    slider.oninput=slider.onchange=()=>{
+      transit[0]=Number(slider.value);
+      value.textContent=slider.value+' s';
+    };
+    const label=put(panel,'label','Highlights erneut anzeigen');
+    label.className='pv-line';
+    const toggle=put(label,'input');
+    toggle.type='checkbox';
+    toggle.setAttribute('role','switch');
+    toggle.checked=transit[1];
+    toggle.oninput=toggle.onchange=()=>{transit[1]=toggle.checked;};
+    put(panel,'p','Ohne Startzoom und Countdown. Eine laufende Beschreibung darf zu Ende angezeigt werden. Der Neustart bleibt eine vollständige Station.');
+    put(branch,'strong','Welchen Ausgang bevorzugst du?','display:block;margin-top:16px');
+    put(branch,'p','Automatisch bevorzugt bei Gleichstand Ziele mit weiteren Ausgängen. Danach zählt die Reihenfolge der Übersicht.');
+    for(const id of unique.concat(missed)){
+      const list=edges.get(id);
+      if(list.length<2)continue;
+      const fav=prefs.get(id);
+      const section=put(branch,'div','','padding:12px 0;border-top:1px solid var(--color-border)');
+      const head=put(section,'div','','display:flex;align-items:center;gap:9px;margin-bottom:6px');
+      photo(head,id);
+      put(head,'strong','Von '+names.get(id));
+      const label=put(section,'label','Bevorzugt nach','display:block;font-size:13px');
+      if(!path.includes(id))put(section,'p','Dieses Panorama kommt im aktuellen Rundgang nicht vor.');
+      path.forEach((here,i)=>{
+        if(here!==id)return;
+        const dest=steps[i+1];
+        const away=fav && fav!==dest;
+        const line=put(section,'div','','margin-top:8px;border-left:3px solid '+(!dest?'#84929b':away?'#d18a20':'#23865c')+';padding:3px 9px');
+        put(line,'strong','Station '+(i+1)+(dest?' → '+names.get(dest):' · Tourende'));
+        let why;
+        if(!dest)why=path.length<2?'Kein Start möglich.':repeat?'Kein Rückweg zum Start vorhanden.':'Wiederholung ist ausgeschaltet.';
+        else if(i>=lastNew)why='Rückweg zum Start über die kürzeste Verbindung.';
+        else if(path.indexOf(dest)<i)why='Durchgang auf dem Weg zu einem neuen Panorama.';
+        else if(!fav)why='Automatisch ausgewählt.';
+        else if(!away)why='Deine Auswahl wird verwendet.';
+        else why=names.get(fav)+' wurde schon gezeigt. '+names.get(dest)+' ist noch neu.';
+        put(line,'p',why);
+      });
+      const select=document.createElement('select');
+      select.add(new Option('Automatisch',''));
+      for(const dest of names.keys())if(list.includes(dest))select.add(new Option(names.get(dest),String(dest)));
+      select.value=String(new Map(exits).get(id)||'');
+      select.onchange=()=>{
+        exits=exits.filter(pair=>pair[0]!==id);
+        if(select.value)exits.push([id,Number(select.value)]);
+        const key='pv-exit-'+id;
+        showBranches();
+        byId(key)?.focus({preventScroll:true});
+        pvChange();
+      };
+      select.id='pv-exit-'+id;
+      label.append(select);
+    }
+  }
+  byId('pv-repeat').addEventListener('change',showBranches);
   function routeSync(){
+    const graph=linkPlan(active,[],false).edges;
+    exits=exits.filter(([a,b])=>graph.get(a)?.includes(b));
     const all=routeAll();
     const selected=byId('pv-order').value==='route';
     if(routeIds){
@@ -4347,6 +4537,7 @@
   function routeDraw(){
     routeDrag=null;
     routeList.replaceChildren();
+    showBranches();
     routeBox.hidden=byId('pv-order').value!=='route' || !routeIds;
     if(routeBox.hidden)return;
     routeTitle.textContent='Individuelle Tourenroute · '+routeIds.length+' von '+routeRows.length+' aktiv';
@@ -4464,6 +4655,7 @@
   });
 
   function ppiPlaybackRefresh(){
+    explainOrder();
 
     const field=key=>byId('pv-'+key);
     const mode=field('mode').value;
@@ -4535,6 +4727,8 @@
     }
 
     if(routeIds)v.route=routeIds.slice();
+    if(v.order==='links' || active?.playback?.transit || transit[0]!==5 || transit[1])v.transit=transit.slice();
+    if(exits.length || v.order==='links')v.exits=exits.slice();
     return v;
   }
 
@@ -4592,6 +4786,8 @@
 
       if(
         !saved ||
+        JSON.stringify(saved.transit)!==JSON.stringify(data.transit) ||
+        JSON.stringify(saved.exits)!==JSON.stringify(data.exits) ||
         JSON.stringify(saved.route)!==JSON.stringify(data.route) || pvKeys.some(k=>saved[k]!==data[k])
       ){
         throw new Error(
@@ -4804,6 +5000,10 @@
     }
 
     routeIds=Array.isArray(active.playback?.route)?active.playback.route.slice():null;
+    transit=active.playback?.transit?.slice()||[5,false];
+    exits=active.playback?.exits?.slice()||[];
+    branch.replaceChildren();
+    branch.hidden=true;
     routeRows=routeIds?.slice()||[];
     if(!routeIds && byId('pv-order').value==='route'){
       byId('pv-order').value='overview';
