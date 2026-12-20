@@ -1,3 +1,60 @@
+# Veröffentlichungsvorbereitung – Photo Sphere 0.4.77
+
+Status **In Vorbereitung – noch nicht veröffentlicht**
+
+## Abgeschlossene Entwicklungsprüfungen
+
+- [x] Entwicklungsbranch develop/0.4.77 geprüft.
+- [x] Entwicklung mit Commit cb02a33 gesichert.
+- [x] Git-Bundles und Wiederherstellung geprüft.
+- [x] JavaScript-Syntax aller 11 Dateien geprüft.
+- [x] PHP-Syntax aller 33 Dateien geprüft.
+- [x] XML-Ausgangsstand geprüft.
+- [x] 58 Anwendungsdateien mit dem Docker-Testsystem verglichen.
+- [x] Temporäre Testmodi A–D entfernt.
+- [x] Little Planet auf Mobilgeräten getestet.
+- [x] Langzeittest mit großen Panoramen durchgeführt.
+- [x] Git-Integrität geprüft.
+
+## Dokumentation und Release-Metadaten
+
+- [ ] Versionsnummer und App-Beschreibung abschließend prüfen.
+- [ ] README und beide Changelogs abschließend prüfen.
+- [ ] Release-Informationen auf Deutsch und Englisch prüfen.
+- [ ] App-Store-Screenshots und Funktionsbeschreibung prüfen.
+- [ ] Lizenzhinweise und Paketinhalt prüfen.
+- [ ] Release-Commit erstellen und prüfen.
+
+## Installation und Funktionsprüfung
+
+- [ ] Release-Paket erstellen und signieren.
+- [ ] Signatur und Paketinhalt prüfen.
+- [ ] Upgrade von 0.4.76 auf 0.4.77 im Docker-Testsystem prüfen.
+- [ ] Bestehende Touren und Freigaben prüfen.
+- [ ] Little Planet aktivieren, speichern und erneut öffnen.
+- [ ] Flugdauer und Drehung serverseitig validieren.
+- [ ] Startanimation mit und ohne Little Planet prüfen.
+- [ ] Wasserzeichen und Startansicht prüfen.
+- [ ] Manuelle und automatische Highlight-Zählung prüfen.
+- [ ] Unsichtbare und deaktivierte Highlights prüfen.
+- [ ] Countdown und Panoramawechsel prüfen.
+- [ ] Mobile Darstellung, Desktop und Vollbild prüfen.
+- [ ] Öffentliche Tour mit und ohne Passwort prüfen.
+- [ ] Nextcloud-Protokoll und App-Integrität prüfen.
+- [ ] Kompatibilitätsangaben für Nextcloud 34 und 35 überprüfen.
+
+## Veröffentlichung
+
+- [ ] Abschließende Freigabe zur Veröffentlichung.
+- [ ] Git-Tag v0.4.77 erstellen und veröffentlichen.
+- [ ] GitHub Release mit signiertem Paket erstellen.
+- [ ] Öffentlichen Download und SHA256-Prüfsumme prüfen.
+- [ ] Nextcloud App Store aktualisieren.
+
+---
+
+## Archiv der bisherigen Checklisten
+
 # Veröffentlichungsvorbereitung – Photo Sphere 0.4.76
 
 Status **In Vorbereitung – noch nicht veröffentlicht**

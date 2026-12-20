@@ -33,6 +33,7 @@ Ob Urlaubserinnerungen, Immobilienrundgänge, Landschaftspanoramen oder virtuell
 - Individuell konfigurierbare Panorama-Übergänge: Standard, Überblenden, Bewegung und Blende
 - Animierte Effektvorschauen und separat einstellbare Übergangsdauern
 - Startpanorama und Darstellung individuell konfigurieren
+- Optionaler Little-Planet-Anflug mit einstellbarer Flugdauer und Drehung
 - Touren übersichtlich erstellen, bearbeiten und verwalten
 - Automatische Speicherung während der Bearbeitung
 - Optionaler Zugriff über das Nextcloud-App-Menü
@@ -119,7 +120,7 @@ Die App verwendet für öffentliche Inhalte serverseitige Zugriffsprüfungen. Wa
 
 Entdecke deine Panoramabilder aus einer neuen Perspektive und verwandle einzelne Aufnahmen in interaktive virtuelle Erlebnisse – direkt in deiner Nextcloud.
   ]]></description>
-  <version>0.4.76</version>
+  <version>0.4.77</version>
   <licence>AGPL-3.0-or-later</licence>
   <author>Stefan Sührer</author>
   <namespace>PhotospherePhotosIntegration</namespace>

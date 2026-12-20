@@ -1,3 +1,30 @@
+## 0.4.77
+
+### Neue Funktionen
+
+- Optionale Little-Planet-Startanimation für virtuelle 360°-Touren.
+- Individuell einstellbare Flugdauer und Drehung beim Anflug.
+- Fließender Übergang von der kleinen Weltkugel in die reguläre Panoramaansicht ohne zusätzlichen Startzoom.
+
+### Verbesserungen
+
+- Sanftere Kamerabewegungen und Zoomübergänge beim Tourstart.
+- Verbesserte Abstimmung zwischen Little Planet und Autorotation.
+- Zeitversetztes Einblenden des Wasserzeichens nach der Startanimation.
+- Sanftes Einblenden des Hintergrundbildes der Tour-Startansicht.
+- Verbesserte Erkennung bereits betrachteter Highlights bei manueller Navigation.
+- Bessere Lesbarkeit kurzer Ortsnamen auf Ortsschildern.
+- Einheitlichere Darstellung der Einstellungsfelder im Tour-Editor.
+- Unabgedunkelte Tour-Vorschaubilder auf mobilen Startseiten.
+
+### Fehlerbehebungen
+
+- Korrigierte Zentrierung der Highlight- und Countdown-Zahlen auf Mobilgeräten.
+- Vermeidung ungünstiger Kamerabewegungen bei bereits teilweise durchlaufenen Highlights.
+- Korrektur kurzzeitig sichtbarer Oberflächenelemente beim Neuladen einer Tour.
+- Berücksichtigung unsichtbarer Highlights mit aktivierter Kamerasteuerung bei manueller Navigation und entsprechender Wiedergabeeinstellung.
+- Vollständig deaktivierte Highlights bleiben von der Zählung ausgeschlossen.
+
 ## 0.4.76
 
 ### Neue Funktionen
