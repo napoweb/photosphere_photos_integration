@@ -2884,6 +2884,12 @@ final class TourController extends Controller {
         Util::addScript(self::APP_ID, 'tour-sphere');
         Util::addScript(self::APP_ID, 'visitor-statistics');
         Util::addScript(self::APP_ID, 'tour-public');
+        // V6.18: apply the tour background before the guest layout is painted.
+        Util::addHeader('style', ['id' => 'ppi-tour-first-paint'],
+            'html,body#body-login{background:#08121b!important}' .
+            '#body-login .header-guest,#body-login footer.guest-box{display:none!important}' .
+            '#ppi-public-tour [hidden]{display:none!important}'
+        );
         $response = new TemplateResponse(self::APP_ID, 'tour-public', ['invalid' => false, 'token' => $token,
             'startPageReturnUrl' => $returnUrl,
             'manifestUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicManifest', ['token' => $token]),
@@ -3582,6 +3588,17 @@ final class TourController extends Controller {
                             'standard', 'fade', 'motion', 'iris'
                         ];
 
+                        $intro = [];
+                        foreach (['littlePlanet' => false, 'planetSeconds' => 6, 'planetTurn' => 90] as $key => $default) {
+                            $intro[$key] = array_key_exists($key, $input)
+                                ? $input[$key] : ($tour['display'][$key] ?? $default);
+                        }
+                        if (!is_bool($intro['littlePlanet']) ||
+                            !is_int($intro['planetSeconds']) || $intro['planetSeconds'] < 3 || $intro['planetSeconds'] > 15 ||
+                            !is_int($intro['planetTurn']) || $intro['planetTurn'] < 0 || $intro['planetTurn'] > 360) {
+                            return $this->error('Ungültige Einstellungen für Little Planet');
+                        }
+
                         $storedTransition = $tour['display']['panoramaTransition']
                             ?? 'standard';
 
@@ -3717,6 +3734,9 @@ final class TourController extends Controller {
                             'introText' => $description,
                             'hotspotSize' => $size,
                             'highlightSize' => $highlightSize,
+                            'littlePlanet' => $intro['littlePlanet'],
+                            'planetSeconds' => $intro['planetSeconds'],
+                            'planetTurn' => $intro['planetTurn'],
                             'panoramaTransition' => $panoramaTransition,
                             'panoramaTransitionDuration' => $panoramaTransitionDuration,
                             'panoramaTransitionDurations' => $panoramaTransitionDurations,

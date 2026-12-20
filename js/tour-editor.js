@@ -6238,11 +6238,16 @@
 
     const duration=byId('ppi-design-transition-duration');
 
-    return ppiTransitionSettingsForMode(
+    return {
+      littlePlanet:byId('ppi-planet-on').checked,
+      planetSeconds:Number(byId('ppi-planet-seconds').value),
+      planetTurn:Number(byId('ppi-planet-turn').value),
+      ...ppiTransitionSettingsForMode(
       currentDesign(),
       selected?.value,
       Number(duration?.value ?? 800)
-    );
+      )
+    };
   }
 
   /* END PPI INDIVIDUAL TRANSITION DURATIONS V4E1 */
@@ -6267,6 +6272,12 @@
   }
 
   function ppiRenderTransitionSettings(display){
+    byId('ppi-planet-on').checked=display?.littlePlanet===true;
+    byId('ppi-planet-options').hidden=!byId('ppi-planet-on').checked;
+    byId('ppi-planet-seconds').value=String(display?.planetSeconds??6);
+    byId('ppi-planet-turn').value=String(display?.planetTurn??90);
+    byId('ppi-planet-time').textContent=byId('ppi-planet-seconds').value+' s';
+    byId('ppi-planet-angle').textContent=byId('ppi-planet-turn').value+'°';
     const mode=ppiNormalizeTransition(
       display?.panoramaTransition
     );
@@ -6298,6 +6309,10 @@
 
     const expected=ppiNormalizeTransitionDurations(sent);
 
+    for(const key of ['littlePlanet','planetSeconds','planetTurn']){
+      if(sent[key]!==undefined && display?.[key]!==sent[key])
+        throw new Error('Startanimation wurde nicht bestätigt.');
+    }
     const actual=display?.panoramaTransitionDurations;
 
     if(
@@ -8604,6 +8619,7 @@
       ppiTransitionControlChanged
     );
 
+  byId('ppi-planet').addEventListener('input',ppiTransitionControlChanged);
   /* END PPI TRANSITION CONTROL EVENTS V4C */
 
   /* PPI ANIMATED TRANSITION PREVIEWS V4G */

@@ -18,6 +18,20 @@
   })();
   let tourWatermarkActive=false;
   let watermarkLoaded=false;
+  let watermarkIntro=false, watermarkFade=null;
+
+  function revealWatermark(){
+    if(!watermarkIntro || introAt===null || !watermarkLoaded)return;
+    watermarkIntro=false;
+    if(!calm.matches && tourWatermark.animate){
+      try{
+        watermarkFade=tourWatermark.animate([{opacity:0,offset:0},{offset:1}],{
+          delay:500,duration:1500,easing:'ease-in-out',fill:'backwards'
+        });
+      }catch(e){watermarkFade=null;}
+    }
+    tourWatermark.style.visibility='';
+  }
   const radiansPerDegreeWatermark=Math.PI/180;
   const clampWM=(v,min,max)=>Math.max(min,Math.min(max,v));
   function updateTourWatermark(view) {
@@ -26,6 +40,7 @@
       return;
     }
     const width=Math.max(1,view.width),height=Math.max(1,view.height);
+    revealWatermark();
     if (watermarkOptions.mode==='screen') {
       const x=Number(watermarkOptions.screenX),y=Number(watermarkOptions.screenY);
       tourWatermark.style.left=`${clampWM(Number.isFinite(x)?x:88,0,100)}%`;
@@ -476,6 +491,7 @@
       return;
     }
     introAt=performance.now();
+    revealWatermark();
     pinsPending=true;
     sphere?.refreshMarkers();
   }
@@ -1259,7 +1275,7 @@
   }
 
   function ppiSelectVisibleHighlightInformation(
-    items,view,previous=-1
+    items,view,previous=-1,manualView=false
   ){
 
     if(!Array.isArray(items))return null;
@@ -1294,6 +1310,10 @@
 
     if(!visible.length)return null;
 
+    if(manualView){
+      const k=indices.includes(previous)?indices.indexOf(previous):0;
+      return {item:visible[k],index:indices[k]};
+    }
     const selected=ppiSelectHighlightInformation(
       visible,view,indices.indexOf(previous)
     );
@@ -1306,13 +1326,13 @@
     };
   }
 
-  function ppiHighlightInfoUpdate(time,plan){
+  function ppiHighlightInfoUpdate(time,plan,manualView=false){
     if(timed?.omit())return;
     if(introAt===null)return;
     if(timed?.leaving())return;
     if(display.showHighlights===false ||
        !sphere ||
-       !autoEnabled ||
+       (!autoEnabled && !manualView) ||
        !autoReady ||
        document.hidden ||
        startZoom){
@@ -1335,7 +1355,7 @@
     const selected=ppiSelectVisibleHighlightInformation(
       image?.highlights,
       sphere.getView(),
-      ppiInfoIndex
+      ppiInfoIndex,manualView
     );
 
     if(!selected){
@@ -1442,6 +1462,7 @@
     autoPreviousTime=0;
     autoRampStart=0;
     autoYawCarry=false;
+    planetLanding=null;
     autoSpeedPhase=0;
     autoSpeedOffset=0;
   }
@@ -1460,6 +1481,7 @@
   const startZoomYawRamp = 3500;
 
   let startZoom = null;
+  let planetLanding=null, planetQuietUntil=0;
 
   function cancelStartZoom(resume = false) {
     const state = startZoom;
@@ -1467,6 +1489,7 @@
     if (!state) return;
 
     startZoom = null;
+    if(state.planet)state.camera.planetIntro(1,0);
     beginEntrance(state.token);
 
     if (state.frame) {
@@ -1482,7 +1505,7 @@
     }
   }
 
-  function prepareStartZoom(camera, veil, token) {
+  function prepareStartZoom(camera, veil, token, planet=false) {
     cancelStartZoom(false);
     if(timed?.passing())return;
 
@@ -1507,12 +1530,19 @@
       return;
     }
 
-    if (Math.abs(from - to) < .05 &&
+    if (!planet && Math.abs(from - to) < .05 &&
         Math.abs(pitchFrom - pitchTo) < 1e-6) {
       return;
     }
 
+    const spin=planet?cap(Number(display.planetTurn)||0,0,360)*Math.PI/180:0;
+    if(planet){
+      // V6.13: preserve heading, land directly at the normal zoom endpoint.
+      camera.setStartView({yaw:initialView.yaw,pitch:pitchTo,fov:to});
+      camera.planetIntro(0,spin);
+    }
     startZoom = {
+      planet,spin,flight:cap(Number(display.planetSeconds)||6,3,15)*1000,
       camera,
       veil,
       token,
@@ -1574,6 +1604,8 @@
       ? 0
       : Math.min(50, Math.max(0, time - state.previousTime));
 
+    if(state.planet && state.elapsed>0 && state.previousTime!==null)
+      state.maxGap=Math.max(state.maxGap||0,time-state.previousTime);
     state.previousTime = time;
 
     const view = state.camera.getView();
@@ -1617,6 +1649,38 @@
     }
 
     state.elapsed += dt;
+
+    if(state.planet){
+      const u=cap(state.elapsed/state.flight,0,1);
+      const endRate=autoEnabled?getAutoSpeedRange().base*Math.PI/180:0;
+      const tail=Math.min(2*state.spin,endRate*state.flight/1000);
+      if(u===1){
+        planetQuietUntil=performance.now()+750;
+        preloadDebug('Little Planet','Flug max. Frame-Abstand '+Math.round(state.maxGap||0)+' ms');
+      }
+      // V6.11: approach the saved view with a continuous vertical speed.
+      const lift=autoEnabled && autoSettings.mode!=='free' && view.pitch<0
+        ? Math.min(highlightPitchMaxRate,-view.pitch/2.5,(view.pitch+Math.PI/2)/1.2)
+        : 0;
+      const left=Math.max(0,state.flight-state.elapsed)/1000;
+      const t=cap(1-left/1.2,0,1);
+      if(u<1)state.camera.planetIntro(u,state.spin,tail,-lift*left*t*t*(3-2*t));
+      if(u<1){runStartZoom();return;}
+      autoBaseFov=view.fov;
+      cancelStartZoom(false);
+      if(autoEnabled){
+        autoElapsed=0;
+        autoYawCarry=tail>0 || lift>0;
+        const rate=tail*1000/state.flight;
+        const over=Math.max(0,state.elapsed-state.flight);
+        if(over && (rate || lift))state.camera.adjustCamera(rate*over/1000,lift*over/1000,0);
+        planetLanding={lift,token:state.token,at:time,last:time,gap:0,
+          ratio:endRate>0?cap(rate/endRate,0,1):0};
+        autoRampStart=autoPreviousTime=time;
+        autoFrame=requestAnimationFrame(autoRotationTick);
+      }
+      return;
+    }
 
     if (state.elapsed < startZoomDelay) {
       waitForZoom();
@@ -1941,6 +2005,10 @@
 
       // Only future highlights belong to
       // a newly started rotation.
+      const range=getAutoSpeedRange();
+      const speed=(autoSettings.speedDynamic?range.high:range.base)*Math.PI/180;
+      const zoomSpan=Math.min(Math.PI,Math.max(50*Math.PI/180,speed*autoSettings.zoomCycle/3));
+      const basePitch=autoSettings.mode==='free'?plan.base.pitch:standardPitch;
       let distance=Infinity;
 
       for(const point of plan.points){
@@ -1955,6 +2023,11 @@
           ahead=highlightCircle;
         }
 
+        // V6.4: keep missed targets in the circular plan for the next turn.
+        const lead=Math.max(highlightBlendAngle,zoomSpan,
+          4/3*speed*Math.abs(point.pitch-basePitch)/highlightPitchMaxRate,
+          4/3*speed*Math.abs(point.fov-plan.defaultFov)/autoZoomMaxRate);
+        if(ahead+1e-8<Math.min(lead,highlightCircle))ahead+=highlightCircle;
         if(ahead<distance){
           distance=ahead;
           plan.firstPoint=point;
@@ -2444,7 +2517,18 @@
 
     autoElapsed+=dt*acceleration;
 
-    const yawAcceleration=autoYawCarry?1:acceleration;
+    let yawAcceleration=autoYawCarry?1:acceleration;
+    const landing=planetLanding;
+    if(landing && landing.token===loaderToken){
+      const age=time-landing.at;
+      if(autoYawCarry)yawAcceleration=landing.ratio+(1-landing.ratio)*acceleration;
+      landing.gap=Math.max(landing.gap,time-landing.last);
+      landing.last=time;
+      if(age>=1500){
+        planetLanding=null;
+        preloadDebug('Little Planet','Frame-Abstand nach Übergabe max. '+Math.round(landing.gap)+' ms');
+      }
+    }
 
     const currentSpeed=
       autoDynamicSpeed(dt,acceleration);
@@ -2630,6 +2714,12 @@
       dt,
       acceleration
     );
+
+    if(landing?.lift && landing.token===loaderToken && acceleration<1){
+      const extra=landing.lift*dt*(1-acceleration);
+      sphere.adjustCamera(0,extra,0);
+      if(highlightPlan?.base)highlightPlan.base.pitch+=extra;
+    }
 
     // Observe the completed camera movement.
     lastYawRate=realDt>0?deltaYaw/realDt:0;
@@ -4075,9 +4165,16 @@
     clearTimeout(preloadTimer);
     if(!canPreload()){preloadDebug('Vorladen deaktiviert','Datensparen, Verbindung oder Tab inaktiv');return;}
     preloadDebug('Vorladen geplant',`${id} · in ${mobile()?'1,0':'2,2'} s`);
-    preloadTimer=setTimeout(()=>{
+    const token=loaderToken;
+    preloadTimer=setTimeout(function launch(){
       preloadTimer=0;
-      if(current===Number(id) && !document.hidden)preloadNeighbours(id);
+      if(token!==loaderToken || current!==Number(id) || document.hidden)return;
+      const wait=startZoom?.planet?200:planetQuietUntil-performance.now();
+      if(wait>0){
+        preloadTimer=setTimeout(launch,Math.ceil(wait));
+        return;
+      }
+      preloadNeighbours(id);
     },mobile()?1000:2200);
   }
 
@@ -5708,8 +5805,7 @@
 
         if(element.clientWidth<=0)return false;
 
-        const size=ppiTownSignFitSize(
-          max,min,candidate=>{
+        const fits=candidate=>{
 
             element.style.fontSize=candidate+'px';
 
@@ -5727,8 +5823,10 @@
               element.scrollWidth<=
                 element.clientWidth+1
             );
-          }
-        );
+          };
+        let size=ppiTownSignFitSize(max,min,fits);
+        if(element===name && max>titleMax && size<titleMax)
+          size=ppiTownSignFitSize(titleMax,min,fits);
 
         element.style.fontSize=size+'px';
 
@@ -5749,9 +5847,18 @@
       ? numeric('--ppi-town-title-max',12)
       : numeric('--ppi-town-title-only-max',12);
 
+    // V6.6: only enlarge a single short line, with a hard 15% cap.
+    const font=getComputedStyle(name);
+    const ctx=ppiFitTownSignText.context??=document.createElement('canvas').getContext('2d');
+    let boost=0;
+    if(ctx){
+      ctx.font=font.fontWeight+' '+titleMax+'px '+font.fontFamily;
+      const ratio=ctx.measureText(name.textContent.trim()).width/availableWidth;
+      boost=.15*cap((.76-ratio)/.31,0,1);
+    }
     const titleReady=fit(
       name,
-      titleMax,
+      boost>0?titleMax*(1+boost):titleMax,
       numeric('--ppi-town-title-min',5.5),
       titleHeight,
       1.1
@@ -7286,6 +7393,7 @@
     const number=document.createElement('span');
     number.style.cssText='position:absolute;inset:0;display:grid;place-items:center;place-content:center;text-align:center;font:700 18px/1 system-ui;letter-spacing:normal;transform:translate(-0.5px,-1px);font-variant-numeric:tabular-nums;white-space:nowrap;text-shadow:0 1px 3px #000,0 0 5px #0009';
     clock.append(ring);
+    if(mobile())number.style.transform='none';
     clock.append(number);
     let ringStart=0;
     bar.append(track);
@@ -7427,7 +7535,9 @@
       // V5F.10.7 - use the existing preload as soon as it is ready
       if(state==='run' && autoReady && canPreload()){
         const id=nextId();
-        if(id && useBlend() && !reduced.matches &&
+        const settling=planetLanding && planetLanding.token===loaderToken &&
+          performance.now()-planetLanding.at<750;
+        if(!settling && id && useBlend() && !reduced.matches &&
            neighbourCache.get(id)?.status==='ready'){
           prepare(id);
         }else if(ms>0 && ms<=3000)prepare(id);
@@ -8114,6 +8224,7 @@
       lastProgress=0;
       stalled=0;
 
+      resetManual();
       pending.clear();
       cancelExit();
       presented=false;
@@ -8505,7 +8616,96 @@
       if(state==='run'||state==='wait')timer=setTimeout(tick,150);
     }
 
+    // V6.2: observe real labels even while playback timers are paused.
+    const manualSince=new Map(), manualCandidates=new Set();
+    let manualTimer=0, exploring=false, sampleUntil=0;
+    function resetManual(){
+      clearTimeout(manualTimer);
+      manualTimer=0;
+      manualSince.clear();
+      manualCandidates.clear();
+      exploring=false;
+    }
+    function watchManual(){
+      if(!exploring || document.hidden)return;
+      if(!pending.size){
+        if(!autoFrame && ppiInfoIndex>=0 && sphere?.isReady()){
+          const image=tour.images.find(x=>Number(x.id)===Number(current));
+          const item=image?.highlights?.[ppiInfoIndex];
+          if(!item || !ppiAnchorProject(item,{...sphere.getView(),
+            width:surface.clientWidth,height:surface.clientHeight}))ppiHighlightInfoHide();
+        }
+        return;
+      }
+      if(!autoFrame || gyroEnabled)sampleUntil=performance.now()+5000;
+      if(!manualTimer)manualTimer=setTimeout(sampleManual,100);
+    }
+    function sampleManual(){
+      manualTimer=0;
+      const now=performance.now();
+      const rotating=autoFrame && !gyroEnabled;
+      if(!exploring || !pending.size || token!==loaderToken || passing ||
+         document.hidden || viewer.hidden || surface.hidden || cancelBlend ||
+         ['closed','error','end'].includes(state) ||
+         (rotating && (!manualCandidates.size || now>sampleUntil))){
+        resetManual();
+        return;
+      }
+      if(autoReady && !startZoom && introAt!==null && !ppiTransitionState &&
+         sphere?.isReady() && !leaving()){
+        const view={...sphere.getView(),ready:true,
+          width:surface.clientWidth,height:surface.clientHeight};
+        let changed=false;
+        if(!rotating && [...pending.values()].some(h=>!h.hidden &&
+           !ppiIsAnchoredStyle(ppiIndividualHighlightStyle(h.item)))){
+          ppiHighlightInfoUpdate(now,null,true);
+        }
+        for(const [i,h] of pending){
+          // V6.10: count enabled hidden targets anywhere inside the viewport.
+          if(h.hidden){
+            if(rotating || v.hiddenTargets!==true || reduced.matches ||
+               h.item.cameraEnabled===false || !ppiAnchorProject(h.item,view,6)){
+              manualSince.delete(i);
+              continue;
+            }
+          }else{
+            if(rotating && !manualCandidates.has(i))continue;
+            const pinned=ppiIsAnchoredStyle(ppiIndividualHighlightStyle(h.item));
+            const label=pinned?ppiAnchorStates.get(i)?.n.layer:
+              ppiInfoIndex===i?byId('ppi-public-highlight-info'):null;
+            const film=ppiReadState?.index===i?byId('ppi-cinematic-info'):null;
+            if(!rotating && (label?.dataset.visible==='true'||film?.dataset.visible==='true'))
+              manualCandidates.add(i);
+            const visible=el=>el?.isConnected && el.dataset.visible==='true' &&
+              !entrances.has(el) && el.getClientRects().length &&
+              getComputedStyle(el).visibility==='visible' && Number(getComputedStyle(el).opacity)>=.5;
+            if(!visible(film) && !(visible(label) &&
+               ppiDescriptionHighlightVisible(h.item,i,view,false))){
+              manualSince.delete(i);
+              if(!entrances.has(label) && !entrances.has(film))manualCandidates.delete(i);
+              continue;
+            }
+          }
+          if(!manualSince.has(i))manualSince.set(i,now);
+          if(now-manualSince.get(i)<1000)continue;
+          manualSince.delete(i);
+          manualCandidates.delete(i);
+          pending.delete(i);
+          ppiReadSeen.add(i);
+          lastProgress=radiansDone;
+          presented=changed=true;
+        }
+        if(changed)meter(false,0);
+      }else manualSince.clear();
+      if(pending.size && (manualSince.size || now<sampleUntil || pointers.size))
+        manualTimer=setTimeout(sampleManual,100);
+    }
+
     function manual(){
+      if(!passing && wantsText && total){
+        exploring=true;
+        watchManual();
+      }
       if(cancelBlend){cancelBlend();schedule();}
 
       if(
@@ -8647,7 +8847,10 @@
       ()=>{
 
         pointers.clear();
-        if(document.hidden){cancelBlend?.();discard();}
+        if(document.hidden){
+          clearTimeout(manualTimer);manualTimer=0;manualSince.clear();manualCandidates.clear();
+          cancelBlend?.();discard();
+        }else watchManual();
         schedule();
       }
     );
@@ -8663,6 +8866,7 @@
       'pagehide',
       ()=>{
 
+        resetManual();
         pulseRing(null);
         state='closed';cancelBlend?.();discard();
 
@@ -8671,7 +8875,7 @@
       {once:true}
     );
 
-    timed={fadingAnchors,passing:()=>passing,omit:()=>passing && !passText,
+    timed={watchManual,fadingAnchors,passing:()=>passing,omit:()=>passing && !passText,
       noRead:()=>passing && (!passText || left===0),
       playing:()=>state==='run',nextId,begin,fail,turn,leaving,returnTarget,interruptCountdown,
       usesHighlights:wantsText,
@@ -8699,6 +8903,10 @@
 
     let token=++loaderToken;
     introAt=null;
+    watermarkFade?.cancel();
+    watermarkFade=null;
+    watermarkIntro=source==='start' && tourWatermarkActive;
+    if(tourWatermark)tourWatermark.style.visibility=watermarkIntro?'hidden':'';
     pinsPending=false;
     if(adopt)sphere.adoptPanorama(id,token);
     timed?.begin(token,source);
@@ -8886,6 +9094,7 @@
             }
           }
 
+          timed?.watchManual();
           if(token===loaderToken &&
              ppiReadFailedToken!==token){
             try{ppiReadObserve(view);}
@@ -8911,17 +9120,20 @@
         item => Number(item.id) === Number(current)
       )?.startView;
 
+      const planet=source==='start' && display.littlePlanet===true &&
+        typeof sphere.planetIntro==='function';
       if (customStartView &&
           Number.isFinite(customStartView.yaw) &&
           Number.isFinite(customStartView.pitch) &&
           Number.isFinite(customStartView.fov)) {
         sphere.setSavedStartView(customStartView);
-        prepareStartZoom(sphere,veil,token);
+        if(!planet)prepareStartZoom(sphere,veil,token);
       } else if (
         current === Number(display.startImageId || tour.images[0]?.id)
       ) {
         sphere.setView(radians(display.startYaw));
       }
+      if(planet)prepareStartZoom(sphere,veil,token,true);
     } catch(error) {timed?.fail(token);ppiTransitionRelease(transition);preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }
@@ -11161,8 +11373,15 @@
       const intro=byId('ppi-public-landing-description');
       renderLandingDescription(intro,String(display.introText||'').trim());
       // The landing cover must not download a full-size 360 JPEG in parallel.
-      cover.src=thumbnailUrl(startImage.id) + (thumbnailUrl(startImage.id).includes('?') ? '&' : '?') + 'cover=1';
+      // V6.19
+      cover.style.opacity='0';
+      cover.onload=()=>{
+        cover.style.opacity='';
+        if(landing.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
+        cover.animate?.([{opacity:0},{opacity:1}],{duration:1800,easing:'ease-in-out'});
+      };
       cover.onerror=()=>{cover.hidden=true;};
+      cover.src=thumbnailUrl(startImage.id) + (thumbnailUrl(startImage.id).includes('?') ? '&' : '?') + 'cover=1';
       landing.hidden=false;
       viewer.hidden=true;
 

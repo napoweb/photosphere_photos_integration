@@ -1,3 +1,10 @@
+<style>
+  /* The public experience is deliberately self-contained and viewport-filling. */
+  html:has(#ppi-public-tour),body:has(#ppi-public-tour){margin:0!important;overflow:hidden!important}
+  #content:has(#ppi-public-tour),#content-vue:has(#ppi-public-tour),#app-content:has(#ppi-public-tour){height:100dvh!important;min-height:0!important;overflow:hidden!important}
+  #ppi-public-tour{--ppi-hotspot-scale:1;position:fixed;inset:0;z-index:11000;width:100vw;height:100dvh;max-width:none!important;margin:0!important;padding:0!important;background:#08121b;color:#fff;font:15px system-ui,sans-serif;box-sizing:border-box;overflow:hidden}
+  #ppi-public-tour [hidden]{display:none!important}
+</style>
 <main id="ppi-public-tour"
       data-visitor-url="<?php p($_['visitorUrl'] ?? ''); ?>" data-manifest-url="<?php p($_['manifestUrl'] ?? ''); ?>"
       data-image-url="<?php p($_['imageUrl'] ?? ''); ?>" data-optimized-image-url="<?php p($_['optimizedImageUrl'] ?? ''); ?>" data-watermark-url="<?php p($_['watermarkUrl'] ?? ''); ?>"
@@ -42,7 +49,7 @@
       <div class="ppi-public-landing-meta">
 
         <p id="ppi-public-landing-info">
-          <svg viewBox="0 0 24 24" fill="none"
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" stroke-width="1.7"
                stroke-linecap="round" stroke-linejoin="round"
                aria-hidden="true" focusable="false">
@@ -57,7 +64,7 @@
         </p>
 
         <p id="ppi-public-landing-visitors" hidden>
-          <svg viewBox="0 0 24 24" fill="none"
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none"
                stroke="currentColor" stroke-width="1.7"
                stroke-linecap="round" stroke-linejoin="round"
                aria-hidden="true" focusable="false">
@@ -317,13 +324,8 @@
   </section>
 </main>
 <style>
-  /* The public experience is deliberately self-contained and viewport-filling. */
-  html:has(#ppi-public-tour),body:has(#ppi-public-tour){margin:0!important;overflow:hidden!important}
-  #content:has(#ppi-public-tour),#content-vue:has(#ppi-public-tour),#app-content:has(#ppi-public-tour){height:100dvh!important;min-height:0!important;overflow:hidden!important}
-  #ppi-public-tour{--ppi-hotspot-scale:1;position:fixed;inset:0;z-index:11000;width:100vw;height:100dvh;max-width:none!important;margin:0!important;padding:0!important;background:#08121b;color:#fff;font:15px system-ui,sans-serif;box-sizing:border-box;overflow:hidden}
   <?php include __DIR__ . '/public-share-unavailable.css.php'; ?>
   #ppi-public-tour:fullscreen{width:100%;height:100%;background:#08121b}
-  #ppi-public-tour [hidden]{display:none!important}
   #ppi-public-tour[data-hotspot-size="xsmall"]{--ppi-hotspot-scale:.72}
   #ppi-public-tour[data-hotspot-size="small"]{--ppi-hotspot-scale:.8}
   #ppi-public-tour[data-hotspot-size="large"]{--ppi-hotspot-scale:1.2}

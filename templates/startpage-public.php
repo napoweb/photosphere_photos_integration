@@ -548,6 +548,12 @@ html:has(#ppi-public-startpage),body:has(#ppi-public-startpage) {overflow:hidden
 #ppi-public-startpage .ppi-public-start-card:focus-visible .ppi-public-start-card-image::after{
  opacity:0!important;
 }
+@media (hover:none), (pointer:coarse) {
+ #ppi-public-startpage .ppi-public-start-card-image::after {
+  opacity:0!important;
+  transition:none!important;
+ }
+}
 /* Text stays inside the fixed-height area but uses more horizontal space. */
 #ppi-public-startpage .ppi-public-start-card-content {
  padding-left:5px!important;padding-right:5px!important;

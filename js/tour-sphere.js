@@ -232,6 +232,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   const vert=`attribute vec2 point; varying vec2 pixel;
     void main(){pixel=point;gl_Position=vec4(point,0.,1.);}`;
   const frag=`precision highp float; varying vec2 pixel;
+    uniform float planet;
     uniform sampler2D panorama; uniform float yaw,pitch,halfFov,aspect;
     const float PI=3.14159265358979323846264;
     void main(){
@@ -239,6 +240,15 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       vec3 right=vec3(cos(yaw),0.,sin(yaw));
       vec3 up=normalize(cross(right,forward));
       vec3 ray=normalize(forward+right*pixel.x*tan(halfFov)+up*pixel.y*tan(halfFov)/aspect);
+      if(planet>0.0){
+        // Stereographic nadir projection, blending angles rather than colours.
+        vec2 screen=vec2(pixel.x,pixel.y/aspect);
+        float r=length(screen);
+        float angle=mix(atan(r*tan(halfFov)),2.0*atan(r*max(1.0,aspect)/.76),planet);
+        vec3 side=(right*screen.x+up*screen.y)/max(r,0.0000001);
+        ray=forward*cos(angle)+side*sin(angle);
+        if(dot(ray.xz,ray.xz)<1.e-14)ray.z=-0.0000001;
+      }
       float longitude=atan(ray.x,-ray.z);
       float latitude=asin(clamp(ray.y,-1.,1.));
       vec2 uv=vec2(fract(longitude/(2.*PI)+.5),.5+latitude/PI);
@@ -276,7 +286,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     const point=gl.getAttribLocation(program,'point');gl.enableVertexAttribArray(point);
     gl.vertexAttribPointer(point,2,gl.FLOAT,false,0,0);
     const u=n=>gl.getUniformLocation(program,n);
-    un={yaw:u('yaw'),pitch:u('pitch'),fov:u('halfFov'),aspect:u('aspect')};
+    un={planet:u('planet'),yaw:u('yaw'),pitch:u('pitch'),fov:u('halfFov'),aspect:u('aspect')};
     gl.uniform1i(u('panorama'),0);
     tex=ppiGpuAllocate(
       ()=>gl.createTexture(),
@@ -1081,6 +1091,35 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     }
   }
 
+  let planet=0, planetYaw=0, planetPitch=0, planetZoom=1;
+  function planetIntro(u,spin,tail=0,lift=0){
+    planetPitch=lift;
+    // V6.14: settle into the normal projection and ease back to 1x.
+    const q=cap((u-.10)/.90,0,1);
+    const p=q+q**4*(1-q);
+    const t=cap((u-.48)/.52,0,1);
+    planetZoom=1+.02*(4*t*(1-t))**3;
+    const r=1-p;
+    planet=r*r*r*(10+r*(-15+6*r));
+    // V6.8: keep angle and end speed, ease angular acceleration to zero.
+    // V6.11: finish the turn at playback speed.
+    const coast=tail>0 && tail<=spin ? .07*tail : 0;
+    if(coast){
+      if(u>=.93){
+        planetYaw=-tail*(1-u);
+        redraw();
+        return;
+      }
+      spin-=coast;
+      tail*=.93;
+      u/=.93;
+    }
+    const v=1-u;
+    planetYaw=-coast-spin*v*v*(1+2*u)-tail*u*u*v+
+      (3*spin-2*tail)*u*u*u*v*v;
+    redraw();
+  }
+
   function draw(snapshotOnly=false){
     raf=0;if(dead||ppiContextLost||!ready||!canvas.isConnected)return;
     const scale=Math.min(window.devicePixelRatio||1,2);
@@ -1090,7 +1129,13 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     if(staged?.view && staged.view.amount>0){
       drawBlend(w/h);
     }else{
-      gl.uniform1f(un.yaw,yaw);gl.uniform1f(un.pitch,pitch);gl.uniform1f(un.fov,fov*Math.PI/360);
+      gl.uniform1f(un.planet,planet);
+      gl.uniform1f(un.yaw,yaw+planetYaw);
+      gl.uniform1f(un.pitch,pitch+(-Math.PI/2-pitch)*planet+planetPitch);
+      const half=fov*Math.PI/360;
+      gl.uniform1f(un.fov,planetZoom>1
+        ? Math.max(MIN_FOV*Math.PI/360,Math.atan(Math.tan(half)/planetZoom))
+        : half);
       gl.uniform1f(un.aspect,w/h);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);
     }
     drawMarkers();if(editorMode)drawEditorHighlights();
@@ -1274,6 +1319,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
         ', Decode '+ms(decoded-before)+', Bitmap '+ms(bitmap-decoded)+
         ', Setup '+ms(before-started+alloc)+', Zeichnen max. '+ms(draw)+' (#'+di+')'+
         ', WebGL max. '+ms(upload)+' (#'+ui+'), Frame-Abstand max. '+ms(gap));
+      if(!usable())return null;
       job.done=true;
       return job.ticket;
     }catch(error){
@@ -1467,7 +1513,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(!preloadedImage) image.src=url;
   else if(image.complete) queueMicrotask(()=>image?.onerror?.());
   return {
-    ...(editorMode?{}:{motionBlend:true,irisBlend:true,prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
+    ...(editorMode?{}:{planetIntro,motionBlend:true,irisBlend:true,prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
     getView(){return {yaw,pitch,fov};},
 
     /* PPI PANORAMA SNAPSHOT V4D */

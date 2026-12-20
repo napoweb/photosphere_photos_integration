@@ -981,6 +981,34 @@ viewBox="0 0 24 24" aria-hidden="true">
 
       <!-- END PPI HIGHLIGHT SIZE CONTROL V14 -->
 
+      <fieldset class="ppi-transition-section" id="ppi-planet">
+        <legend>Startanimation</legend>
+        <label class="ppi-design-switch-v30">
+          <span class="ppi-design-switch-caption-v30">Little Planet</span>
+          <input type="checkbox" id="ppi-planet-on" role="switch" aria-controls="ppi-planet-options">
+        </label>
+        <p class="ppi-transition-help">Beim Öffnen der Tour fliegt die Kamera von einer kleinen Weltkugel in die Startansicht. Bei Panoramawechseln und Wiederholungen bleibt der gewohnte Übergang erhalten.</p>
+        <div id="ppi-planet-options" hidden>
+          <p class="ppi-transition-help" id="ppi-planet-hint">Little Planet ersetzt den separaten Startzoom. Der Flug endet in der gespeicherten Blickrichtung mit dem Standardzoom deines Geräts.</p>
+          <div class="ppi-planet-grid">
+          <div class="ppi-design-field">
+            <label for="ppi-planet-seconds">Flugdauer</label>
+            <div class="ppi-design-range">
+              <input type="range" id="ppi-planet-seconds" min="3" max="15" value="6">
+              <output for="ppi-planet-seconds" id="ppi-planet-time">6 s</output>
+            </div>
+          </div>
+          <div class="ppi-design-field">
+            <label for="ppi-planet-turn">Drehung beim Anflug</label>
+            <div class="ppi-design-range">
+              <input type="range" id="ppi-planet-turn" min="0" max="360" step="1" value="90">
+              <output for="ppi-planet-turn" id="ppi-planet-angle">90°</output>
+            </div>
+          </div>
+          </div>
+        </div>
+      </fieldset>
+
       <!-- PPI PANORAMA TRANSITION UI V4B -->
 
       <fieldset id="ppi-design-transition-section"
@@ -12743,6 +12771,18 @@ a svg.ppi-feedback-external {
 
 
 
+#ppi-tours-app #ppi-planet .ppi-planet-grid {
+    display:grid;
+    grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));
+    gap:10px;
+}
+#ppi-tours-app #ppi-planet .ppi-design-field {min-width:0}
+#ppi-tours-app #ppi-planet .ppi-design-range input {width:100%;min-width:0}
+#ppi-tours-app #ppi-step-design #ppi-planet .ppi-design-range output {
+    min-width:72px;
+    flex:0 0 72px;
+}
+
 /* PPI HIGHLIGHT SIZE CONTROL V14 */
 
 #ppi-tours-app #ppi-step-design
@@ -12750,9 +12790,7 @@ a svg.ppi-feedback-external {
 
     display:grid;
 
-    grid-template-columns:
-        minmax(0,calc(44.444444% - 8.888889px))
-        minmax(0,1fr);
+    grid-template-columns:repeat(2,minmax(0,1fr));
 
     gap:10px;
 
@@ -12784,9 +12822,9 @@ a svg.ppi-feedback-external {
 #ppi-tours-app #ppi-step-design
 .ppi-design-size-row .ppi-design-range output {
 
-    flex:0 0 78px;
+    flex:0 0 72px;
 
-    min-width:78px;
+    min-width:72px;
 
     text-align:right;
 }
