@@ -24,7 +24,7 @@ final class PanoramaCacheController extends Controller {
     // The CSRF requirement is retained for the save() POST endpoint.
     #[NoCSRFRequired]
     public function status(): JSONResponse {
-        return new JSONResponse(['enabled' => $this->enabled(), 'workers' => $this->workers()]);
+        return new JSONResponse(['enabled' => $this->enabled(), 'workers' => $this->workers(), 'adaptive' => $this->config->getAppValue(PanoramaCache::APP_ID, 'tour_adaptive', 'yes') === 'yes']);
     }
 
     /** Read-only, admin-authenticated; POST save retains its CSRF check. */
@@ -43,6 +43,10 @@ final class PanoramaCacheController extends Controller {
     }
 
     public function save(): JSONResponse {
+        $adaptive = $this->request->getParam('adaptive', null);
+        if ($adaptive !== null && !in_array($adaptive, ['yes', 'no'], true)) {
+            return new JSONResponse(['message' => 'Invalid adaptive setting'], 400);
+        }
         $enabled = $this->request->getParam('enabled', null);
         if (!in_array($enabled, ['yes', 'no'], true)) {
             return new JSONResponse(['message' => 'Invalid value'], 400);
@@ -53,7 +57,10 @@ final class PanoramaCacheController extends Controller {
         }
         $this->config->setAppValue(PanoramaCache::APP_ID, PanoramaCache::ENABLED_KEY, $enabled);
         $this->config->setAppValue(PanoramaCache::APP_ID, PanoramaCache::WORKERS_KEY, $workers);
-        return new JSONResponse(['enabled' => $this->enabled(), 'workers' => $this->workers()]);
+        if ($adaptive !== null) {
+            $this->config->setAppValue(PanoramaCache::APP_ID, 'tour_adaptive', $adaptive);
+        }
+        return new JSONResponse(['enabled' => $this->enabled(), 'workers' => $this->workers(), 'adaptive' => $this->config->getAppValue(PanoramaCache::APP_ID, 'tour_adaptive', 'yes') === 'yes']);
     }
 
     private function workers(): int {

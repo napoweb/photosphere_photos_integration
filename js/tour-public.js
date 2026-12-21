@@ -1649,6 +1649,10 @@
     }
 
     state.elapsed += dt;
+    if(startClick!==null && (state.planet || state.elapsed>=startZoomDelay)){
+      preloadDebug('Klick bis Animation',Math.round(performance.now()-startClick)+' ms');
+      startClick=null;
+    }
 
     if(state.planet){
       const u=cap(state.elapsed/state.flight,0,1);
@@ -3922,8 +3926,7 @@
   }
   // The browser's speculative cache and foreground always request the same
   // profile. If the profile changes, stale neighbours are evicted below.
-  // Small, token-scoped neighbour cache. Never preload before the visitor
-  // explicitly starts a tour or after the page is hidden / the link changes.
+  // The landing page may preload only the first panorama.
   const neighbourCache = new Map();
   // Opt-in diagnostic overlay: enable only with ?ppi_preload_debug=1.
   // No admin permissions, passwords, links or other private tour data displayed.
@@ -3946,7 +3949,7 @@
     preloadDebugBox.setAttribute('aria-label','Photo Sphere Vorlade-Diagnose');
     preloadDebugBox.style.cssText='position:fixed;z-index:2147483000;top:max(66px,env(safe-area-inset-top));left:8px;width:min(370px,calc(100vw - 16px));max-height:45dvh;overflow:auto;background:rgba(5,16,26,.93);color:#fff;border:1px solid #60b8ec;border-radius:10px;padding:10px;box-sizing:border-box;font:12px/1.55 system-ui,sans-serif;box-shadow:0 5px 25px #0008;pointer-events:auto;';
     const head=document.createElement('div');head.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;';
-    const title=document.createElement('strong');title.textContent='Photo Sphere · Vorlade-Test';
+    const title=document.createElement('strong');title.textContent='Photo Sphere · Vorlade-Diagnose';
     const controls=document.createElement('span');controls.style.cssText='display:flex;gap:6px;';
     const copy=document.createElement('button');copy.type='button';copy.textContent='Kopieren';
     const close=document.createElement('button');close.type='button';close.textContent='×';
@@ -4003,6 +4006,8 @@
 
     if(!entry)return;
 
+    entry.stopSmall?.();
+    entry.release?.();
     entry.image.onload=null;
     entry.image.onerror=null;
 
@@ -4067,44 +4072,204 @@
   }
   const canPreload = () => !document.hidden && !navigator.connection?.saveData &&
     !['slow-2g','2g'].includes(navigator.connection?.effectiveType||'');
-  function preloadNeighbours(fromId) {
+  // V7.12
+  function switchStatus(){
+    if(root.dataset.tourAdaptive!=='1')return 'Admin aus';
+    if(!serverPreviewEnabled)return 'Server-Vorschau aus';
+    if(navigator.connection?.saveData)return 'Datensparen';
+    if(document.hidden)return 'Tab inaktiv';
+    return canPreload()?'aktiv':'Verbindung zu langsam';
+  }
 
-    const generation=++ppiPreloadGeneration;
+  function adaptiveSwitch(){
+    return root.dataset.tourAdaptive==='1' &&
+      serverPreviewEnabled && canPreload();
+  }
 
-    clearTimeout(preloadTimer);
-    if(!tour || !canPreload()){preloadDebug('Vorladen übersprungen','Seite inaktiv oder Datensparen');return;}
-    preloadDebug('Nachbarn prüfen',`von ${fromId}`);
+  function previewTargets(fromId,log=true){
     const linked = [...new Set(tour.links.filter(l=>Number(l.from)===Number(fromId))
       .map(l=>Number(l.to)).filter(id=>Number.isFinite(id)&&id!==Number(fromId)&&
         tour.images.some(img=>Number(img.id)===id)))].slice(0,cacheLimit);
-    const priority=timed?.nextId();
+    const priority=timed?.nextId(true);
+    if(log)preloadDebug('Weiter-Ziel',fromId+' → '+(priority||'kein Routenziel'));
     if(priority){
       const pos=linked.indexOf(priority);
       if(pos>=0)linked.splice(pos,1);
       linked.unshift(priority);
       if(linked.length>cacheLimit)linked.pop();
     }
-    preloadDebug('Ziele gefunden',linked.length?linked.join(', '):'Keine direkten Verbindungen');
-    // Do not retain more decoded JPEGs than needed, especially on mobile.
-    for(const [id,entry] of neighbourCache){
-      if(!linked.includes(id)){
-        preloadDebug('Cache aufräumen',String(id));
+    return linked;
+  }
 
-        ppiCancelPreloadEntry(entry);
+  const ahead=new Map();
 
-        neighbourCache.delete(id);
-      }
+  function retainPreviews(id){
+    if(!adaptiveSwitch()){
+      pruneAhead();
+      return;
     }
-    // Fetch serially: large 360° JPEGs must not compete for memory/bandwidth.
-    const next=(index)=>{
-      if(
-        generation!==ppiPreloadGeneration ||
-        index>=linked.length ||
-        current!==Number(fromId) ||
-        !canPreload()
-      )return;
-      const id=linked[index],existing=neighbourCache.get(id);
-      if(existing){preloadDebug('Bereits im Cache',`${id} (${existing.status})`);next(index+1);return;}
+
+    const ids=previewTargets(id,false).slice(
+      0,mobile()?1:2
+    );
+
+    pruneAhead([id,...ids]);
+
+    for(const next of ids){
+      if(next===id || ahead.has(next))continue;
+
+      const e=neighbourCache.get(next);
+      const p=e?.previewJob;
+
+      if(!p || e.upgrading || (p.done && !p.ok))continue;
+
+      e.previewJob=null;
+      ahead.set(next,p);
+    }
+  }
+
+  function pruneAhead(keep=[]){
+    for(const [id,p] of ahead){
+      if(keep.includes(id))continue;
+      ahead.delete(id);
+      p.stop('verworfen');
+    }
+  }
+
+  window.addEventListener('pagehide',()=>pruneAhead());
+
+  document.addEventListener('visibilitychange',()=>{
+    if(document.hidden)pruneAhead();
+  });
+
+  function smallPicture(id,early){
+    const pic=new Image(),p={pic};
+    const url=new URL(thumbnailUrl(id),document.baseURI);
+
+    url.searchParams.set('cover','1');
+    url.searchParams.set('planet','1');
+
+    const since=performance.now();
+
+    preloadDebug(
+      early?'Vorschau vorausladen':'Vorschau direkt',
+      String(id)
+    );
+
+    p.ready=new Promise(resolve=>{
+      p.stop=reason=>finish(false,reason);
+
+      function finish(ok,reason){
+        if(p.done)return;
+
+        p.done=true;
+        p.ok=ok;
+
+        pic.onload=pic.onerror=null;
+
+        if(!ok){
+          pic.removeAttribute('src');
+
+          if(ahead.get(id)===p)ahead.delete(id);
+        }
+
+        preloadDebug(
+          'Vorschau',
+          id+' · '+reason+' · '+
+          Math.round(performance.now()-since)+' ms'
+        );
+
+        resolve(ok?pic:null);
+      }
+
+      pic.onload=()=>{
+        const w=pic.naturalWidth,h=pic.naturalHeight;
+        const ok=w>=800 && w===2*h;
+
+        finish(
+          ok,
+          (ok?'bereit ':'Format ungeeignet ')+w+'×'+h
+        );
+      };
+
+      pic.onerror=()=>finish(
+        false,'Lade- oder Bildfehler'
+      );
+
+      pic.decoding='async';
+      pic.fetchPriority=early?'low':'high';
+      pic.src=url.href;
+    });
+
+    return p;
+  }
+
+  async function warmSmall(fromId,token){
+    if(!tour || token!==loaderToken ||
+       current!==fromId || !adaptiveSwitch())return;
+
+    const ids=previewTargets(fromId).slice(
+      0,mobile()?1:2
+    );
+
+    pruneAhead(ids);
+
+    for(const id of ids){
+      if(token!==loaderToken ||
+         current!==fromId || !adaptiveSwitch())return;
+
+      if(id===fromId || neighbourCache.has(id))continue;
+
+      let p=ahead.get(id);
+      if(p)preloadDebug('Vorschau behalten',id+(p.ok?' · bereit':' · läuft'));
+
+      if(!p){
+        p=smallPicture(id,true);
+        ahead.set(id,p);
+      }
+
+      await p.ready;
+    }
+  }
+
+  function switchPreview(id,e){
+    let p=ahead.get(id);
+
+    if(p){
+      ahead.delete(id);
+
+      p.pic.fetchPriority='high';
+
+      preloadDebug(
+        'Vorschau übernommen',
+        id+(p.ok?' · bereit':' · läuft')
+      );
+    }else{
+      p=smallPicture(id,false);
+    }
+
+    e.previewJob=p;
+    e.small=p.pic;
+    e.smallOK=!!p.ok;
+
+    e.smallReady=p.ready.then(img=>{
+      e.smallOK=!!img;
+      return img;
+    });
+
+    e.stopSmall=()=>e.previewJob===p && p.stop(
+      e.status==='ready'?'Vollbild zuerst':'abgebrochen'
+    );
+
+    e.promise.then(e.stopSmall,e.stopSmall);
+  }
+
+  function switchFrame(e){
+    if(!e.smallReady || e.status==='ready')return e.promise;
+    return Promise.race([e.promise,e.smallReady.then(img=>img||e.promise)]);
+  }
+  function loadCachedImage(id,done,progress=null){
+      if(progress)routePreview(id);
       const image=new Image();
       const entry={image,status:'loading',profile:serverPreviewProfile};
       // A foreground navigation can subscribe to this exact in-flight image.
@@ -4115,6 +4280,7 @@
       const started=performance.now();preloadDebug('Vorladen gestartet',`${id} · ${serverPreviewEnabled?`Server-Vorschau (${serverPreviewProfile==='mobile'?'4096×2048':'8192×4096'})`:'Original'}`);
       image.onload=()=>{
         if(neighbourCache.get(id)!==entry)return;
+        entry.release?.();
         entry.status=image.naturalWidth>0?'ready':'error';
         preloadDebug(entry.status==='ready'?'Vollständig vorgeladen':'Vorladen fehlgeschlagen',`${id} · ${Math.round(performance.now()-started)} ms · ${image.naturalWidth}×${image.naturalHeight}`);
         if(entry.status==='error')neighbourCache.delete(id);
@@ -4142,7 +4308,7 @@
 
         settle?.(entry.status==='ready'?image:null);
 
-        next(index+1);
+        done();
       };
       image.onerror=()=>{
 
@@ -4152,9 +4318,230 @@
         if(neighbourCache.get(id)===entry)neighbourCache.delete(id);
         ppiCancelPreloadEntry(entry);
 
-        next(index+1);
+        done();
       };
-      image.src=imageUrl(id,entry.profile);
+      entry.url=imageUrl(id,entry.profile);
+      if(!progress && adaptiveSwitch())switchPreview(id,entry);
+      if(!progress || !window.XMLHttpRequest || !window.URL?.createObjectURL){
+        image.src=entry.url;
+        return;
+      }
+      const xhr=new XMLHttpRequest();
+      let blobUrl=null;
+      entry.progress=progress;
+      entry.release=()=>{
+        xhr.onload=xhr.onerror=xhr.onabort=xhr.onprogress=null;
+        if(xhr.readyState!==4)xhr.abort();
+        if(blobUrl)URL.revokeObjectURL(blobUrl);
+        entry.release=entry.progress=null;
+      };
+      const fail=()=>image.onerror?.();
+      try{
+        xhr.open('GET',entry.url);
+        xhr.responseType='blob';
+        xhr.onerror=xhr.onabort=fail;
+        xhr.onprogress=e=>{
+          if(!e.lengthComputable || !e.total)return;
+          if(entry.ratio==null)preloadDebug('Downloadgröße bekannt',e.total+' Bytes');
+          entry.ratio=Math.min(1,e.loaded/e.total);
+          entry.progress?.(entry.ratio);
+        };
+        xhr.onload=()=>{
+          if(xhr.status!==200 || !xhr.response?.size)return fail();
+          try{
+            entry.downloadMs=performance.now()-entry.sentAt;
+            entry.bytes=xhr.response.size;
+            blobUrl=URL.createObjectURL(xhr.response);
+            image.src=blobUrl;
+          }catch(e){fail();}
+        };
+        entry.sentAt=performance.now();
+        xhr.send();
+      }catch(e){fail();}
+  }
+
+  // V7.1
+  let startClick=null;
+  // V7.8: keep the landing cover independent of the playback route.
+  let quickImage=cover;
+  function routePreview(id){
+    if(id!==quickId || quickImage===cover || quickImage.src ||
+       navigator.connection?.saveData)return;
+    const url=new URL(thumbnailUrl(id),document.baseURI);
+    url.searchParams.set('cover','1');
+    url.searchParams.set('planet','1');
+    quickImage.onload=()=>preloadDebug('Routenvorschau bereit',
+      id+' · '+quickImage.naturalWidth+'×'+quickImage.naturalHeight);
+    quickImage.onerror=()=>preloadDebug('Routenvorschau fehlt',String(id));
+    quickImage.src=url.href;
+  }
+  let quickId=null;
+  async function firstFrame(id,e){
+    if(id!==quickId)return e.promise;
+    const small=async()=>{
+      await new Promise(r=>setTimeout(r,Math.max(0,500-(performance.now()-(e.sentAt??startClick)))));
+      if(e.status!=='loading' || e.ratio>=.8)return e.promise;
+      if(!quickImage.complete){
+        try{await quickImage.decode();}catch(err){return e.promise;}
+      }
+      if(e.status!=='loading' || e.ratio>=.8 || quickImage.naturalWidth<800 ||
+         quickImage.naturalWidth!==2*quickImage.naturalHeight)return e.promise;
+      return quickImage;
+    };
+    return Promise.race([e.promise,small()]);
+  }
+
+  async function sharpen(id,e,camera,token,preview=quickImage){
+    const active=()=>token===loaderToken && camera===sphere && current===id;
+    let ticket=null;
+    try{
+      const full=await e.promise;
+      if(!active())return;
+      if(!full)throw Error('Download fehlgeschlagen');
+      if(full.naturalWidth<=preview.naturalWidth){
+        preloadDebug('Keine höhere Auflösung',String(id));
+        return;
+      }
+      await e.preparePromise;
+      const live=typeof camera.blendQuality==='function';
+      preloadDebug('Detailtextur vorbereiten',live?(startZoom?'im Anflug':'nach Anflug'):'alter Renderer');
+      for(let attempt=0;attempt<2 && active();attempt++){
+        while(active() && (document.hidden || (!live && (startZoom || performance.now()<planetQuietUntil))))
+          await new Promise(r=>setTimeout(r,160));
+        if(!active())return;
+        ticket=await camera.prepareNextTexture(full,e.prepared,live);
+        if(ticket || !document.hidden)break;
+      }
+      if(!active())return;
+      if(!ticket)throw Error('Textur nicht verfügbar');
+      const frame=()=>new Promise(r=>requestAnimationFrame(r));
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches){
+        const t=await frame();
+        if(!active())return;
+        let prev=performance.now(),fadeGap=0;
+        preloadDebug('Schärfe einblenden',startZoom?'im Anflug · 1200 ms':'nach Anflug · 1200 ms');
+        while(active()){
+          const now=performance.now();
+          fadeGap=Math.max(fadeGap,now-prev);
+          prev=now;
+          const u=Math.min(1,Math.max(0,(now-t)/1200));
+          const amount=u*u*(3-2*u);
+          if(!(live?camera.blendQuality(ticket,amount):
+               camera.blendNextTexture(ticket,camera.getView(),amount)))
+            throw Error('Überblendung fehlgeschlagen');
+          if(u>=1)break;
+          await frame();
+        }
+        if(active())preloadDebug('Schärfeverlauf','Frame-Abstand max. '+Math.round(fadeGap)+' ms');
+      }
+      if(!active())return;
+      if(!camera.commitNextTexture(ticket))throw Error('Übernahme fehlgeschlagen');
+      ticket=null;
+      preloadDebug('Volle Qualität aktiv',id+' · '+full.naturalWidth+'×'+full.naturalHeight);
+    }catch(err){
+      if(active())preloadDebug('Vorschau bleibt aktiv',String(err));
+    }finally{
+      if(ticket)camera.cancelNextTexture(ticket);
+      if(neighbourCache.get(id)===e){
+        neighbourCache.delete(id);
+        disposePrepared(e);
+      }
+      if(active())scheduleNeighbourPreload(id);
+    }
+  }
+  function warmStart(fallback){
+    let timer=0,used=false;
+
+    const line=document.createElement('i');
+    line.setAttribute('aria-hidden','true');
+    line.style.cssText='position:absolute;bottom:2px;left:8%;width:84%;height:2px;background:#0075b9;border-radius:2px;pointer-events:none';
+    function launch(){
+      timer=0;
+      if(used || document.hidden || landing.hidden || current!==null ||
+         navigator.connection?.saveData)return;
+      const id=Number(timedSetup(true)??fallback);
+      if(!tour.images.some(x=>Number(x.id)===id) || neighbourCache.has(id))return;
+      used=true;
+      const since=performance.now();
+      preloadDebug('Seitenaufruf bis Vorladen',Math.round(since)+' ms');
+      preloadDebug('Startbild vorladen',String(id));
+      startButton.style.position='relative';
+      startButton.append(line);
+      if(!matchMedia('(prefers-reduced-motion: reduce)').matches)
+        line.animate?.([{opacity:.25},{opacity:1}],{duration:900,direction:'alternate',iterations:Infinity});
+      loadCachedImage(id,()=>{
+        line.remove();
+        const e=neighbourCache.get(id);
+        if(e?.status!=='ready')return;
+        if(!landing.hidden)e.image.decode?.().catch(()=>{});
+        if(!preloadDebugEnabled)return;
+        const url=new URL(e.url,document.baseURI).href;
+        const t=performance.getEntriesByName(url,'resource')
+          .filter(x=>x.startTime>=since-2).pop();
+        const bytes=e.bytes || t?.encodedBodySize || 0;
+        const ms=e.downloadMs ?? t?.duration;
+        const size=bytes?' · '+(bytes/1048576).toFixed(2)+' MiB':'';
+        const cached=t?.deliveryType==='cache' ||
+          (t?.transferSize===0 && t?.encodedBodySize>0);
+        const speed=cached?' · Browsercache':
+          bytes && ms>0?' · Ø '+(bytes*.008/ms).toFixed(2)+' Mbit/s':'';
+        preloadDebug('Startbild geladen',id+' · '+Math.round(performance.now()-since)+' ms'+size+speed);
+      },ratio=>{
+        line.getAnimations?.().forEach(a=>a.cancel());
+        line.style.transformOrigin='left';
+        line.style.transform='scaleX('+ratio+')';
+      });
+      const entry=neighbourCache.get(id);
+      if(entry)entry.since=since;
+      fetchTourZoomSettings();
+    }
+    function arm(){
+      if(!used && !timer && !document.hidden && !landing.hidden)
+        timer=setTimeout(launch,0);
+    }
+    function stop(){
+      used=true;
+      clearTimeout(timer);
+      line.remove();
+      document.removeEventListener('visibilitychange',arm);
+    }
+    document.addEventListener('visibilitychange',arm);
+    window.addEventListener('pagehide',stop,{once:true});
+    startButton.addEventListener('click',stop,{once:true});
+    arm();
+  }
+
+  function preloadNeighbours(fromId) {
+    if(neighbourCache.get(Number(fromId))?.upgrading)return;
+
+    const generation=++ppiPreloadGeneration;
+
+    clearTimeout(preloadTimer);
+    if(!tour || !canPreload()){preloadDebug('Vorladen übersprungen','Seite inaktiv oder Datensparen');return;}
+    preloadDebug('Nachbarn prüfen',`von ${fromId}`);
+    const linked=previewTargets(fromId);
+    preloadDebug('Ziele gefunden',linked.length?linked.join(', '):'Keine direkten Verbindungen');
+    // Do not retain more decoded JPEGs than needed, especially on mobile.
+    for(const [id,entry] of neighbourCache){
+      if(!linked.includes(id)){
+        preloadDebug('Cache aufräumen',String(id));
+
+        ppiCancelPreloadEntry(entry);
+
+        neighbourCache.delete(id);
+      }
+    }
+    // Fetch serially: large 360° JPEGs must not compete for memory/bandwidth.
+    const next=(index)=>{
+      if(
+        generation!==ppiPreloadGeneration ||
+        index>=linked.length ||
+        current!==Number(fromId) ||
+        !canPreload()
+      )return;
+      const id=linked[index],existing=neighbourCache.get(id);
+      if(existing){preloadDebug('Bereits im Cache',`${id} (${existing.status})`);next(index+1);return;}
+      loadCachedImage(id,()=>next(index+1));
     };
     next(0);
   }
@@ -4178,8 +4565,24 @@
     },mobile()?1000:2200);
   }
 
-  // Overlay mirrors the editor's existing loading animation. The image is
-  // loaded by an Image object so the bar is indeterminate (no fake percent).
+  // V7.2/3: keep the landing visible until the first WebGL frame.
+  function finishStart(veil,token){
+    requestAnimationFrame(()=>{
+      if(!veil.isConnected)return;
+      const end=()=>{
+        if(!veil.isConnected)return;
+        if(veil===landing)landing.hidden=true;
+        veil.remove();
+        if(token===loaderToken)revealGyroGrip();
+      };
+      if(token!==loaderToken || !veil.animate ||
+         matchMedia('(prefers-reduced-motion: reduce)').matches)return end();
+      const duration=veil===landing?400:260;
+      const fade=veil.animate([{opacity:1},{opacity:0}],{duration,easing:'ease-in-out',fill:'forwards'});
+      fade.onfinish=fade.oncancel=end;
+      setTimeout(end,duration+120);
+    });
+  }
   function showLoader(id){
     const veil=document.createElement('div');veil.className='ppi-sphere-loading';
     veil.setAttribute('role','status');veil.setAttribute('aria-live','polite');
@@ -7100,7 +7503,7 @@
     return {path,edges,loop:back.length>0,visited:seen.size};
   }
 
-  function timedSetup(){
+  function timedSetup(firstOnly=false){
 
     const v=tour.playback;
     // V5G - keep navigation and hotspot data in the original order.
@@ -7132,6 +7535,7 @@
       ).size<2
     )return;
 
+    if(firstOnly)return customRoute?sequence[0].id:null;
     // V5G.6.4
     let passing=false,duration=v.time*1000;
     const passTime=Number.isInteger(v.transit?.[0])?cap(v.transit[0],3,30):5;
@@ -7831,9 +8235,11 @@
 
     // V5F.8 - Automatisches Ziel im vorhandenen Cache bevorzugen
     let prep=null;
-    function nextId(){
+    function nextId(forPreload=false){
       const i=index(), n=sequence.length;
-      if(state!=='run'||i<0||(!repeat && i===n-1))return null;
+      if((!forPreload && state!=='run') || n<2)return null;
+      if(i<0)return forPreload?Number(sequence[0].id):null;
+      if(!repeat && i===n-1)return null;
       const id=Number(sequence[(i+1)%n].id);
       return Number.isSafeInteger(id) && id!==Number(current)?id:null;
     }
@@ -7854,6 +8260,7 @@
     }
 
     function stage(job){
+      if(neighbourCache.get(Number(current))?.upgrading)return;
       if(job.started || !useBlend() || reduced.matches ||
          !sphere?.prepareNextTexture || !sphere.adoptPanorama)return;
       const e=neighbourCache.get(job.id);
@@ -7955,7 +8362,7 @@
       prep.wait+=dt;
       return prep.wait<3000 && (prep.busy || !prep.done ||
         (entry?.profile===serverPreviewProfile &&
-        (entry.status==='loading'||entry.preparing)));
+        ((entry.status==='loading' && !entry.smallOK)||entry.preparing)));
     }
 
     function go(id){
@@ -8894,6 +9301,7 @@
       !gyroEnabled && !document.hidden && performance.now()-autoPreviousTime<200 &&
       !matchMedia('(prefers-reduced-motion: reduce)').matches ? lastYawRate : 0;
     const phase=autoSpeedPhase;
+    if(source!=='start')startClick=null;
     const transitionSnapshot=adopt?null:ppiTransitionCapture(id);
     const previousView=carry && transitionSnapshot?sphere.getView():null;
     ppiTransitionCancel();
@@ -8932,6 +9340,18 @@
     // used to trigger an expensive second full-resolution network request on
     // mobile. Only unrelated speculative downloads may be cancelled.
     const requestedId=Number(id);
+    retainPreviews(requestedId);
+    if(source==='start' && !neighbourCache.has(requestedId))
+      loadCachedImage(requestedId,()=>{},()=>{});
+    if(!adopt && (source==='manual'||source==='auto') &&
+       !neighbourCache.has(requestedId) && adaptiveSwitch())
+      loadCachedImage(requestedId,()=>{});
+    if(preloadDebugEnabled){
+      const origin=new URLSearchParams(location.search).has('ppi_from_startpage');
+      preloadDebug('Tourstatus', (origin?'Startseite':'Direktlink')+' · '+source+
+        ' · Startvorschau '+(quickId===null?'aus':'freigegeben')+
+        ' · Wechselvorschau '+switchStatus()+' · '+serverPreviewProfile);
+    }
     const stored=neighbourCache.get(requestedId);
     const cached=stored?.profile===serverPreviewProfile?stored:null;
     const pendingPreload=cached?.status==='loading';
@@ -8954,6 +9374,7 @@
       setMessage('');
       if(adopt.custom)prepareStartZoom(sphere,null,token);
       resumeView(adopt.rate,adopt.phase);
+      warmSmall(requestedId,token).catch(()=>preloadDebug('Vorschaufehler',String(id)));
       scheduleNeighbourPreload(requestedId);
       cinemaReady();
       for(const b of nav.querySelectorAll('button'))
@@ -8967,13 +9388,42 @@
     // Keep the overlay mounted while the old WebGL renderer is torn down.
     // Let it visibly paint before potentially heavy texture setup.
     for(const previous of surface.querySelectorAll('.ppi-sphere-loading'))previous.remove();
-    const veil=showLoader(id);
+    const direct=source==='start' && cached?.status==='ready' &&
+      cached.image.complete && cached.image.naturalWidth>0;
+    if(direct){
+      landing.style.zIndex='2147483647';
+      landing.hidden=false;
+    }else if(source==='start'){
+      byId('ppi-public-landing-preview')?.replaceChildren();
+    }
+    const veil=direct?landing:showLoader(id);
+    const box=direct?null:veil.querySelector('.ppi-sphere-loading-content');
+    let waitTimer=0;
+    if(box){
+      box.style.visibility='hidden';
+      box.style.animation='none';
+      waitTimer=setTimeout(()=>{
+        if(token!==loaderToken || !veil.isConnected)return;
+        box.style.opacity='1';
+        box.style.visibility='visible';
+        preloadDebug('Ladeanzeige eingeblendet',String(id));
+      },600);
+    }
+    const bar=source==='start' && pendingPreload
+      ?veil.querySelector('.ppi-sphere-loading-fill'):null;
+    if(bar){
+      cached.progress=ratio=>{
+        bar.style.animation='none';
+        bar.style.width=100*ratio+'%';
+      };
+      if(cached.ratio!=null)cached.progress(cached.ratio);
+    }
     const transition=ppiTransitionMount(
       veil,transitionSnapshot,token
     );
     if(transition)transition.rate=carry;
     if(transition && previousView)glideSnapshot(transition,previousView,carry);
-    preloadDebug('Ladeanzeige sichtbar',String(id));
+    if(direct)preloadDebug('Direkte Überblendung',String(id));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
     if(token!==loaderToken){ppiTransitionRelease(transition);veil.remove();return;}
     sphere?.destroy();sphere=null;
@@ -8981,35 +9431,46 @@
       // Zoom settings can be fetched while the already-running image download
       // finishes. The loading veil remains visible throughout this wait.
       const zoomPromise=zoomHint ?? fetchTourZoomSettings();
+      const preview=source==='start'?quickImage:(cached?.small??quickImage);
       let reusedImage=null;
       if(pendingPreload){
         const waiting=performance.now();
         preloadDebug('Laufenden Download abwarten',String(id));
-        reusedImage=await cached.promise;
+        reusedImage=source==='start'?await firstFrame(requestedId,cached):await switchFrame(cached);
+        if(reusedImage===preview){
+          cached.upgrading=true;
+          cached.progress=null;
+        }
+        if(bar && !reusedImage){
+          bar.style.animation='';
+          bar.style.width='';
+        }
         if(token!==loaderToken){ppiTransitionRelease(transition);veil.remove();return;}
-        preloadDebug(reusedImage?'Laufender Download übernommen':'Vorladen fehlgeschlagen – direkter Abruf',`${id} · ${Math.round(performance.now()-waiting)} ms gewartet`);
+        preloadDebug(reusedImage===preview?'Vorschau übernommen':reusedImage?'Laufender Download übernommen':'Vorladen fehlgeschlagen – direkter Abruf',`${id} · ${Math.round(performance.now()-waiting)} ms gewartet`);
       }else if(cached?.status==='ready' && cached.image.complete && cached.image.naturalWidth>0){
         reusedImage=cached.image;
       }
       // If background texture resizing was started, wait for that same work
       // rather than performing the expensive resize again in the foreground.
-      if(reusedImage && cached?.preparePromise){
+      if(reusedImage && reusedImage!==preview && cached?.preparePromise){
         preloadDebug('Vorbereitete Textur abwarten',String(id));
         await cached.preparePromise;
       }
       const zoomOptions = await zoomPromise;
       if (token !== loaderToken) {ppiTransitionRelease(transition);veil.remove();return;}
-      const readyImage=
+      const quick=reusedImage===preview && cached.status!=='ready';
+      if(reusedImage===preview && !quick)reusedImage=cached.image;
+      const readyImage=quick?preview:
         reusedImage &&
         cached?.status==='ready' &&
         reusedImage.complete &&
         reusedImage.naturalWidth>0
           ? reusedImage
           : null;
-      const readyBitmap=readyImage && cached?.prepared ? cached.prepared : null;
+      const readyBitmap=!quick && readyImage && cached?.prepared ? cached.prepared : null;
       if(readyBitmap){cached.prepared=null;preloadDebug('Textur-Cache-Treffer',`${id} · vorbereitete Bitmap wird übernommen`);}
-      if(readyImage)preloadDebug('Bild übernommen',`${id} · ${pendingPreload?'laufender Download':'vollständig vorgeladen'}`);
-      if(cached){
+      if(readyImage && !quick)preloadDebug('Bild übernommen',`${id} · ${pendingPreload?'laufender Download':'vollständig vorgeladen'}`);
+      if(cached && !quick){
         cached.image.onload=null;cached.image.onerror=null;
         neighbourCache.delete(requestedId);
       }
@@ -9017,7 +9478,13 @@
         () => cancelBlend || introAt===null?[]:tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
-          if(message.startsWith('360°-Panorama geladen.')){preloadDebug('Panorama angezeigt',`${id} · ${readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');
+          if(message.startsWith('360°-Panorama geladen.')){
+            clearTimeout(waitTimer);
+            warmSmall(Number(id),token).catch(()=>preloadDebug('Vorschaufehler',String(id)));
+            if(box)box.style.visibility='hidden';
+            if(source==='start' && startClick!==null)
+              preloadDebug('Klick bis Panorama',Math.round(performance.now()-startClick)+' ms');
+            preloadDebug('Panorama angezeigt',`${id} · ${quick?(source==='start'?'Startvorschau':'Wechselvorschau'):readyImage?(pendingPreload?'aus laufendem Vorladen':'aus vorgeladenem Bild'):'normaler Abruf'}`);setMessage('');
 
             if(transition){
 
@@ -9027,6 +9494,7 @@
 
                 resumeView(transition.panComplete?carry:0,phase);
 
+                if(quick)sharpen(Number(id),cached,sphere,token,preview);
                 preloadDebug(
                   ppiTransitionDiagnostic(
                     transition.mode,'abgeschlossen'
@@ -9042,12 +9510,16 @@
                 completeTransition();
               }
 
-              scheduleNeighbourPreload(Number(id));
+              if(!quick)scheduleNeighbourPreload(Number(id));
 
             }else{
 
-              finishLoader(veil,token);
-              scheduleNeighbourPreload(Number(id));
+              if(source==='start')finishStart(veil,token);
+              else finishLoader(veil,token);
+              if(quick){
+                preloadDebug(source==='start'?'Schnellstart aktiv':'Wechselvorschau aktiv',String(id));
+                sharpen(Number(id),cached,sphere,token,preview);
+              }else scheduleNeighbourPreload(Number(id));
               resumeView(carry,phase);
             }
             cinemaReady();
@@ -9110,7 +9582,7 @@
         },
         readyBitmap,
         requestedProfile==='mobile'?4096:8192,
-        ppiSpatialDepthScale
+        ppiSpatialDepthScale,quick
       );
       sphere.adoptPanorama=(next,t)=>{id=next;token=t;};
       // The sphere preserves the active loading veil throughout construction.
@@ -11372,18 +11844,31 @@
 
       const intro=byId('ppi-public-landing-description');
       renderLandingDescription(intro,String(display.introText||'').trim());
-      // The landing cover must not download a full-size 360 JPEG in parallel.
+      // V7.4: submit the cover first, then preload the selected panorama.
+      cover.setAttribute('fetchpriority','high');
       // V6.19
+      if(root.dataset.tourAdaptive==='1' && serverPreviewEnabled && !navigator.connection?.saveData &&
+         !['slow-2g','2g'].includes(navigator.connection?.effectiveType||'')){
+        quickId=Number(timedSetup(true)??startId);
+        if(quickId!==Number(startImage.id)){
+          quickImage=new Image();
+          quickImage.fetchPriority='high';
+        }
+        preloadDebug('Titelbild / Tourstart',startImage.id+' / '+quickId);
+        preloadDebug('Schnellstart verfügbar',String(quickId));
+      }
       cover.style.opacity='0';
       cover.onload=()=>{
+        if(quickId!==null)preloadDebug(quickImage===cover?'Startvorschau':'Titelbild',cover.naturalWidth+'×'+cover.naturalHeight+' · '+Math.round(performance.now())+' ms seit Aufruf');
         cover.style.opacity='';
         if(landing.hidden || matchMedia('(prefers-reduced-motion: reduce)').matches)return;
         cover.animate?.([{opacity:0},{opacity:1}],{duration:1800,easing:'ease-in-out'});
       };
       cover.onerror=()=>{cover.hidden=true;};
-      cover.src=thumbnailUrl(startImage.id) + (thumbnailUrl(startImage.id).includes('?') ? '&' : '?') + 'cover=1';
+      cover.src=thumbnailUrl(startImage.id) + (thumbnailUrl(startImage.id).includes('?') ? '&' : '?') + (quickId===null || quickImage!==cover?'cover=1':'cover=1&planet=1');
       landing.hidden=false;
       viewer.hidden=true;
+      warmStart(startId);
 
       // Preview rendering must never block the tour.
 
@@ -11428,9 +11913,6 @@
 
         cancelAnimationFrame(landingPreviewFrame);
 
-        byId('ppi-public-landing-preview')
-          ?.replaceChildren();
-
       },{once:true});
 
 
@@ -11440,7 +11922,10 @@
         startButton.disabled=true;
         viewer.hidden=false;
         landing.hidden=true;
+        startClick=performance.now();
         const first=timedSetup();
+        const warm=neighbourCache.get(Number(first??startId));
+        if(warm?.since!=null)preloadDebug('Vorlauf bis Klick',Math.round(startClick-warm.since)+' ms');
         showImage(first ?? startId,'start');
         // Correct canvas bounds after transitioning from a hidden container.
         requestAnimationFrame(()=>requestAnimationFrame(()=>sphere?.refreshMarkers()));

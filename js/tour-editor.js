@@ -4352,7 +4352,21 @@
   orderMenu.querySelector('option[value="links"]').textContent='Automatischer Rundgang';
   const helpOrder=document.createElement('p');
   orderMenu.after(helpOrder);
+  const routeNotice=document.createElement('p');
+  routeNotice.hidden=true;
+  routeNotice.setAttribute('role','status');
+  routeNotice.style.cssText='border-inline-start:3px solid #0075b9;padding-inline-start:10px;overflow-wrap:anywhere';
+  byId('pv-route').after(routeNotice);
   function explainOrder(){
+    const images=active?.images||[];
+    const title=images.find(x=>Number(x.id)===Number(active?.display?.startImageId))||images[0];
+    const first=orderMenu.value==='route' && routeIds?.length>=2
+      ?images.find(x=>Number(x.id)===Number(routeIds[0])):null;
+    const show=byId('pv-enabled').checked && first && title && Number(first.id)!==Number(title.id);
+    const label=x=>x.name||'Panorama '+x.id;
+    const note=show?'ⓘ Die Tour beginnt mit „'+label(first)+'“. Auf der Startseite bleibt „'+label(title)+'“ als Titelbild sichtbar.':'';
+    routeNotice.hidden=!show;
+    if(routeNotice.textContent!==note)routeNotice.textContent=note;
     helpOrder.hidden=orderMenu.value!=='overview';
     helpOrder.textContent='Alle Panoramen laufen in der Reihenfolge der Übersicht.';
     byId('pv-route').textContent='Du bestimmst unten die Reihenfolge und kannst Bilder überspringen.';

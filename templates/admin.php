@@ -316,6 +316,41 @@
       </select>
       <p class="ppi-note" style="margin-top:8px;">Jedes gleichzeitig verarbeitete Panorama benötigt zusätzlich CPU und Arbeitsspeicher. Für kleine Server und große 120-Megapixel-Bilder empfehlen wir 1. Die Auswahl gilt für diesen Server; sie kann laufende Berechnungen nicht rückwirkend stoppen.</p>
     </div>
+    <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--color-border,#ccc)">
+      <h3>Panorama-Ladeoptimierung</h3>
+
+      <label for="ppi-tour-adaptive" style="display:flex;align-items:center;gap:10px;cursor:pointer">
+        <input type="checkbox" id="ppi-tour-adaptive" disabled aria-describedby="ppi-adaptive-info">
+        Adaptives Laden für alle Touren aktivieren
+      </label>
+
+      <p class="ppi-note" id="ppi-adaptive-info">
+        Beim Start und beim Wechsel kann die Tour zuerst eine kleine Vorschau zeigen.
+        Sobald das Bild in voller Qualität bereit ist, wird es weich eingeblendet.
+        Die Tour lädt auch Vorschauen für die nächsten Panoramen vor.
+      </p>
+
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(210px,1fr));gap:10px;margin:12px 0">
+        <div style="padding:12px;border:1px solid var(--color-border,#ccc);border-radius:10px;background:var(--color-background-hover,#f5f5f5)">
+          <strong>Mobilgeräte</strong><br>
+          Bis 4096 × 2048 Pixel<br>
+          <span class="ppi-note">Eine Vorschau vorausladen</span>
+        </div>
+
+        <div style="padding:12px;border:1px solid var(--color-border,#ccc);border-radius:10px;background:var(--color-background-hover,#f5f5f5)">
+          <strong>Desktop</strong><br>
+          Bis 8192 × 4096 Pixel<br>
+          <span class="ppi-note">Bis zu zwei Vorschauen vorausladen</span>
+        </div>
+      </div>
+
+      <p class="ppi-note">
+        Das adaptive Laden kann zusätzliche Serveranfragen und Datenverkehr verursachen.
+        Bei erkanntem Datensparmodus entfallen die zusätzlichen Vorschauen.
+        Das normale Vorladen und die Cache-Erstellung bleiben unabhängig.
+      </p>
+    </div>
+
     <p style="margin-top:12px;"><button type="button" class="primary" id="ppi-panorama-cache-save">Einstellungen speichern</button></p>
     <p id="ppi-panorama-cache-feedback" role="status" aria-live="polite"></p>
     <div style="margin-top:20px;padding-top:14px;border-top:1px solid var(--color-border, #ccc);" id="ppi-panorama-cache-statistics">

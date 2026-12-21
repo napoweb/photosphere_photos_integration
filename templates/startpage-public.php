@@ -64,6 +64,12 @@ $dividerColor = $light($headerBg) ? 'rgba(0,0,0,.30)' : 'rgba(255,255,255,.60)';
     <h1><?php p(($page['headline'] ?? '') ?: ($page['name'] ?? '360°-Startseite')); ?></h1>
     <?php if (!empty($page['description'])): ?><p><?php p($page['description']); ?></p><?php endif; ?>
 
+    <?php if (!empty($_['viewerDebug'])): ?>
+     <div style="display:inline-block;margin-top:10px;padding:5px 12px;border-radius:16px;background:#08121bd9;color:white;font:13px/1.5 system-ui">
+      Tour-Diagnose aktiv
+     </div>
+    <?php endif; ?>
+
     <!-- PPI PUBLIC STARTPAGE COUNTER UI V1 -->
 
     <?php

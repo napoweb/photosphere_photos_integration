@@ -122,7 +122,7 @@ function ppiCombinedHighlightScale(pitch,size){
 
 /* END PPI HIGHLIGHT SIZE CONTROL V14 */
 
-function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumbUrl = () => "", getTargetName = () => "Panorama", directWheelZoom = false, zoomOptions = TOUR_ZOOM_DEFAULTS, preloadedImage = null, onViewChange = null, onTexturePhase = null, preparedBitmap = null, maxPanoramaTexture = null, spatialDepthScale = null) {
+function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumbUrl = () => "", getTargetName = () => "Panorama", directWheelZoom = false, zoomOptions = TOUR_ZOOM_DEFAULTS, preloadedImage = null, onViewChange = null, onTexturePhase = null, preparedBitmap = null, maxPanoramaTexture = null, spatialDepthScale = null, progressive = false) {
   // Preserve the active loading overlay when replacing the WebGL canvas.
   // Removing/reinserting it interrupted the spinner during each transition.
   const activeLoadingVeils=[...root.querySelectorAll(':scope > .ppi-sphere-loading')];
@@ -233,6 +233,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     void main(){pixel=point;gl_Position=vec4(point,0.,1.);}`;
   const frag=`precision highp float; varying vec2 pixel;
     uniform float planet;
+    #ifdef PPI_DETAIL
+    uniform sampler2D detailMap;
+    uniform float detailMix;
+    #endif
     uniform sampler2D panorama; uniform float yaw,pitch,halfFov,aspect;
     const float PI=3.14159265358979323846264;
     void main(){
@@ -252,7 +256,11 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       float longitude=atan(ray.x,-ray.z);
       float latitude=asin(clamp(ray.y,-1.,1.));
       vec2 uv=vec2(fract(longitude/(2.*PI)+.5),.5+latitude/PI);
-      gl_FragColor=texture2D(panorama,uv);
+      vec4 baseColor=texture2D(panorama,uv);
+      #ifdef PPI_DETAIL
+      if(detailMix>0.0)baseColor=mix(baseColor,texture2D(detailMap,uv),detailMix);
+      #endif
+      gl_FragColor=baseColor;
     }`;
   const shader=(type,source)=>{
     const sh=ppiGpuAllocate(
@@ -269,7 +277,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   let vs,fs,program,buffer,un,tex;
 
   try{
-    vs=shader(gl.VERTEX_SHADER,vert);fs=shader(gl.FRAGMENT_SHADER,frag);
+    vs=shader(gl.VERTEX_SHADER,vert);fs=shader(gl.FRAGMENT_SHADER,progressive?'#define PPI_DETAIL\n'+frag:frag);
     program=ppiGpuAllocate(
       ()=>gl.createProgram(),
       resource=>gl.deleteProgram(resource),
@@ -288,6 +296,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     const u=n=>gl.getUniformLocation(program,n);
     un={planet:u('planet'),yaw:u('yaw'),pitch:u('pitch'),fov:u('halfFov'),aspect:u('aspect')};
     gl.uniform1i(u('panorama'),0);
+    if(progressive){
+      un.detail=u('detailMap');
+      un.mix=u('detailMix');
+    }
     tex=ppiGpuAllocate(
       ()=>gl.createTexture(),
       resource=>gl.deleteTexture(resource),
@@ -1129,6 +1141,11 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     if(staged?.view && staged.view.amount>0){
       drawBlend(w/h);
     }else{
+      if(progressive){
+        const amount=staged?.quality || 0;
+        gl.uniform1i(un.detail,amount>0?1:0);
+        gl.uniform1f(un.mix,amount);
+      }
       gl.uniform1f(un.planet,planet);
       gl.uniform1f(un.yaw,yaw+planetYaw);
       gl.uniform1f(un.pitch,pitch+(-Math.PI/2-pitch)*planet+planetPitch);
@@ -1197,7 +1214,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
     staged=null;
     job.wake?.();
     if(job.tex)dropTexture(job.tex);
-    if(job.view && usable())redraw();
+    if((job.view || job.quality) && usable())redraw();
     return true;
   }
 
@@ -1206,7 +1223,15 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       !gl.isContextLost();
   }
 
-  async function prepareNextTexture(img,flipped=null){
+  // V7.6: one projection for both resolutions, no camera snapshot.
+  function blendQuality(ticket,amount){
+    if(!progressive || !staged?.done || staged.ticket!==ticket ||
+       !usable() || !Number.isFinite(amount))return false;
+    staged.quality=cap(amount,0,1);
+    redraw();
+    return true;
+  }
+  async function prepareNextTexture(img,flipped=null,quality=false){
     if(editorMode || staged || !usable() || !img?.complete ||
        !img.naturalWidth || !img.naturalHeight)return null;
     const job=staged={ticket:{},tex:null};
@@ -1223,7 +1248,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
          gl.getParameter(gl.MAX_TEXTURE_IMAGE_UNITS)<2)return null;
 
       const started=performance.now();
-      if(!ensureBlend())return null;
+      if(!(progressive && quality) && !ensureBlend())return null;
       // V5F.10.8
       const valid=()=>staged===job && usable() && !document.hidden;
       let src=img;
@@ -1235,7 +1260,8 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       if(!valid())return null;
       const decoded=performance.now();
       if(cached)src=flipped;
-      else if(typeof createImageBitmap==='function' && (!mobile || factor<1)){
+      // V7.7: reuse the decoded image for same-size quality upgrades.
+      else if(typeof createImageBitmap==='function' && (factor<1 || (!mobile && !quality))){
         try{
           const options={imageOrientation:'flipY'};
           if(factor<1)Object.assign(options,{resizeWidth:w,resizeHeight:h,resizeQuality:'high'});
@@ -1272,6 +1298,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       if(!ctx)return null;
       let gap=0,last=performance.now(),parts=0,fast=0;
       const alloc=last-bitmap;
+      let firstGap=0,peakPart=0,slowFrames=0;
       let draw=0,upload=0,di=0,ui=0;
       try{
         for(let y=0;y<h;){
@@ -1282,7 +1309,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
           job.wake=null;
           if(staged!==job || !usable() || document.hidden)return null;
           const now=performance.now();
-          gap=Math.max(gap,now-last);
+          const interval=now-last;
+          if(!parts)firstGap=interval;
+          if(interval>34)slowFrames++;
+          if(interval>gap){gap=interval;peakPart=parts+1;}
           last=now;
           ++parts;
           const n=Math.min(rows,h-y);
@@ -1315,6 +1345,10 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       }
       if(gl.getError()!==gl.NO_ERROR || !usable())return null;
       const ms=x=>x.toFixed(1)+' ms';
+      if(quality)onTexturePhase?.('Detailupload',
+        (src===img?'Direktbild':'Bitmap')+' · gesamt '+ms(performance.now()-started)+
+        ' · bis Teil 1 '+ms(firstGap)+' · größte Pause vor Teil '+peakPart+
+        ' · über 34 ms: '+slowFrames);
       onTexturePhase?.('Textur B',parts+' Teile, '+(src===img?'Bild':'Bitmap')+
         ', Decode '+ms(decoded-before)+', Bitmap '+ms(bitmap-decoded)+
         ', Setup '+ms(before-started+alloc)+', Zeichnen max. '+ms(draw)+' (#'+di+')'+
@@ -1513,7 +1547,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
   else if(!preloadedImage) image.src=url;
   else if(image.complete) queueMicrotask(()=>image?.onerror?.());
   return {
-    ...(editorMode?{}:{planetIntro,motionBlend:true,irisBlend:true,prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
+    ...(editorMode?{}:{planetIntro,blendQuality,motionBlend:true,irisBlend:true,prepareNextTexture,blendNextTexture,commitNextTexture,cancelNextTexture}),
     getView(){return {yaw,pitch,fov};},
 
     /* PPI PANORAMA SNAPSHOT V4D */

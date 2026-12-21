@@ -650,10 +650,19 @@ final class TourController extends Controller {
         return null;
     }
 
+    private function withViewerTests(string $url): string {
+        if ($url === '' || $this->request->getParam('ppi_preload_debug') !== '1') {
+            return $url;
+        }
+        $url .= (str_contains($url, '?') ? '&' : '?') . 'ppi_preload_debug=1';
+        return $url;
+    }
+
     private function withStartPageOrigin(
         string $url,
         ?string $origin
     ): string {
+        $url = $this->withViewerTests($url);
         if ($origin === null ||
             !preg_match('/^[a-f0-9]{48}$/D', $origin)) {
             return $url;
@@ -683,7 +692,7 @@ final class TourController extends Controller {
             ['token' => $tourToken]
         );
 
-        return $pageUrl .
+        return $this->withViewerTests($pageUrl) .
             '#ppi-tour-card-' .
             hash('sha256', $tourUrl);
     }
@@ -1561,7 +1570,7 @@ final class TourController extends Controller {
     #[NoAdminRequired]
     #[NoCSRFRequired]
     public function publicStartPageUnlock(string $token): Response {
-        $path = $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicStartPage', ['token' => $token]);
+        $path = $this->withViewerTests($this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicStartPage', ['token' => $token]));
         $found = $this->findPublicStartPage($token);
         if ($found === null || empty($found['page']['sharePasswordHash'])) {
             return new RedirectResponse($path, 303);
@@ -1681,7 +1690,7 @@ final class TourController extends Controller {
             $response = new TemplateResponse(self::APP_ID, 'startpage-public', [
                 'passwordRequired' => true,
                 'passwordError' => $badPassword,
-                'unlockUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicStartPageUnlock', ['token' => $token]),
+                'unlockUrl' => $this->withViewerTests($this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicStartPageUnlock', ['token' => $token])),
             ], 'guest');
             $response->addHeader('Cache-Control', 'no-store');
             return $response;
@@ -1744,6 +1753,7 @@ final class TourController extends Controller {
             'visitorTotals' => $this->publicStartPageVisitorTotals($token, $found),
 
             'page' => $page, 'tours' => $ordered,
+            'viewerDebug' => $this->request->getParam('ppi_preload_debug') === '1',
             'visitorUrl' => $this->visitorViewUrl(
                 $found['owner'], 'startpage', $token
             ),
@@ -2898,6 +2908,7 @@ final class TourController extends Controller {
             ),
             'thumbUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicThumbnail', ['token' => $token, 'fileId' => 0]),
             'imageUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicImage', ['token' => $token, 'fileId' => 0]),
+            'tourAdaptive' => $this->config->getAppValue(self::APP_ID, 'tour_adaptive', 'yes') === 'yes',
             'optimizedImageUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicOptimizedImage', ['token' => $token, 'fileId' => 0, 'profile' => 'desktop']),
             'watermarkUrl' => $this->urlGenerator->linkToRoute(self::APP_ID . '.tour.publicWatermark', ['token' => $token]),
             'watermarkOptions' => json_encode(json_decode($this->config->getAppValue(self::APP_ID, 'watermark_options', '{}'), true) ?: [])], 'guest');
@@ -3082,7 +3093,10 @@ final class TourController extends Controller {
                 if (!is_string($home->getRelativePath($node->getPath()))) { continue; }
                 // The landing page needs a sharp but bounded image; navigation cards stay small.
                 $isCover = (string)$this->request->getParam('cover', '') === '1';
-                $preview = $this->previewManager->getPreview($node, $isCover ? 1600 : 320, $isCover ? 900 : 180, true);
+                $planet = $isCover && (string)$this->request->getParam('planet', '') === '1';
+                $preview = $planet
+                    ? $this->previewManager->getPreview($node, 1600, 800, false)
+                    : $this->previewManager->getPreview($node, $isCover ? 1600 : 320, $isCover ? 900 : 180, true);
                 $response = new FileDisplayResponse($preview, 200, ['Content-Type' => $preview->getMimeType()]);
                 $response->addHeader('Cache-Control', 'no-store');
                 $response->addHeader('X-Content-Type-Options', 'nosniff');

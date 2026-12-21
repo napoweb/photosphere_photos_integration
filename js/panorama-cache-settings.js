@@ -7,6 +7,9 @@
         const toggle = document.getElementById('ppi-panorama-cache-enabled');
         const workers = document.getElementById('ppi-panorama-cache-workers');
         const button = document.getElementById('ppi-panorama-cache-save');
+        const adaptive = document.getElementById('ppi-tour-adaptive');
+        if (!adaptive) return;
+        button.disabled = true;
         const feedback = document.getElementById('ppi-panorama-cache-feedback');
         const request = async (url, body) => {
             const headers = {'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest'};
@@ -25,20 +28,22 @@
             let data;
             try { data = await response.json(); } catch (_) { throw new Error('Ungültige Serverantwort (HTTP ' + response.status + ')'); }
             if (!response.ok) throw new Error((data && data.message) || 'HTTP ' + response.status);
-            if (typeof data?.enabled !== 'boolean' || !Number.isInteger(Number(data.workers))) {
+            if (typeof data?.adaptive !== 'boolean' || typeof data?.enabled !== 'boolean' || !Number.isInteger(Number(data.workers))) {
                 throw new Error('Unerwartete Einstellungsdaten');
             }
             return data;
         };
-        // Never trap the control in a permanently disabled state when GET fails.
+        // Load all values before enabling save.
         // Saving still requires an authenticated admin request with CSRF token.
         request(panel.dataset.statusUrl).then(state => {
+            adaptive.checked = state.adaptive;
             toggle.checked = state.enabled;
             workers.value = String(state.workers);
+            adaptive.disabled = button.disabled = false;
             feedback.textContent = '';
         }).catch(error => {
             feedback.textContent = 'Aktuelle Einstellungen konnten nicht geladen werden: ' + error.message
-                + '. Bitte die Verbindung prüfen; Speichern bleibt möglich.';
+                + '. Bitte die Verbindung prüfen und die Seite neu laden.';
         });
         const statsButton = document.getElementById('ppi-panorama-cache-stats-refresh');
         const statsFeedback = document.getElementById('ppi-panorama-cache-stats-feedback');
@@ -270,19 +275,22 @@
             button.disabled = true;
             feedback.textContent = 'Speichere …';
             try {
+                adaptive.disabled = true;
                 const state = await request(panel.dataset.saveUrl, {
+                    adaptive: adaptive.checked ? 'yes' : 'no',
                     enabled: toggle.checked ? 'yes' : 'no',
                     workers: workers.value,
                 });
+                adaptive.checked = state.adaptive;
                 toggle.checked = state.enabled;
                 workers.value = String(state.workers);
                 feedback.textContent = (state.enabled ? 'Hintergrundoptimierung ist aktiviert.'
                     : 'Hintergrundoptimierung ist pausiert; bestehende Bilder bleiben verfügbar.')
-                    + ' Parallele Berechnungen: ' + state.workers + '.';
+                    + ' Parallele Berechnungen: ' + state.workers + '. Adaptives Laden ' + (state.adaptive ? 'aktiv.' : 'aus.');
             } catch (error) {
                 feedback.textContent = 'Speichern fehlgeschlagen: ' + error.message;
             } finally {
-                button.disabled = false;
+                adaptive.disabled = button.disabled = false;
             }
         });
     }
