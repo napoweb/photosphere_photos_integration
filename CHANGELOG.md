@@ -1,3 +1,17 @@
+## 0.4.78
+
+### Neue Funktionen
+
+- Öffentliche 360°-Touren können beim Start und beim Panoramawechsel zunächst eine kleine Vorschau zeigen. Sobald die höhere Auflösung bereitsteht, blendet der Viewer sie weich ein.
+- Unter „Panorama-Ladeoptimierung“ können Administratoren das adaptive Laden für alle Touren ein- oder ausschalten. Es ist standardmäßig aktiviert.
+
+### Verbesserungen
+
+- Das Vorladen beginnt bereits auf der Einstiegsseite der Tour und berücksichtigt das tatsächliche Startpanorama der Wiedergaberoute.
+- Die Weiter-Taste und die automatische Wiedergabe nutzen dieselbe Reihenfolge für das Vorladen.
+- Der Viewer verwendet passende Vorschauen und laufende Downloads weiter. Bei kurzen Wartezeiten bleibt die Ladeanzeige verborgen.
+- Bei erkanntem Datensparmodus entfallen die zusätzlichen adaptiven Vorschauen.
+
 ## 0.4.77
 
 ### Neue Funktionen

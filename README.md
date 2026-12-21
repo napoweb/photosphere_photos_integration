@@ -1,6 +1,6 @@
 # Photo Sphere – 360° Panorama
 
-**Version 0.4.77** · Entwickler: **Stefan Sührer** · Nextcloud 34–35
+**Version 0.4.78** · Entwickler: **Stefan Sührer** · Nextcloud 34–35
 
 Photo Sphere erweitert die Nextcloud **Fotos-App** und **Dateien-App** um eine interaktive 360°-Panoramaansicht. Geeignete Panoramabilder werden automatisch erkannt, **aber nicht automatisch geöffnet**. Die gewohnte Navigation und die normale Bildanzeige bleiben erhalten. Die 360°-Ansicht startet erst nach einer bewussten Benutzeraktion.
 
@@ -135,6 +135,14 @@ stehen die globalen Einstellungen zur Verfügung:
 Das Erscheinungsbild wird automatisch benutzerspezifisch
 gespeichert. Andere Nextcloud-Apps und öffentliche
 Freigabeansichten werden dadurch nicht umgestellt.
+
+## Adaptives Laden von 360°-Touren
+
+Der Viewer lädt das erste Panorama der Wiedergaberoute schon auf der Einstiegsseite der Tour vor. Das Titelbild kann dabei ein anderes Panorama zeigen. Bei langsamer Verbindung kann die Tour mit einer kleinen Vorschau beginnen und die höhere Auflösung später weich einblenden.
+
+Der Viewer kann auf Mobilgeräten eine und auf geeigneten Desktopgeräten bis zu zwei kleine Vorschauen vorausladen. Das kann zusätzliche Anfragen und Datenverkehr verursachen. Bei erkanntem Datensparmodus entfallen diese zusätzlichen Vorschauen.
+
+Unter **Verwaltung → Photo Sphere → Panorama-Ladeoptimierung** können Administratoren das adaptive Laden für alle Touren ein- oder ausschalten. Die Option ist standardmäßig eingeschaltet. Nach dem Speichern die Tour neu öffnen. Normales Vorladen und serverseitige Cache-Erstellung bleiben unabhängig davon.
 
 ## Tour-Cache und Hintergrundjobs
 

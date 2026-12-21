@@ -1,3 +1,33 @@
+# Veröffentlichungsvorbereitung – Photo Sphere 0.4.78
+
+Status **In Vorbereitung**
+
+## Entwicklung und Dokumentation
+
+- [x] Entwicklungscommit 967244e gesichert und wiederhergestellt.
+- [x] 11 JavaScript- und 33 PHP-Dateien sowie XML geprüft.
+- [x] 58 Anwendungsdateien mit dem Docker-Testsystem verglichen.
+- [x] Adaptive Tourwiedergabe auf Mobilgerät und Desktop geprüft.
+- [x] Admin-Schalter und Wiederverwendung von Vorschauen geprüft.
+- [x] Versionsnummer, App-Beschreibung, README und Changelogs aktualisiert.
+
+## Paket und Veröffentlichung
+
+Für 0.4.78 ist eine Paketprüfung ohne Docker-Upgrade vorgesehen.
+
+- [ ] Release-Commit und deutsch- und englischsprachige Hinweise prüfen.
+- [ ] App-Store-Darstellung, Screenshots und Lizenzhinweise prüfen.
+- [ ] Installationspakete erstellen und signieren.
+- [ ] Archivinhalt, Dateirechte, Version und Signaturen prüfen.
+- [ ] Freigabe zur Veröffentlichung einholen.
+- [ ] Tag v0.4.78 und GitHub-Release veröffentlichen.
+- [ ] Öffentlichen Download und SHA256-Prüfsumme prüfen.
+- [ ] Release im Nextcloud App Store einreichen.
+
+---
+
+## Archiv der bisherigen Checklisten
+
 # Veröffentlichungsvorbereitung – Photo Sphere 0.4.77
 
 Status **In Vorbereitung – noch nicht veröffentlicht**
@@ -52,8 +82,6 @@ Status **In Vorbereitung – noch nicht veröffentlicht**
 - [ ] Nextcloud App Store aktualisieren.
 
 ---
-
-## Archiv der bisherigen Checklisten
 
 # Veröffentlichungsvorbereitung – Photo Sphere 0.4.76
 
