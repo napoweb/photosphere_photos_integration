@@ -6423,7 +6423,7 @@
       const depthScale=
         ppiCombinedHighlightScale(
           item.pitch,
-          display.highlightSize
+          display.highlightSize,display.highlightZones
         );
 
       state.depthScale=depthScale;
@@ -6781,6 +6781,64 @@
   /* PPI PANORAMA CROSSFADE V4D */
 
   let ppiTransitionState=null;
+  // Capture on the persistent surface. Both veil and canvas can be replaced.
+  const transitionFingers=new Map();
+  function takeOver(state){
+    if(!state.interactive || state.taken || state.released)return;
+    state.taken=true;
+    stopAutoRotation();
+    cancelStartZoom(false);
+    const animations=[state.motionAnimation,state.irisAnimation,state.glide,
+      ...state.veil.getAnimations()].filter(Boolean);
+    let remaining=200;
+    for(const animation of animations){
+      const time=animation.effect?.getComputedTiming().endTime;
+      const left=time-(animation.currentTime||0);
+      if(left>remaining && Number.isFinite(left))animation.playbackRate=left/remaining;
+    }
+    clearTimeout(state.timer);
+    state.timer=setTimeout(state.completeTransition,remaining+20);
+  }
+  surface.addEventListener('pointerdown',e=>{
+    const state=ppiTransitionState;
+    if(!transitionFingers.size && (!state || !state.manual))return;
+    if(e.button!==0 || e.target.closest('button,a,input,select,textarea'))return;
+    const owner=state||transitionFingers.values().next().value.state;
+    if(owner.token!==loaderToken)return;
+    try{surface.setPointerCapture(e.pointerId);}catch{return;}
+    e.preventDefault();e.stopPropagation();
+    transitionFingers.set(e.pointerId,{state:owner,x:e.clientX,y:e.clientY,
+      ox:e.clientX,oy:e.clientY});
+    if(transitionFingers.size===2)takeOver(owner);
+  },true);
+  surface.addEventListener('pointermove',e=>{
+    const p=transitionFingers.get(e.pointerId);
+    if(!p)return;
+    e.preventDefault();e.stopPropagation();
+    const s=p.state,dx=e.clientX-p.x,dy=e.clientY-p.y;
+    p.x=e.clientX;p.y=e.clientY;
+    if(s.token!==loaderToken || !s.interactive || !sphere?.isReady?.())return;
+    if(!s.taken && transitionFingers.size===1 &&
+       Math.hypot(p.x-p.ox,p.y-p.oy)<6)return;
+    takeOver(s);
+    const f=sphere.getView().fov;
+    if(transitionFingers.size===1){
+      const k=f*Math.PI/180/Math.max(1,surface.clientWidth);
+      sphere.adjustCamera(-dx*k,dy*k,0);
+    }else if(transitionFingers.size===2){
+      const other=[...transitionFingers.values()].find(q=>q!==p);
+      const old=Math.hypot(p.x-dx-other.x,p.y-dy-other.y);
+      const now=Math.hypot(p.x-other.x,p.y-other.y);
+      if(old>1 && now>1)sphere.zoomBy(360/Math.PI*Math.atan(Math.tan(f*Math.PI/360)*old/now)-f);
+    }
+  },true);
+  for(const type of ['pointerup','pointercancel','lostpointercapture']){
+    surface.addEventListener(type,e=>{
+      if(!transitionFingers.delete(e.pointerId))return;
+      if(type==='lostpointercapture')finishAutoPointer(e);
+    },true);
+  }
+
 
   /* PPI PANORAMA MOTION V4E */
 
@@ -7360,6 +7418,7 @@
           'ppi-transition-crossfade-ready-v4d'
         );
 
+        state.interactive=true;
         state.endListener=event=>{
           if(
             event.target===state.veil &&
@@ -9293,7 +9352,36 @@
 
   // END PPI TIMED TOUR V5D
 
+  function showGraphicsError(id){
+    root.dataset.graphicsError='true';
+    const panel=document.createElement('section');
+    panel.id='ppi-graphics-error';panel.setAttribute('role','alert');
+    const heading=document.createElement('strong');
+    heading.textContent='360°-Ansicht momentan nicht verfügbar';
+    const body=document.createElement('p');
+    body.textContent='WebGL konnte nicht gestartet werden. Versuche es erneut oder starte den Browser neu.';
+    const retry=document.createElement('button');
+    retry.type='button';retry.textContent='Erneut versuchen';
+    retry.onclick=()=>{retry.disabled=true;showImage(id,'retry');};
+    panel.append(heading,body,retry);
+    const home=[...document.querySelectorAll('a[href*="#ppi-tour-card-"]')]
+      .find(a=>a.origin===location.origin && /^#ppi-tour-card-[a-f0-9]{64}$/.test(a.hash));
+    if(home){
+      const back=document.createElement('a');
+      back.href=home.href;back.textContent='Zur Startseite';
+      panel.append(back);
+    }
+    root.append(panel);
+    retry.focus({preventScroll:true});
+  }
   async function showImage(id,source='manual',zoomHint=null,adopt=null) {
+    byId('ppi-graphics-error')?.remove();
+    delete root.dataset.graphicsError;
+    for(const id of transitionFingers.keys()){
+      manualPointers.delete(id);
+      if(surface.hasPointerCapture(id))surface.releasePointerCapture(id);
+    }
+    transitionFingers.clear();
     cancelBlend?.();
     const img = tour.images.find(x => Number(x.id) === Number(id));
     if (!img) return;
@@ -9421,7 +9509,10 @@
     const transition=ppiTransitionMount(
       veil,transitionSnapshot,token
     );
-    if(transition)transition.rate=carry;
+    if(transition){
+      transition.rate=carry;
+      transition.manual=source==='manual';
+    }
     if(transition && previousView)glideSnapshot(transition,previousView,carry);
     if(direct)preloadDebug('Direkte Überblendung',String(id));
     await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
@@ -9474,7 +9565,7 @@
         cached.image.onload=null;cached.image.onerror=null;
         neighbourCache.delete(requestedId);
       }
-      sphere = makeTourSphere(surface, requestedUrl,
+      const buildSphere=()=>makeTourSphere(surface, requestedUrl,
         () => cancelBlend || introAt===null?[]:tour.links.filter(l => Number(l.from) === current),
         target => showImage(target), () => {}, message => {
           if(token!==loaderToken)return;
@@ -9584,6 +9675,15 @@
         requestedProfile==='mobile'?4096:8192,
         ppiSpatialDepthScale,quick
       );
+      try{sphere=buildSphere();}
+      catch(error){
+        if(error.message!=='WebGL nicht verfügbar')throw error;
+        preloadDebug('WebGL','Zweiter Versuch in 400 ms');
+        await new Promise(resolve=>setTimeout(resolve,400));
+        if(token!==loaderToken){readyBitmap?.close?.();return;}
+        try{sphere=buildSphere();}
+        catch(retryError){readyBitmap?.close?.();throw retryError;}
+      }
       sphere.adoptPanorama=(next,t)=>{id=next;token=t;};
       // The sphere preserves the active loading veil throughout construction.
       // No detach/reattach: that would reset the CSS animation.
@@ -9606,7 +9706,10 @@
         sphere.setView(radians(display.startYaw));
       }
       if(planet)prepareStartZoom(sphere,veil,token,true);
-    } catch(error) {timed?.fail(token);ppiTransitionRelease(transition);preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken)status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;}
+    } catch(error) {timed?.fail(token);ppiTransitionRelease(transition);preloadDebug('Viewer-Fehler',String(error?.message||error));veil.remove();if(token===loaderToken){
+        if(error.message==='WebGL nicht verfügbar')showGraphicsError(id);
+        else status.textContent='360°-Ansicht konnte nicht geöffnet werden: '+error.message;
+      }}
     for(const button of nav.querySelectorAll('button'))button.setAttribute('aria-current',button.dataset.id===String(id)?'true':'false');
   }
 

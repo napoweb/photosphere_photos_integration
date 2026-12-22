@@ -980,6 +980,22 @@ viewBox="0 0 24 24" aria-hidden="true">
       </div>
 
       <!-- END PPI HIGHLIGHT SIZE CONTROL V14 -->
+      <details id="ppi-hz">
+        <summary>Entfernungsabhängige Highlight-Größe</summary>
+        <div class="hz-columns">
+          <div>
+            <div id="ppi-hz-list"></div>
+            <button type="button" id="ppi-hz-reset">Standardwerte wiederherstellen</button>
+          </div>
+          <div class="hz-example">
+            <div id="ppi-hz-scene" aria-hidden="true">
+              <img alt="" data-src="<?php p(image_path('photosphere_photos_integration','height.webp')); ?>">
+            </div>
+            <small>Beispielansicht · 0° liegt am Horizont. Die Gesamtgröße wirkt zusätzlich auf alle Bereiche.</small>
+          </div>
+        </div>
+      </details>
+
 
       <fieldset class="ppi-transition-section" id="ppi-planet">
         <legend>Startanimation</legend>
@@ -14505,4 +14521,44 @@ a svg.ppi-feedback-external {
 
 /* END PPI PLAYBACK V5B2 */
 /* END PPI PLAYBACK V5B1 */
+#ppi-hz{border:1px solid var(--color-border);border-radius:12px;padding:12px;margin:12px 0}
+#ppi-hz summary{cursor:pointer;font-weight:600}
+#ppi-hz .hz-columns{display:grid;grid-template-columns: minmax(0, 1fr) minmax(0,1.3fr);gap:14px;margin-top:12px}
+#ppi-hz-list label{display:grid;grid-template-columns:44px minmax(0,1fr) 54px;gap:6px;align-items:center;min-height:42px;font-variant-numeric:tabular-nums}
+#ppi-hz-list input{width:100%;margin:0;min-width:0}
+#ppi-hz-list output{text-align:right}
+#ppi-hz-list label:focus-within{color:var(--color-primary-element-text-dark);font-weight:bold}
+#ppi-hz-scene{position:relative;overflow:hidden;border-radius:10px;height:370px;background:#7692a2;isolation:isolate}
+#ppi-hz-scene img{width:100%;height:100%;object-fit:cover}
+#ppi-hz-scene>div{position:absolute;width:100%;height:0;left:0}
+#ppi-hz-scene>div.selected{z-index:2;outline:1px dashed white}
+#ppi-hz-scene span{position:absolute;display:block;width:max-content;white-space:nowrap;font:bold 11px system-ui;color:white;border-radius:20px;padding:5px 8px;background:#07141fa8;box-shadow:0 2px 6px #0005}
+#ppi-hz-scene[data-style=minimal] span{border-radius:4px;background:#000b;padding:4px 8px}
+#ppi-hz-scene[data-style=card] span{background:#07141fdd;border-radius:9px;border-left:3px solid white}
+#ppi-hz-scene span:has(svg){padding:0;background:transparent;box-shadow:none;border-radius:3px}
+#ppi-hz-scene svg{width:100px;height:auto;display:block}
+#ppi-hz-scene span.picked{outline:2px solid white;filter:drop-shadow(0 0 4px #0075b9)}
+#ppi-hc,#ppi-hc [hidden]{display:none!important}
+@media(max-width:700px){
+ #ppi-hz .hz-columns{grid-template-columns:minmax(0,1fr)}
+ #ppi-hz .hz-example{grid-row:1;position:sticky;top:0;z-index:3;background:var(--color-main-background)}
+ #ppi-hz-scene{height:clamp(210px,34vh,320px)}
+ #ppi-hz-scene svg{width:78px}
+ #ppi-hc{display:flex!important;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;min-width:0}
+ #ppi-highlight-management-sidebar:has(#ppi-hc)>strong,#ppi-highlight-panorama-select:has(+ #ppi-hc),#ppi-step-highlights:has(#ppi-hc) .ppi-highlight-detail-description{display:none!important}
+ #ppi-hc .hc-rail{position:relative;overflow:hidden;width:100%;aspect-ratio:2.55;touch-action:pan-y;user-select:none}
+ #ppi-hc button.hc-tile{padding:0!important;margin:0;position:relative;width:100%;overflow:hidden;border:0!important;border-radius:10px!important;display:block;aspect-ratio:1.75;height:auto;min-width:0}
+ #ppi-hc .hc-rail button.hc-tile{position:absolute;top:0;left:14%;width:72%;height:100%}
+ #ppi-hc .hc-rail button.left{left:-60%}
+ #ppi-hc .hc-rail button.right{left:88%}
+ #ppi-hc button.hc-tile[aria-pressed=true]{border:3px solid #0075b9!important}
+ #ppi-hc img{width:100%;height:100%;object-fit:cover;pointer-events:none}
+ #ppi-hc .hc-tile span{position:absolute;top:5px;left:5px;background:#08121bd9;color:white;font-weight:600;padding:2px 6px;border-radius:6px}
+ #ppi-hc .hc-tile span:last-child{inset:auto 5px 5px auto}
+ #ppi-hc .hc-back,#ppi-hc .hc-next{position:absolute;top:50%;transform:translateY(-50%);border-radius:50%!important;font-size:26px;padding:0;width:44px;height:44px;background:white;color:#182025;box-shadow:0 1px 5px #0005}
+ #ppi-hc .hc-back{left:3%}
+ #ppi-hc .hc-next{right:3%}
+ #ppi-hc>button{background:#0075b9;color:white;border-radius:9px}
+ #ppi-hc .hc-grid{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:48vh;overflow:auto}
+}
 </style>

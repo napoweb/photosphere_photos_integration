@@ -3594,6 +3594,15 @@ final class TourController extends Controller {
                             return $this->error('Ungültige Highlight-Größe');
                         }
 
+                        $zones = $input['highlightZones'] ?? $tour['display']['highlightZones'] ?? [130,125,110,90,75,65,60,60];
+                        if (!is_array($zones) || !array_is_list($zones) || count($zones) !== 8) {
+                            return $this->error('Acht Highlight-Größen erforderlich');
+                        }
+                        foreach ($zones as $level) {
+                            if (!is_int($level) || $level < 30 || $level > 200 || $level % 5 !== 0) {
+                                return $this->error('Ungültige Highlight-Größe für Höhenbereich');
+                            }
+                        }
                         // END PPI HIGHLIGHT SIZE CONTROL V14
 
                         // PPI PANORAMA TRANSITION SETTINGS V4C
@@ -3748,6 +3757,7 @@ final class TourController extends Controller {
                             'introText' => $description,
                             'hotspotSize' => $size,
                             'highlightSize' => $highlightSize,
+                            'highlightZones' => $zones,
                             'littlePlanet' => $intro['littlePlanet'],
                             'planetSeconds' => $intro['planetSeconds'],
                             'planetTurn' => $intro['planetTurn'],

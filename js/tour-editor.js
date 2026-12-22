@@ -1345,6 +1345,7 @@
     sphereRoot.dataset.hotspotStyle=active?.display?.hotspotStyle==='chat-pin'?'map-pin':(['classic','blue','map-pin','label-pin','outline-pin','gps-pin','you-pin'].includes(active?.display?.hotspotStyle)?active.display.hotspotStyle:'classic');
     /* PPI EDITOR SPATIAL SCALE V13 */
 
+    sphereRoot.ppiHighlightZones=active?.display?.highlightZones;
     sphereRoot.dataset.highlightSize=
       active?.display?.highlightSize||'medium';
 
@@ -1719,7 +1720,7 @@
       ...ppiReadTransitionSettings(),
       startImageId:Number(byId('ppi-design-start').value)||0,
       startYaw:Number(d.startYaw)||0,
-      highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',
+      highlightZones:zoneValues(),highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',
       hotspotStyle:byId('ppi-design-style').value,
       svgPinColor:byId('ppi-design-pin-color').value,
       showTitle:byId('ppi-design-title').checked,
@@ -6082,10 +6083,84 @@
 
   /* END PPI HIGHLIGHT DESIGN PREVIEW V38 */
 
+  // Indexed from ground to sky, matching the viewer's interpolation stops.
+  const zonePanel=byId('ppi-hz'), scene=byId('ppi-hz-scene');
+  const zoneControls=[], zoneSamples=[];
+  const zoneAngles=ppiZoneAngles;
+  const zoneNames=['Standort','Hof','Dorf','Kirche','Horizont','Hügel','Wolken','Himmel'];
+  const zoneValues=()=>zoneControls.map(el=>Number(el.value));
+  function readZones(values){
+    zoneControls.forEach((el,i)=>{
+      el.value=values?.[i]??ppiDefaultZones[i];
+      el.nextElementSibling.textContent=el.value+' %';
+    });
+    renderZoneExamples();
+  }
+  function renderZoneExamples(focus=-1){
+    if(!zonePanel.open)return;
+    const source=byId('ppi-highlight-design-preview');
+    const style=source.dataset.highlightStyle;
+    const size=sizeSteps[Number(byId('ppi-design-highlight-size').value)];
+    const zones=zoneValues();
+    if(scene.dataset.style!==style || !zoneSamples.length){
+      scene.dataset.style=style;
+      const svg=source.querySelector('.ppi-highlight-preview-v38 svg');
+      zoneSamples.forEach((marker,i)=>{
+        if(svg && ['anchored','town-sign'].includes(style)){
+          marker.replaceChildren(svg.cloneNode(true));
+        }else marker.textContent='ⓘ '+zoneNames[i]+(style==='minimal'?'':'  ⌃');
+      });
+    }
+    zoneSamples.forEach((marker,i)=>{
+      const scale=ppiCombinedHighlightScale(zoneAngles[i]*Math.PI/180,size,zones);
+      marker.style.transform='translate(-50%,-50%) scale('+scale+')';
+      marker.classList.toggle('picked',i===focus);
+      marker.parentNode.classList.toggle('selected',i===focus);
+    });
+  }
+  function updateZones(i){
+    if(!active)return;
+    active.display={...currentDesign(),highlightZones:zoneValues()};
+    if(i>=0)zoneControls[i].nextElementSibling.textContent=zoneControls[i].value+' %';
+    renderZoneExamples(i);
+    ppiTourAutoSchedule();
+  }
+  for(let i=7;i>=0;i--){
+    const label=document.createElement('label');
+    const angle=(zoneAngles[i]>0?'+':'')+zoneAngles[i]+'°';
+    const input=document.createElement('input');
+    const output=document.createElement('output');
+    input.type='range';input.min='30';input.max='200';input.step='5';
+    input.setAttribute('aria-label',zoneNames[i]+' '+angle);
+    label.append(angle,input,output);
+    byId('ppi-hz-list').append(label);
+    const line=document.createElement('div');
+    line.style.top=[89,78,69,60,51,39,24,10][i]+'%';
+    const marker=document.createElement('span');
+    marker.style.left=[34,72,29,69,27,72,32,65][i]+'%';
+    line.append(marker);scene.append(line);
+    zoneSamples[i]=marker;zoneControls[i]=input;
+    input.oninput=()=>updateZones(i);
+    input.onfocus=()=>renderZoneExamples(i);
+    input.onblur=()=>renderZoneExamples();
+  }
+  zonePanel.addEventListener('toggle',()=>{
+    if(!zonePanel.open)return;
+    const pic=scene.querySelector('img');
+    if(!pic.hasAttribute('src'))pic.src=pic.dataset.src;
+    renderZoneExamples();
+  });
+  byId('ppi-hz-reset').onclick=()=>{
+    readZones(ppiDefaultZones);
+    updateZones(-1);
+  };
+  readZones();
+
   function ppiRefreshHighlightStyle(){
     byId('ppi-highlight-design-preview').dataset.highlightStyle=
       ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value);
     ppiRenderUpdatedHighlightDesign();
+    renderZoneExamples();
 
     const sizeIndex=Math.max(
       0,Math.min(
@@ -7849,6 +7924,84 @@
     select.disabled=!images.length;
 
     select.onchange=()=>choose(select.value);
+    // Keep the existing leave guard and selected panorama as the only source of truth.
+    byId('ppi-hc')?.remove();
+    if(selected){
+      const nav=document.createElement('div');
+      nav.id='ppi-hc';
+      const index=images.indexOf(selected);
+      const rail=document.createElement('div');
+      rail.className='hc-rail';
+      const grid=document.createElement('div');
+      grid.className='hc-grid';grid.id='ppi-hc-grid';grid.hidden=true;
+      const current=document.createElement('strong');
+      current.textContent='Panorama '+(index+1)+' von '+images.length;
+      current.setAttribute('aria-live','polite');
+      function go(n){
+        const id=String(images[(n+images.length)%images.length].id);
+        if(id===selectedId){expand(false);return;}
+        if(choose(id))byId('ppi-hc')?.focus({preventScroll:true});
+      }
+      function control(text,title,fn){
+        const b=document.createElement('button');
+        b.type='button';b.textContent=text;b.setAttribute('aria-label',title);
+        b.onclick=fn;return b;
+      }
+      function tile(n){
+        const image=images[n];
+        const b=control('','Panorama '+(n+1)+' · '+count(image)+' Highlights',()=>go(n));
+        b.className='hc-tile';
+        b.setAttribute('aria-pressed',String(n===index));
+        const pic=document.createElement('img');
+        pic.alt='';pic.loading='lazy';pic.decoding='async';
+        pic.src=previewUrl(image.id,180,102);
+        const num=document.createElement('span'),stars=document.createElement('span');
+        num.textContent=n+1;stars.textContent='★ '+count(image);
+        b.append(pic,num,stars);return b;
+      }
+      const all=control('▦  Alle','Panoramaübersicht',()=>expand(grid.hidden));
+      function expand(open){
+        if(open && !grid.childElementCount)images.forEach((_,n)=>grid.append(tile(n)));
+        grid.hidden=!open;rail.hidden=open;
+        all.textContent=open?'Schließen':'▦  Alle';
+        all.setAttribute('aria-expanded',String(open));
+      }
+      all.setAttribute('aria-controls',grid.id);
+      nav.tabIndex=-1;
+      const center=tile(index);
+      center.onclick=()=>expand(true);
+      center.setAttribute('aria-label',current.textContent+' · Übersicht öffnen');
+      rail.append(center);
+      if(images.length>1){
+        for(const dir of [-1,1]){
+          const side=tile((index+dir+images.length)%images.length);
+          side.classList.add(dir<0?'left':'right');side.tabIndex=-1;
+          const arrow=control(dir<0?'‹':'›',dir<0?'Vorheriges Panorama':'Nächstes Panorama',()=>go(index+dir));
+          arrow.className=dir<0?'hc-back':'hc-next';
+          rail.append(side,arrow);
+        }
+        let start=null;
+        rail.onpointerdown=e=>{
+          if(!e.isPrimary || e.button!==0){start=null;return;}
+          start={id:e.pointerId,x:e.clientX,y:e.clientY};
+        };
+        rail.onpointercancel=()=>{start=null;};
+        rail.ondragstart=()=>false;
+        rail.onpointerup=e=>{
+          if(!start||start.id!==e.pointerId)return;
+          const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;
+          if(Math.abs(dx)<36 || Math.abs(dx)<Math.abs(dy)*1.4)return;
+          const mute=ev=>{ev.preventDefault();ev.stopImmediatePropagation();};
+          rail.addEventListener('click',mute,{capture:true,once:true});
+          setTimeout(()=>rail.removeEventListener('click',mute,true),400);
+          go(index+(dx<0?1:-1));
+        };
+      }
+      expand(false);
+      nav.append(rail,current,all,grid);
+      select.after(nav);
+    }
+
 
     // Reuse the proven description editor, but render
     // only the selected panorama's highlights.
@@ -9199,6 +9352,7 @@
     byId('ppi-design-intro').value=String(d.introText||'');
     byId('ppi-design-size').value=String(Math.max(0,sizeSteps.indexOf(d.hotspotSize)));
 
+    readZones(d.highlightZones);
     const highlightSizeIndex=
       sizeSteps.indexOf(d.highlightSize);
 
@@ -9432,7 +9586,7 @@
       if(descriptionField.value.trim().length>300){notify('Beschreibung: maximal 300 Zeichen. Bitte vorhandenen Text kürzen.',true);descriptionField.focus();return;}
       if(!byId('ppi-tour-name').value.trim()){notify('Bitte einen Namen für die Tour eingeben.',true);byId('ppi-tour-name').focus();return;}
       const display={...ppiReadTransitionSettings(),startImageId:Number(byId('ppi-design-start').value)||0,startYaw:Number(currentDesign().startYaw)||0,
-        introText:byId('ppi-design-intro').value.trim(),highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
+        introText:byId('ppi-design-intro').value.trim(),highlightZones:zoneValues(),highlightSize:sizeSteps[Number(byId('ppi-design-highlight-size').value)]||'medium',hotspotSize:sizeSteps[Number(byId('ppi-design-size').value)]||'medium',hotspotStyle:byId('ppi-design-style').value,svgPinColor:byId('ppi-design-pin-color').value,showTitle:byId('ppi-design-title').checked,
         showNavigation:byId('ppi-design-nav').checked,
       highlightStyle:ppiNormalizeHighlightStyle(byId('ppi-design-highlight-style').value),
       showLandingPreview:byId('ppi-design-landing-preview').checked,

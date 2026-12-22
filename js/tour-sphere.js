@@ -60,7 +60,9 @@ function fetchTourZoomSettings() {
 }
 /* PPI EDITOR SPATIAL SCALE V13 */
 
-  function ppiSharedSpatialDepthScale(pitch){
+  const ppiZoneAngles=Object.freeze([-90,-45,-25,-10,0,20,45,90]);
+  const ppiDefaultZones=Object.freeze([130,125,110,90,75,65,60,60]);
+  function ppiSharedSpatialDepthScale(pitch,zones){
 
     if(!Number.isFinite(pitch))return 1;
 
@@ -68,31 +70,15 @@ function fetchTourZoomSettings() {
       -90,Math.min(90,pitch*180/Math.PI)
     );
 
-    const stops=[
-      [-90,1.30],
-      [-45,1.25],
-      [-25,1.10],
-      [-10,.90],
-      [0,.75],
-      [20,.65],
-      [45,.60],
-      [90,.60]
-    ];
-
-    for(let i=1;i<stops.length;i++){
-
-      const a=stops[i-1];
-      const b=stops[i];
-
-      if(degrees<=b[0]){
-
-        const t=(degrees-a[0])/(b[0]-a[0]);
-
-        return a[1]+(b[1]-a[1])*t;
+    const levels=Array.isArray(zones)&&zones.length===8?zones:ppiDefaultZones;
+    for(let i=1;i<ppiZoneAngles.length;i++){
+      const lo=ppiZoneAngles[i-1],hi=ppiZoneAngles[i];
+      if(degrees<=hi){
+        const t=(degrees-lo)/(hi-lo);
+        return (levels[i-1]+(levels[i]-levels[i-1])*t)/100;
       }
     }
-
-    return .60;
+    return levels[7]/100;
   }
 
   /* END PPI EDITOR SPATIAL SCALE V13 */
@@ -114,9 +100,9 @@ function ppiHighlightManualScale(size){
   ) ? factors[size] : 1;
 }
 
-function ppiCombinedHighlightScale(pitch,size){
+function ppiCombinedHighlightScale(pitch,size,zones){
 
-  return ppiSharedSpatialDepthScale(pitch)*
+  return ppiSharedSpatialDepthScale(pitch,zones)*
     ppiHighlightManualScale(size);
 }
 
@@ -974,7 +960,7 @@ function makeTourSphere(root, url, getLinks, navigate, onPoint, report, getThumb
       const depthScale=
         ppiCombinedHighlightScale(
           point?.pitch,
-          root.dataset.highlightSize
+          root.dataset.highlightSize,root.ppiHighlightZones
         );
 
       const depthValue=String(depthScale);

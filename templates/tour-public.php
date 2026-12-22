@@ -5505,4 +5505,8 @@
 
 /* END PPI STARTPAGE RETURN DESIGN V4.19.1 */
 
+[data-graphics-error=true] #ppi-public-bottom,[data-graphics-error=true] #ppi-glass-player{display:none!important}
+#ppi-graphics-error{position:fixed;inset:50% auto auto 50%;transform:translate(-50%,-50%);z-index:2147483647;width:min(90vw,410px);box-sizing:border-box;padding:22px;border-radius:16px;text-align:center;background:#102433;color:white;box-shadow:0 6px 24px #0006}
+#ppi-graphics-error p{margin:12px auto}
+#ppi-graphics-error :is(button,a){display:inline-block;margin:4px;padding:12px 16px;border-radius:12px;color:white;background:#0075b9;border:none}
 </style>
