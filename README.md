@@ -1,6 +1,6 @@
 # Photo Sphere – 360° Panorama
 
-**Version 0.4.78** · Entwickler: **Stefan Sührer** · Nextcloud 34–35
+**Version 0.4.79** · Entwickler: **Stefan Sührer** · Nextcloud 34–35
 
 Photo Sphere erweitert die Nextcloud **Fotos-App** und **Dateien-App** um eine interaktive 360°-Panoramaansicht. Geeignete Panoramabilder werden automatisch erkannt, **aber nicht automatisch geöffnet**. Die gewohnte Navigation und die normale Bildanzeige bleiben erhalten. Die 360°-Ansicht startet erst nach einer bewussten Benutzeraktion.
 
@@ -135,6 +135,10 @@ stehen die globalen Einstellungen zur Verfügung:
 Das Erscheinungsbild wird automatisch benutzerspezifisch
 gespeichert. Andere Nextcloud-Apps und öffentliche
 Freigabeansichten werden dadurch nicht umgestellt.
+
+## Highlights in Touren
+
+Unter **Darstellung → Entfernungsabhängige Highlight-Größe** kannst du die Größe an acht festen Blickwinkeln zwischen 30 und 200 Prozent einstellen. Zwischen den Werten wird stufenlos interpoliert. Die globale Größe wirkt zusätzlich. Auf Mobilgeräten kannst du im Tab **Highlights** zwischen den Panoramen wischen oder die Übersicht öffnen.
 
 ## Adaptives Laden von 360°-Touren
 

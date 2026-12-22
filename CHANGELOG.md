@@ -1,3 +1,12 @@
+## 0.4.79
+
+### 360°-Touren
+
+- Unter „Darstellung“ lässt sich die Highlight-Größe für acht feste Blickwinkel von −90° bis +90° anpassen. Eine Beispielansicht zeigt die Wirkung. Bestehende Touren behalten ihre bisherigen Größen.
+- In der mobilen Highlight-Verwaltung lassen sich Panoramen mit Highlights per Wischgeste, Pfeiltasten oder Bilderübersicht auswählen.
+- Bei manuellen animierten Panoramawechseln kann eine begonnene Berührung weitergeführt werden, sobald das neue Panorama bereit ist.
+- Bei fehlendem WebGL versucht der Viewer den Start erneut und bietet bei anhaltenden Problemen eine Schaltfläche für einen weiteren Versuch.
+
 ## 0.4.78
 
 ### Neue Funktionen

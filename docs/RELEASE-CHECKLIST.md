@@ -1,3 +1,13 @@
+# Veröffentlichungsvorbereitung – Photo Sphere 0.4.79
+
+- [x] Getesteten V8-Stand mit der Docker-Testcloud abgeglichen.
+- [x] Entwicklungscommit 7142345 und Release-Hinweise vorbereitet.
+- [ ] WebGL-Ausfall auf einem betroffenen Gerät erneut prüfen.
+
+Paketprüfung, Signaturen und Veröffentlichung werden im separaten Release-Bericht protokolliert. Kein Upgrade-Test in diesem Durchlauf.
+
+---
+
 # Veröffentlichungsvorbereitung – Photo Sphere 0.4.78
 
 Status **In Vorbereitung**
