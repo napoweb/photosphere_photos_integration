@@ -1869,6 +1869,95 @@ final class TourController extends Controller {
         return null;
     }
 
+    // Keep an MP3 selection bound to one revision of an owner's file.
+    private function musicKey(string $uid, Folder $home, File $file): ?string {
+        if (!$file->isReadable() || !$file->isShareable() ||
+            $file->getOwner()?->getUID() !== $uid ||
+            !is_string($home->getRelativePath($file->getPath())) ||
+            strtolower($file->getExtension()) !== 'mp3' ||
+            !in_array($file->getMimeType(), ['audio/mpeg','audio/mp3'], true) ||
+            $file->getSize() <= 0 || $file->getSize() > 25 * 1024 * 1024 ||
+            !$file->getEtag()) {
+            return null;
+        }
+        return 'nc:' . $file->getId() . ':' . hash('sha256', $uid . ':' . $file->getEtag());
+    }
+
+    private function musicFile(string $uid, string $key): ?File {
+        if (!preg_match('/^nc:([1-9][0-9]{0,18}):[a-f0-9]{64}$/D', $key, $matches)) return null;
+        try {
+            $home = $this->rootFolder->getUserFolder($uid);
+            foreach ($home->getById((int)$matches[1]) as $file) {
+                if ($file instanceof File && $this->musicKey($uid, $home, $file) === $key) return $file;
+            }
+        } catch (\Throwable) {}
+        return null;
+    }
+
+    private function musicFolder(string $uid, Folder $home, Folder $folder): JSONResponse {
+        $entries = [];
+        foreach ($folder->getDirectoryListing() as $node) {
+            if (!$node->isReadable()) continue;
+            if ($node instanceof Folder) {
+                $entries[] = ['name'=>$node->getName(), 'id'=>(string)$node->getId()];
+            } elseif ($node instanceof File && strtolower($node->getExtension()) === 'mp3') {
+                $key = $this->musicKey($uid, $home, $node);
+                if ($key !== null) $entries[] = ['name'=>$node->getName(), 'key'=>$key];
+            }
+        }
+        usort($entries, static fn($a,$b) => (isset($a['key']) <=> isset($b['key'])) ?: strnatcasecmp($a['name'], $b['name']));
+        return new JSONResponse(['success'=>true,'folder'=>$folder === $home ? 'Meine Dateien' : $folder->getName(),'entries'=>$entries],
+            200, ['Cache-Control'=>'private, no-store']);
+    }
+
+    private function musicResponse(string $uid, string $key): Response {
+        try {
+            $file = $this->musicFile($uid, $key);
+            if ($file === null) return $this->error('MP3 nicht verfügbar',404);
+            $size = $file->getSize();
+            $range = trim((string)$this->request->getHeader('Range'));
+            $start = 0;
+            $end = $size - 1;
+            if ($range !== '') {
+                if (!preg_match('/^bytes=([0-9]{0,18})-([0-9]{0,18})$/D', $range, $m) || ($m[1] === '' && $m[2] === '')) {
+                    return new JSONResponse([],416,['Content-Range'=>'bytes */'.$size]);
+                }
+                if ($m[1] === '') $start = max(0, $size - (int)$m[2]);
+                else {
+                    $start = (int)$m[1];
+                    if ($m[2] !== '') $end = min($end,(int)$m[2]);
+                }
+                if ($start > $end) return new JSONResponse([],416,['Content-Range'=>'bytes */'.$size]);
+            }
+            $stream = $file->fopen('r');
+            if (!is_resource($stream)) return $this->error('MP3 nicht verfügbar',404);
+            if ($start && fseek($stream,$start) !== 0) {
+                fclose($stream);
+                return $this->error('Position nicht verfügbar',416);
+            }
+            $length = $end - $start + 1;
+            if ($end < $size-1) {
+                $part = fopen('php://temp/maxmemory:1048576','w+b');
+                $written = stream_copy_to_stream($stream,$part,$length);
+                fclose($stream);
+                if ($written !== $length) { fclose($part); return $this->error('MP3 nicht verfügbar',404); }
+                rewind($part);
+                $stream = $part;
+            }
+            $response = new StreamResponse($stream);
+            if ($range !== '') {
+                $response->setStatus(206);
+                $response->addHeader('Content-Range',"bytes $start-$end/$size");
+            }
+            $response->addHeader('Content-Length',(string)$length);
+            $response->addHeader('Accept-Ranges','bytes');
+            $response->addHeader('Content-Type','audio/mpeg');
+            $response->addHeader('X-Content-Type-Options','nosniff');
+            $response->addHeader('Cache-Control','private, no-store');
+            return $response;
+        } catch (\Throwable) {return $this->error('MP3 nicht verfügbar',404);}
+    }
+
     /** The editor fetches JPEG bytes only for files currently readable by the signed-in user.
      * No public endpoint or filesystem path is exposed. */
     #[NoAdminRequired]
@@ -1876,6 +1965,8 @@ final class TourController extends Controller {
     public function imageBytes(): Response {
         $uid = $this->userId();
         if ($uid === null) { return $this->error('Anmeldung erforderlich', 401); }
+        $music = $this->request->getParam('psMusic', null);
+        if (is_string($music)) return $this->musicResponse($uid, $music);
         $raw = $this->request->getParam('fileId', '');
         $id = filter_var($raw, FILTER_VALIDATE_INT);
         if ($id === false || $id <= 0) { return $this->error('Ungültige Datei-ID'); }
@@ -2082,6 +2173,9 @@ final class TourController extends Controller {
                 if ($folder === null) { return $this->error('Ordner nicht verfügbar oder nicht freigegeben', 404); }
             }
 
+            if ($this->request->getParam('psMusic') === '1') {
+                return $this->musicFolder($uid, $home, $folder);
+            }
             $query = trim((string)$this->request->getParam('q', ''));
             $searchMode = (string)$this->request->getParam('searchMode', 'name');
             if (!in_array($searchMode, ['name', 'tags'], true)) { $searchMode = 'name'; }
@@ -2978,6 +3072,26 @@ final class TourController extends Controller {
         if (!empty($tour['display']['watermarkEnabled']) && !$this->tourWatermarkAllowed((string)($tour['display']['watermarkId'] ?? 'none'))) {
             $tour['display']['watermarkEnabled'] = false;
         }
+        $audio = $tour['display']['tourAudio'] ?? null;
+        if (is_array($audio)) {
+            if (empty($audio['enabled'])) {
+                unset($tour['display']['tourAudio']);
+            } else {
+                $titles = [];
+                $publicTracks = [];
+                foreach ($audio['tracks'] as $key) {
+                    if (str_starts_with($key,'nc:')) {
+                        $handle = 'own-'.hash('sha256',$token.$key);
+                        if (!$this->musicFile($found['owner'],$key)) continue;
+                        $titles[$handle] = $audio['titles'][$key] ?? 'Eigene Musik';
+                        $publicTracks[] = $handle;
+                    } else $publicTracks[] = $key;
+                }
+                $audio['tracks'] = $publicTracks;
+                $audio['titles'] = $titles;
+                $tour['display']['tourAudio'] = $audio;
+            }
+        }
         // PPI VISITOR PUBLIC MANIFEST V1
 
         $manifestTour = [
@@ -3170,6 +3284,18 @@ final class TourController extends Controller {
     #[NoCSRFRequired]
     public function publicImage(string $token, string $fileId): Response {
         $found = $this->authorizedTour($token);
+        if ($fileId === '0' && $this->request->getParam('psMusic') !== null) {
+            $audio = $found['tour']['display']['tourAudio'] ?? null;
+            $handle = $this->request->getParam('psMusic');
+            if ($found !== null && ($audio['enabled'] ?? false) === true && is_string($handle)) {
+                foreach ($audio['tracks'] ?? [] as $key) {
+                    if (str_starts_with($key,'nc:') && $handle === 'own-'.hash('sha256',$token.$key)) {
+                        return $this->musicResponse($found['owner'], $key);
+                    }
+                }
+            }
+            return $this->error('MP3 nicht verfügbar',404);
+        }
         if ($found === null || !ctype_digit($fileId) || (int)$fileId <= 0) {
             return $this->error('Bild nicht verfügbar', 404);
         }
@@ -3611,6 +3737,38 @@ final class TourController extends Controller {
                             'standard', 'fade', 'motion', 'iris'
                         ];
 
+                        $audio = $input['tourAudio'] ?? $tour['display']['tourAudio'] ?? null;
+                        if ($audio !== null) {
+                            $catalog = ['Golden-Horizon', 'Mediterranean-Dream', 'Forest-Whisper', 'Above-the-Clouds', 'Modern-Living', 'Floating-Silence', 'Geisterstunde'];
+                            $tracks = is_array($audio) ? ($audio['tracks'] ?? null) : null;
+                            if (!is_array($tracks) || !array_is_list($tracks) || count($tracks) > 20 ||
+                                !is_bool($audio['enabled'] ?? null) || ($audio['enabled'] && !$tracks) ||
+                                !in_array($audio['start'] ?? null, ['cover','start','intro','manual'], true) ||
+                                !in_array($audio['mode'] ?? null, ['loop','once','shuffle'], true) ||
+                                !is_int($audio['volume'] ?? null) || $audio['volume'] < 0 || $audio['volume'] > 100 ||
+                                !is_bool($audio['fade'] ?? null)) {
+                                return $this->error('Ungültige Audio-Einstellungen');
+                            }
+                            $titles = [];
+                            foreach ($tracks as $track) {
+                                if (in_array($track, $catalog, true)) continue;
+                                if (!is_string($track) || !str_starts_with($track,'nc:')) return $this->error('Unbekannter Musiktitel');
+                                $known = $tour['display']['tourAudio']['titles'][$track] ?? null;
+                                if (is_string($known)) {
+                                    $titles[$track] = $known;
+                                } else {
+                                    $musicFile = $this->musicFile($uid,$track);
+                                    if (!$musicFile) return $this->error('MP3 nicht verfügbar oder nicht teilbar');
+                                    $titles[$track] = $musicFile->getName();
+                                }
+                            }
+                            if (count(array_unique($tracks)) !== count($tracks)) {
+                                return $this->error('Doppelter Musiktitel');
+                            }
+                            $audio = array_intersect_key($audio, array_flip(['enabled','tracks','mode','start','volume','fade']));
+                            if ($titles) $audio['titles'] = $titles;
+                        }
+
                         $intro = [];
                         foreach (['littlePlanet' => false, 'planetSeconds' => 6, 'planetTurn' => 90] as $key => $default) {
                             $intro[$key] = array_key_exists($key, $input)
@@ -3758,6 +3916,7 @@ final class TourController extends Controller {
                             'hotspotSize' => $size,
                             'highlightSize' => $highlightSize,
                             'highlightZones' => $zones,
+                            'tourAudio' => $audio,
                             'littlePlanet' => $intro['littlePlanet'],
                             'planetSeconds' => $intro['planetSeconds'],
                             'planetTurn' => $intro['planetTurn'],

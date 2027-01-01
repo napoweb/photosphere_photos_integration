@@ -1,3 +1,14 @@
+## 0.4.80
+
+### Musik für 360°-Touren
+
+- Erstelle eine Wiedergabeliste aus sieben mitgelieferten Titeln und eigenen MP3-Dateien aus Nextcloud. Eine Liste umfasst bis zu 20 Titel, eigene Dateien dürfen jeweils bis zu 25 MiB groß sein.
+- Höre Titel im Editor vor und wähle Startzeitpunkt, Lautstärke, Wiederholung und sanfte Übergänge.
+- Die Musik läuft bei Panoramawechseln und während einer Tourpause weiter. Besucher steuern die Musik über die Note in der unteren Leiste.
+- Über das Feedbackformular lässt sich eine E-Mail vorbereiten. Technische Angaben sind optional.
+
+Bei aktivierter Musik können Tourbesucher die verwendeten Dateinamen sehen und die Musik herunterladen. Verwende nur Titel, die du teilen darfst. Wähle ersetzte MP3-Dateien erneut aus.
+
 ## 0.4.79
 
 ### 360°-Touren

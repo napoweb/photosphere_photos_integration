@@ -5,7 +5,7 @@
   #ppi-public-tour{--ppi-hotspot-scale:1;position:fixed;inset:0;z-index:11000;width:100vw;height:100dvh;max-width:none!important;margin:0!important;padding:0!important;background:#08121b;color:#fff;font:15px system-ui,sans-serif;box-sizing:border-box;overflow:hidden}
   #ppi-public-tour [hidden]{display:none!important}
 </style>
-<main id="ppi-public-tour"
+<main id="ppi-public-tour" data-music="<?php p(\OC::$server->get(\OCP\IURLGenerator::class)->linkTo('photosphere_photos_integration', 'audio/')); ?>"
       data-tour-adaptive="<?php p(!empty($_['tourAdaptive']) ? '1' : '0'); ?>"
       data-visitor-url="<?php p($_['visitorUrl'] ?? ''); ?>" data-manifest-url="<?php p($_['manifestUrl'] ?? ''); ?>"
       data-image-url="<?php p($_['imageUrl'] ?? ''); ?>" data-optimized-image-url="<?php p($_['optimizedImageUrl'] ?? ''); ?>" data-watermark-url="<?php p($_['watermarkUrl'] ?? ''); ?>"
@@ -38,6 +38,61 @@
     </div>
   </section>
   <?php endif; ?>
+  <div id="ps-player" hidden>
+    <button id="ps-more" type="button" aria-label="Musiksteuerung" aria-expanded="false" aria-controls="ps-options">
+      <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true">
+        <path fill="currentColor" d="M8 5L21 2v14a3.7 3.2 0 1 1-2-2.85V7L10 9v9a3.7 3.2 0 1 1-2-2.85Z"/>
+        <path id="ps-slash" d="M3 3L21 21" stroke="white" stroke-width="2.2" stroke-linecap="round"/>
+      </svg>
+    </button>
+    <div id="ps-options" role="group" aria-label="Hintergrundmusik" hidden>
+      <strong id="ps-title" aria-live="polite"></strong>
+      <div class="ps-line"><small id="ps-time">0:00</small>
+        <input id="ps-seek" aria-label="Titelposition" type="range" min="0" max="120" step="0.1" value="0" disabled>
+        <small id="ps-end">–:––</small></div>
+      <div class="ps-line">
+        <button type="button" id="ps-prev" aria-label="Vorheriger Titel"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M5 5h2v14H5z M19 5v14L8 12z"/></svg></button>
+        <button type="button" id="ps-toggle" aria-label="Musik abspielen">▶</button>
+        <button type="button" id="ps-next" aria-label="Nächster Titel"><svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M17 5h2v14h-2z M5 5l11 7-11 7z"/></svg></button>
+      </div>
+      <div class="ps-line">
+        <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 9h4l6-5v16l-6-5H3z"/><path stroke="currentColor" stroke-width="2" fill="none" d="M16 8q4 4 0 8m3-11q7 7 0 14"/></svg>
+        <input id="ps-gain" aria-label="Lautstärke" type="range" min="0" max="100">
+        <small id="ps-level"></small>
+      </div>
+    </div>
+  </div>
+  <style>
+  #ppi-public-tour #ps-player{display:flex;flex:none;pointer-events:auto;color:white}
+  #ppi-public-tour #ps-player.ps-alone{position:relative;background:#08182688;backdrop-filter:blur(14px);border:1px solid #ffffff66;border-radius:50%}
+  #ppi-public-tour #ps-player button{display:grid;place-items:center;min-width:0!important;width:44px;height:44px;padding:0!important;margin:0;background:transparent!important;color:white!important;border:none!important;border-radius:50%;box-shadow:none!important;cursor:pointer;filter:drop-shadow(0 1px 3px #0009)}
+  #ppi-public-tour #ps-player button:hover,#ppi-public-tour #ps-player button:focus-visible,#ppi-public-tour #ps-player #ps-toggle{background:#ffffff24!important}
+  #ppi-public-tour #ps-player #ps-more{width:40px}
+  #ppi-public-tour #ps-player #ps-more[aria-expanded=true]{opacity:1!important}
+  #ppi-public-tour #ps-player #ps-options{position:absolute;bottom:calc(100% + 10px);left:50%;transform:translateX(-50%);z-index:3;box-sizing:border-box;width:min(290px,calc(100vw - 28px));max-height:var(--ps-height,60dvh);overflow:auto;overscroll-behavior:contain;color:#fff;text-align:center;padding:15px 18px 10px;border-radius:22px;border:1px solid #ffffff55;box-shadow:0 6px 25px #0004,inset 0 1px 0 #ffffff35;background:linear-gradient(145deg,#294153d9,#071525e6);backdrop-filter:blur(18px);font:500 14px/1.35 system-ui}
+  #ppi-public-tour #ps-title{display:block;overflow-wrap:anywhere;margin-bottom:4px}
+  #ppi-public-tour #ps-options .ps-line{display:flex;align-items:center;justify-content:center;gap:12px;min-height:37px}
+  #ppi-public-tour #ps-options small{font:500 12px system-ui;font-variant-numeric:tabular-nums;white-space:nowrap;min-width:32px}
+  #ppi-public-tour #ps-options input[type=range]{appearance:auto!important;flex:1;min-width:0;width:0;height:32px;margin:0;padding:0;border:none;background:transparent;accent-color:#54dece;cursor:pointer;touch-action:none}
+  #ppi-public-tour #ps-player #ps-toggle{font:700 17px system-ui}
+  #ppi-public-tour #ps-player [hidden],#ppi-public-tour #ps-player[hidden]{display:none!important}
+  #ppi-public-tour #ps-player:has(#ps-more[aria-expanded=true]) *{cursor:auto!important}
+  #ppi-public-tour #ps-player button,#ppi-public-tour #ps-player button *{cursor:pointer!important}
+  #ppi-public-tour #ppi-glass-player #ps-player{align-items:center;margin-right:3px}
+  #ppi-public-tour #ppi-glass-player #ps-player::after{content:"";height:20px;width:1px;background:#ffffff77;pointer-events:none}
+  #ppi-public-tour #ps-player #ps-options{background:linear-gradient(155deg,#314859ac,#071525ba);backdrop-filter:blur(16px) saturate(135%);-webkit-backdrop-filter:blur(16px) saturate(135%);text-shadow:0 1px 3px #0009;border-color:#ffffff69;padding:13px 17px 9px}
+  #ppi-public-tour #ps-options input[type=range]{appearance:none!important;background:transparent!important;height:32px;cursor:pointer!important}
+  #ppi-public-tour #ps-options input::-webkit-slider-runnable-track{height:3px;border-radius:4px;background:linear-gradient(to right,#64e3d3 var(--ps-value,0%),#ffffff75 var(--ps-value,0%))}
+  #ppi-public-tour #ps-options input::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;margin-top:-5px;border:0;border-radius:50%;background:white;box-shadow:0 1px 4px #0006}
+  #ppi-public-tour #ps-options input::-moz-range-track{height:3px;border-radius:4px;background:#ffffff75}
+  #ppi-public-tour #ps-options input::-moz-range-progress{height:3px;border-radius:4px;background:#64e3d3}
+  #ppi-public-tour #ps-options input::-moz-range-thumb{width:13px;height:13px;border:0;border-radius:50%;background:white;box-shadow:0 1px 4px #0006}
+  @media(max-width:370px){
+    #ppi-public-tour #ppi-glass-player:has(#ps-player){gap:0!important;padding-inline:4px!important}
+    #ppi-public-tour #ppi-glass-player:has(#ps-player)>button{width:36px!important}
+    #ppi-public-tour #ppi-glass-player:has(#ps-player)>span.ps-count{padding-inline:5px!important;margin:0!important;font-size:12px!important}
+  }
+  </style>
   <section id="ppi-public-landing" aria-label="360°-Tour starten" hidden>
     <img id="ppi-public-cover" alt="Startpanorama dieser 360°-Tour" />
     <div class="ppi-public-landing-shade" aria-hidden="true"></div>
@@ -295,7 +350,7 @@
 
       <nav id="ppi-public-nav" aria-label="Panoramen dieser Tour" hidden></nav>
     </div>
-    <aside id="ppi-public-guide" hidden>Maus / Finger: Panorama drehen · Pfeiltasten: drehen · Strg + ↑/↓: Zoom · Vollbild: ⛶</aside>
+    <aside id="ppi-public-guide" hidden>Maus / Finger: Panorama drehen · Pfeiltasten: drehen · Strg + ↑/↓: Zoom · Vollbild: ⛶<button type="button" id="ps-feedback-tour">Feedback per E-Mail</button></aside>
     <div id="ppi-public-gyro" hidden>
       <button id="ppi-public-gyro-grip" type="button" aria-label="Gyroskop-Steuerung öffnen" aria-expanded="false"></button>
       <div class="ppi-public-gyro-panel">
@@ -319,10 +374,45 @@
     <path d="M3 15a4 4 0 0 1 4 4"/>
     <circle cx="3" cy="19" r="1" fill="currentColor" stroke="none"/>
 </svg></button>
+        <button type="button" id="ps-feedback-mobile" title="Feedback per E-Mail" aria-label="Feedback per E-Mail"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M4 7l8 6 8-6"/></svg></button>
         <button type="button" id="ppi-public-mobile-fullscreen" title="Vollbild umschalten" aria-label="Vollbild umschalten"><span class="ppi-toolbar-glyph" aria-hidden="true">⛶</span></button>
       </div>
     </div>
   </section>
+<dialog id="ps-feedback" aria-labelledby="ps-fb-heading">
+  <form method="dialog" id="ps-fb-form">
+    <div class="ps-fb-row"><strong id="ps-fb-heading">Feedback an Photo Sphere</strong>
+      <button type="button" id="ps-fb-close" aria-label="Schließen">×</button></div>
+    <p>Deine Nachricht geht an <b>napoweb.feedback@gmail.com</b>. Du versendest sie selbst in deinem Mailprogramm.</p>
+    <label>Kategorie<select id="ps-fb-category"><option>Fehler melden</option><option>Verbesserungsvorschlag</option><option>Frage</option><option>Sonstiges</option></select></label>
+    <label>Betreff<input id="ps-fb-subject" type="text" required maxlength="100" placeholder="Worum geht es?" autofocus></label>
+    <label>Nachricht<textarea id="ps-fb-message" required rows="4" maxlength="1600" placeholder="Bitte keine Passwörter oder privaten Links einfügen."></textarea></label>
+    <label class="ps-fb-check"><input id="ps-fb-tech" type="checkbox"> Technische Angaben hinzufügen</label>
+    <p id="ps-fb-details" hidden></p>
+    <div class="ps-fb-row"><button type="button" id="ps-fb-copy">Text kopieren</button><button type="submit" id="ps-fb-send">E-Mail öffnen</button></div>
+    <small role="status" id="ps-fb-status"></small>
+    <textarea id="ps-fb-fallback" aria-label="Text zum Kopieren" readonly hidden></textarea>
+  </form>
+</dialog>
+<style>
+#ps-feedback:not([open]),#ps-feedback [hidden]{display:none!important}
+#ps-feedback{position:fixed;inset:0;margin:auto;padding:0;width:min(440px,93vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--color-border,#ccc);border-radius:18px;color:var(--color-main-text,#172733);background:var(--color-main-background,#fff);box-shadow:0 12px 55px #0004;text-align:left;font:14px/1.45 system-ui;pointer-events:auto}
+#ps-feedback::backdrop{background:#07172288;backdrop-filter:blur(4px)}
+#ps-fb-form{padding:18px;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#ps-fb-form .ps-fb-row,#ps-fb-form .ps-fb-check{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#ps-fb-form .ps-fb-check{justify-content:flex-start}
+#ps-fb-form p,#ps-fb-form label{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+#ps-fb-form label{font-weight:600;display:block}
+#ps-fb-form strong{font-size:18px}
+#ps-fb-form :is(select,textarea,input[type=text]){display:block;width:100%;margin:4px 0 0;padding:8px;box-sizing:border-box;font:400 16px/1.35 system-ui;color:inherit;background:inherit;border:1px solid var(--color-border-dark,#8794a2);border-radius:8px}
+#ps-fb-form option{background:var(--color-main-background,white);color:var(--color-main-text,#172733)}
+#ps-fb-form button,#ppi-feedback-panel #ps-feedback-editor,#ppi-public-guide #ps-feedback-tour{padding:8px 12px;border-radius:20px;min-height:36px;border:0;background:var(--color-primary-element-light,#e6f4fc);color:var(--color-primary-element-light-text,#005887);cursor:pointer;font-weight:600}
+#ps-fb-form #ps-fb-close{font-size:21px;padding:0;width:36px}
+#ps-fb-form #ps-fb-send{background:#0075b9;color:white}
+#ps-fb-details{font-size:13px;padding:9px;border:1px solid #8794a255;border-radius:8px}
+#ps-fb-status:empty{display:none}
+#ppi-feedback-panel #ps-feedback-editor,#ppi-public-guide #ps-feedback-tour{display:block;margin:8px 0;width:100%}
+</style>
 </main>
 <style>
   <?php include __DIR__ . '/public-share-unavailable.css.php'; ?>

@@ -1,7 +1,7 @@
 <?php
 /** @var array $_ */
 ?>
-<div id="ppi-tours-app"
+<div id="ppi-tours-app" data-music="<?php p(\OC::$server->get(\OCP\IURLGenerator::class)->linkTo('photosphere_photos_integration', 'audio/')); ?>"
      data-global-settings-url="<?php p($_['globalSettingsUrl']); ?>"
      data-start-pages-url="<?php p($_['startPagesUrl']); ?>"
      data-api-url="<?php p($_['apiUrl']); ?>"
@@ -55,6 +55,7 @@
       Hilfe &amp; Feedback
     </strong>
 
+    <button id="ps-feedback-editor" type="button">Feedback per E-Mail</button>
     <div class="ppi-feedback-divider"></div>
 
 
@@ -872,7 +873,8 @@ viewBox="0 0 24 24" aria-hidden="true">
       <button type="button" class="ppi-setup-tab" data-step="highlights">2 · Highlights</button>
       <button type="button" class="ppi-setup-tab" data-step="design">3 · Darstellung</button>
       <button type="button" class="ppi-setup-tab" data-step="playback" aria-controls="ppi-step-playback">4 · Wiedergabe</button>
-      <button type="button" class="ppi-setup-tab" data-step="share">5 · Freigabe</button>
+      <button type="button" class="ppi-setup-tab" data-step="audio" aria-controls="ppi-step-audio">5 · Audio</button>
+      <button type="button" class="ppi-setup-tab" data-step="share">6 · Freigabe</button>
     </nav>
 
     <!-- PPI HIGHLIGHT MANAGEMENT V2 -->
@@ -1446,6 +1448,89 @@ viewBox="0 0 24 24" aria-hidden="true">
     </section>
 
     <!-- PPI PLAYBACK V5B1 -->
+    <section id="ppi-step-audio" hidden>
+      <h2>Hintergrundmusik</h2>
+      <label><input id="ps-enable" type="checkbox"> Musik für diese Tour aktivieren</label>
+      <p>Die Musik läuft bei Panoramawechseln und Tourpausen weiter.</p>
+      <div class="ps-columns">
+        <div>
+          <h3>Wiedergabeliste</h3>
+          <div id="ps-list"></div>
+          <div class="ps-track"><select id="ps-song" aria-label="Musiktitel"></select>
+            <button type="button" id="ps-add">+ Hinzufügen</button></div>
+          <button type="button" id="ps-cloud">+ MP3 aus Nextcloud</button>
+          <dialog id="ps-picker" aria-labelledby="ps-picker-title">
+            <strong id="ps-picker-title">MP3 aus Nextcloud hinzufügen</strong>
+            <p>Wähle eine eigene, teilbare MP3 bis 25 MiB. Bei aktiver Musik können Tourbesucher den Dateinamen sehen und die Datei herunterladen. Bitte nur Musik auswählen, die du teilen darfst.</p>
+            <button type="button" id="ps-back">↑ Zurück</button> <button type="button" id="ps-done">Schließen</button>
+            <p id="ps-info" role="status"></p><div id="ps-files"></div>
+          </dialog>
+          <audio id="ps-sample" hidden preload="metadata"></audio>
+          <div class="ps-preview">
+            <button type="button" id="ps-listen" aria-label="Vorhören"></button>
+            <div class="ps-detail">
+              <strong id="ps-caption" role="status">Vorhören</strong>
+              <div class="ps-flex"><input id="ps-position" type="range" min="0" max="120" value="0" step="0.1" aria-label="Vorhörposition"><small id="ps-stamp">0:00 / –:––</small></div>
+            </div>
+            <div class="ps-flex ps-loud"><button type="button" id="ps-sound" aria-label="Stummschalten"></button><input id="ps-monitor" type="range" min="0" max="100" aria-label="Vorhörlautstärke"></div>
+          </div>
+        </div>
+        <div>
+          <h3>Wiedergabe</h3>
+          <label>Musik starten<select id="ps-start">
+            <option value="start">Beim Tourstart</option>
+            <option value="intro">Nach dem Anflug</option>
+            <option value="manual">Manuell</option>
+          </select></label>
+          <p>Auf dem Startbildschirm wird die Musik nur vorgeladen.</p>
+          <label>Wiedergabemodus<select id="ps-mode">
+            <option value="loop">Endlosschleife</option>
+            <option value="once">Liste einmal abspielen</option>
+            <option value="shuffle">Zufällig · endlos</option>
+          </select></label>
+          <label>Startlautstärke <output id="ps-level"></output>
+            <input id="ps-volume" type="range" min="0" max="100"></label>
+          <label><input type="checkbox" id="ps-fade"> Sanft ein- und ausblenden</label>
+        </div>
+      </div>
+    </section>
+    <style>
+    #ppi-tours-app #ppi-step-audio{--music:var(--color-primary-element,#0075b9);--tint:var(--color-primary-element-light,#e6f4fc)}
+    #ppi-step-audio[hidden],#ppi-step-audio audio[hidden]{display:none!important}
+    #ppi-tours-app #ppi-step-audio .ps-columns{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,324px),1fr));gap:12px}
+    #ppi-tours-app #ppi-step-audio .ps-columns>div{border:1px solid var(--color-border);border-radius:12px;padding:13px;min-width:0}
+    #ppi-tours-app #ppi-step-audio h3{margin:0 0 8px;padding:0;font:650 16px/1.35 system-ui}
+    #ppi-tours-app #ppi-step-audio h2{margin-block:8px}
+    #ppi-tours-app #ppi-step-audio label{display:block;margin:8px 0 0;font-weight:600}
+    #ppi-tours-app #ppi-step-audio label:has(input[type=checkbox]){display:flex;align-items:center;gap:8px;line-height:1.35;min-height:26px}
+    #ppi-tours-app #ppi-step-audio input[type=checkbox]{margin:0!important;position:static!important;transform:none!important;flex:none}
+    #ppi-tours-app #ppi-step-audio p{font-size:13px;line-height:1.45;color:var(--color-text-maxcontrast);margin:4px 0 10px}
+    #ppi-tours-app #ppi-step-audio select{display:block;min-width:0;width:100%;margin:4px 0 0;min-height:36px}
+    #ppi-tours-app #ppi-step-audio .ps-track{display:flex;align-items:center;gap:5px;padding:4px 2px;border-radius:8px}
+    #ppi-tours-app #ppi-step-audio .ps-track[data-current=true]{background:var(--tint);color:var(--color-primary-element-light-text,#005887)}
+    #ppi-tours-app #ppi-step-audio .ps-track span{flex:1;overflow-wrap:anywhere}
+    #ppi-tours-app #ppi-step-audio .ps-track select{flex:1;margin:0}
+    #ppi-tours-app #ppi-step-audio button{display:inline-grid;place-items:center;flex:none;min-width:32px;min-height:32px;margin:0;padding:4px 6px;border-radius:8px}
+    #ppi-tours-app #ppi-step-audio button svg{display:block;width:17px;height:17px}
+    #ppi-step-audio #ps-list{max-height:245px;overflow:auto}
+    #ppi-step-audio .ps-preview{display:flex;align-items:center;gap:9px;background:var(--color-background-hover,#f1f6fa);border:1px solid var(--color-border);border-radius:12px;padding:9px;margin-top:8px;flex-wrap:wrap}
+    #ppi-step-audio .ps-detail{flex:1 1 152px;min-width:0}
+    #ppi-step-audio .ps-flex{display:flex;gap:6px;align-items:center}
+    #ppi-step-audio .ps-loud{flex:0 0 94px;margin-left:auto}
+    #ppi-tours-app #ppi-step-audio #ps-listen{height:38px;width:38px;border-radius:50%;background:var(--music);color:var(--color-primary-element-text,#fff)}
+    #ppi-tours-app #ppi-step-audio #ps-sound{background:transparent;color:inherit;border:none}
+    #ppi-step-audio #ps-stamp{white-space:nowrap;font:12px system-ui;font-variant-numeric:tabular-nums}
+    #ppi-step-audio #ps-caption{display:block;font-size:13px;overflow-wrap:anywhere}
+    #ppi-tours-app #ppi-step-audio input[type=range]{display:block;min-width:0;width:100%;margin:0;padding:0;height:26px;accent-color:var(--music)}
+    #ppi-tours-app #ppi-step-audio .ps-flex input[type=range]{flex:1;width:0}
+    #ppi-tours-app #ppi-step-audio #ps-level{float:right;color:var(--color-primary-element-text-dark,var(--color-main-text))}
+    @media(pointer:coarse){#ppi-tours-app #ppi-step-audio button{min-height:38px;min-width:36px}}
+    #ppi-step-audio #ps-picker{width:min(430px,92vw);max-height:80dvh;box-sizing:border-box;overflow:auto;position:fixed;inset:0;margin:auto;padding:16px;border:1px solid var(--color-border);border-radius:16px;background:var(--color-main-background);color:var(--color-main-text)}
+    #ppi-step-audio #ps-picker:not([open]){display:none!important}
+    #ppi-step-audio #ps-picker::backdrop{background:#07172288}
+    #ppi-tours-app #ppi-step-audio #ps-files button{display:block;width:100%;margin:4px 0;text-align:left;overflow-wrap:anywhere;white-space:normal;height:auto;padding:8px}
+    #ppi-step-audio #ps-info{overflow-wrap:anywhere}
+    </style>
     <section id="ppi-step-playback"
              hidden
              aria-labelledby="pv-title">
@@ -14327,7 +14412,7 @@ a svg.ppi-feedback-external {
 
 #ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs {
     display:grid!important;
-    grid-template-columns:repeat(5,minmax(0,1fr))!important;
+    grid-template-columns:repeat(6,minmax(0,1fr))!important;
 }
 
 #ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs > .ppi-setup-tab {
@@ -14482,7 +14567,7 @@ a svg.ppi-feedback-external {
     }
 
     #ppi-tours-app #ppi-tour-editor > .ppi-setup-tabs > [data-step=share] {
-        grid-column:1/-1!important;
+        grid-column:auto!important;
     }
 
     #ppi-tours-app #pv-options {
@@ -14561,4 +14646,39 @@ a svg.ppi-feedback-external {
  #ppi-hc>button{background:#0075b9;color:white;border-radius:9px}
  #ppi-hc .hc-grid{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;max-height:48vh;overflow:auto}
 }
+</style>
+
+<dialog id="ps-feedback" aria-labelledby="ps-fb-heading">
+  <form method="dialog" id="ps-fb-form">
+    <div class="ps-fb-row"><strong id="ps-fb-heading">Feedback an Photo Sphere</strong>
+      <button type="button" id="ps-fb-close" aria-label="Schließen">×</button></div>
+    <p>Deine Nachricht geht an <b>napoweb.feedback@gmail.com</b>. Du versendest sie selbst in deinem Mailprogramm.</p>
+    <label>Kategorie<select id="ps-fb-category"><option>Fehler melden</option><option>Verbesserungsvorschlag</option><option>Frage</option><option>Sonstiges</option></select></label>
+    <label>Betreff<input id="ps-fb-subject" type="text" required maxlength="100" placeholder="Worum geht es?" autofocus></label>
+    <label>Nachricht<textarea id="ps-fb-message" required rows="4" maxlength="1600" placeholder="Bitte keine Passwörter oder privaten Links einfügen."></textarea></label>
+    <label class="ps-fb-check"><input id="ps-fb-tech" type="checkbox"> Technische Angaben hinzufügen</label>
+    <p id="ps-fb-details" hidden></p>
+    <div class="ps-fb-row"><button type="button" id="ps-fb-copy">Text kopieren</button><button type="submit" id="ps-fb-send">E-Mail öffnen</button></div>
+    <small role="status" id="ps-fb-status"></small>
+    <textarea id="ps-fb-fallback" aria-label="Text zum Kopieren" readonly hidden></textarea>
+  </form>
+</dialog>
+<style>
+#ps-feedback:not([open]),#ps-feedback [hidden]{display:none!important}
+#ps-feedback{position:fixed;inset:0;margin:auto;padding:0;width:min(440px,93vw);max-height:90dvh;overflow:auto;overscroll-behavior:contain;border:1px solid var(--color-border,#ccc);border-radius:18px;color:var(--color-main-text,#172733);background:var(--color-main-background,#fff);box-shadow:0 12px 55px #0004;text-align:left;font:14px/1.45 system-ui;pointer-events:auto}
+#ps-feedback::backdrop{background:#07172288;backdrop-filter:blur(4px)}
+#ps-fb-form{padding:18px;margin:0;display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+#ps-fb-form .ps-fb-row,#ps-fb-form .ps-fb-check{display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#ps-fb-form .ps-fb-check{justify-content:flex-start}
+#ps-fb-form p,#ps-fb-form label{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+#ps-fb-form label{font-weight:600;display:block}
+#ps-fb-form strong{font-size:18px}
+#ps-fb-form :is(select,textarea,input[type=text]){display:block;width:100%;margin:4px 0 0;padding:8px;box-sizing:border-box;font:400 16px/1.35 system-ui;color:inherit;background:inherit;border:1px solid var(--color-border-dark,#8794a2);border-radius:8px}
+#ps-fb-form option{background:var(--color-main-background,white);color:var(--color-main-text,#172733)}
+#ps-fb-form button,#ppi-feedback-panel #ps-feedback-editor,#ppi-public-guide #ps-feedback-tour{padding:8px 12px;border-radius:20px;min-height:36px;border:0;background:var(--color-primary-element-light,#e6f4fc);color:var(--color-primary-element-light-text,#005887);cursor:pointer;font-weight:600}
+#ps-fb-form #ps-fb-close{font-size:21px;padding:0;width:36px}
+#ps-fb-form #ps-fb-send{background:#0075b9;color:white}
+#ps-fb-details{font-size:13px;padding:9px;border:1px solid #8794a255;border-radius:8px}
+#ps-fb-status:empty{display:none}
+#ppi-feedback-panel #ps-feedback-editor,#ppi-public-guide #ps-feedback-tour{display:block;margin:8px 0;width:100%}
 </style>
